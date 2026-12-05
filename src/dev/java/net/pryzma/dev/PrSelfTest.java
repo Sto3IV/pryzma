@@ -203,10 +203,10 @@ public final class PrSelfTest {
     }
 
     private void run(Minecraft mc, String step) throws Exception {
-        String[] a = step.split("\\s+", 3);
+        String[] a = step.split("\\s+", 4);
         String arg = a.length > 1 ? step.substring(a[0].length()).strip() : "";
         switch (a[0]) {
-            case "world" -> openWorld(mc, a[1], a.length < 3 || !"normal".equals(a[2]));
+            case "world" -> openWorld(mc, a[1], a.length < 3 || !"normal".equals(a[2]), a.length >= 4 ? Long.parseLong(a[3]) : 20260924L);
             case "loaded" -> loadTicks = LOAD_TIMEOUT_TICKS;
             case "wait" -> waitTicks = Integer.parseInt(a[1]);
             case "cmd" -> mc.player.connection.sendCommand(arg);
@@ -712,7 +712,7 @@ public final class PrSelfTest {
         }
     }
 
-    private static void openWorld(Minecraft mc, String name, boolean flat) {
+    private static void openWorld(Minecraft mc, String name, boolean flat, long seed) {
         if (mc.getLevelSource().levelExists(name)) {
             mc.createWorldOpenFlows().openWorld(name, () -> fail("could not open " + name));
             return;
@@ -724,7 +724,7 @@ public final class PrSelfTest {
                 true,
                 WorldDataConfiguration.DEFAULT
         );
-        mc.createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(20260924L, false, false),
+        mc.createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(seed, false, false),
                 registries -> registries.lookupOrThrow(Registries.WORLD_PRESET)
                         .getOrThrow(flat ? WorldPresets.FLAT : WorldPresets.NORMAL).value().createWorldDimensions(),
                 mc.gui.screen());
