@@ -15,7 +15,7 @@ import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.AttachedStemBlock;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.BushBlock;
+import net.minecraft.world.level.block.VegetationBlock;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.GlowLichenBlock;
 import net.minecraft.world.level.block.GrowingPlantBlock;
@@ -73,7 +73,7 @@ public final class PrDetailClassifier {
                 || !state.getCollisionShape(level, pos).isEmpty() || state.is(DETAIL_EXCLUDE)) {
             return false;
         }
-        return block instanceof BushBlock || block instanceof GrowingPlantBlock || block instanceof VineBlock
+        return block instanceof VegetationBlock || block instanceof GrowingPlantBlock || block instanceof VineBlock
                 || block instanceof GlowLichenBlock || block instanceof HangingRootsBlock || block instanceof WebBlock
                 || state.is(DETAIL) || state.is(BlockTags.FLOWERS);
     }

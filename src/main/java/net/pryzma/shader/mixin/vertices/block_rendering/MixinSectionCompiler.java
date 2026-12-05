@@ -58,18 +58,13 @@ public class MixinSectionCompiler {
 								   float x, float y, float z, BlockAndTintGetter region, BlockPos pos,
 								   BlockState state, BlockStateModel model, long seed,
 								   Operation<Void> original) {
-		if (!WorldRenderingSettings.INSTANCE.shouldUseExtendedVertexFormat()) {
-			original.call(blockRenderer, output, x, y, z, region, pos, state, model, seed);
-			return;
-		}
-		Object2IntMap<BlockState> ids = WorldRenderingSettings.INSTANCE.getBlockStateIds();
-		int blockId = ids != null ? ids.getInt(state) : -1;
-		byte emission = (byte) state.getLightEmission();
-		BlockContext.set(blockId, (byte) 0, emission, pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+		boolean pushed = BlockContext.pushBlock(state, pos);
 		try {
 			original.call(blockRenderer, output, x, y, z, region, pos, state, model, seed);
 		} finally {
-			BlockContext.clear();
+			if (pushed) {
+				BlockContext.clear();
+			}
 		}
 	}
 }
