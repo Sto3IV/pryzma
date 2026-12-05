@@ -101,6 +101,23 @@ Pryzma is released under an open-source composite license:
 * **Project Name, Branding, Logos & Binary Distribution:** All Rights Reserved. See [Section 6 of LICENSE](LICENSE) for our platform distribution and re-upload restrictions.
 
 ---
+
+<p align="center">
+  <img src="./badges/10_available_for_neoforge.png" alt="Available For NeoForge">
+  <img src="./badges/01_shaders_support_included.png" alt="Shaders support included">
+  <img src="./badges/02_native_shaders_support.png" alt="Native shaders support">
+  <br>
+  <img src="./badges/06_optifine_packs_supported.png" alt="OptiFine packs supported">
+  <img src="./badges/07_mcpatcher_format_supported.png" alt="MCPatcher format supported">
+  <img src="./badges/05_pryzma_required.png" alt="Pryzma required">
+  <br>
+  <img src="./badges/03_iris_incompatible.png" alt="Iris incompatible">
+  <img src="./badges/04_sodium_embeddium_incompatible.png" alt="Sodium/Embeddium incompatible">
+  <br>
+  <img src="./badges/08_no_iris_pryzma_shaders.png" alt="You don't need Iris. Pryzma supports shaders.">
+  <img src="./badges/09_no_sodium_pryzma_more.png" alt="You don't need Sodium. Pryzma has more!">
+</p>
+
 <p align="center">
   <sub>Crafted with devotion by a couple who just missed their old Minecraft worlds. ♥</sub>
 </p>
