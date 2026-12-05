@@ -52,6 +52,21 @@ public final class BlockContext {
     }
 
     /**
+     * Populates the current thread's block context for {@code state} at {@code pos} when extended
+     * shader vertex attributes are active. Returns {@code true} if {@link #clear()} must follow.
+     */
+    @SuppressWarnings("deprecation")
+    public static boolean pushBlock(BlockState state, BlockPos pos) {
+        if (!WorldRenderingSettings.INSTANCE.shouldUseExtendedVertexFormat()) {
+            return false;
+        }
+        Object2IntMap<BlockState> ids = WorldRenderingSettings.INSTANCE.getBlockStateIds();
+        int blockId = ids != null ? ids.getInt(state) : -1;
+        set(blockId, (byte) 0, (byte) state.getLightEmission(), pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+        return true;
+    }
+
+    /**
      * Begins {@code state}'s context on {@code consumer} and returns the builder to end it on, or
      * {@code null} when chunks are meshed without the extended format. Runs on chunk workers.
      */

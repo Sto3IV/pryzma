@@ -1,8 +1,13 @@
 package net.pryzma.detail;
 
 import java.util.Arrays;
+import java.util.Map;
+import java.util.function.ToIntFunction;
+
+import com.mojang.blaze3d.vertex.BufferBuilder;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import net.minecraft.client.renderer.block.BlockQuadOutput;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.core.BlockPos;
@@ -10,12 +15,13 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Phase B4: the decorator blocks one chunk worker deferred while meshing one section, and for each
- * layer they write to, the vertex count it held before they were replayed ({@code [core | decorators]}).
+ * non-translucent chunk layer, the vertex count it held before they were replayed ({@code [core | decorators]}).
  * One instance per thread, reset at the start and the end of every compile; allocation-free once warm.
  */
 public final class PrDeferredDetailQueue {
     /** One deferred {@code tesselateBlock} call. The position is copied: the caller's is a loop cursor. */
     public static final class Entry {
+        public BlockQuadOutput output;
         public float x;
         public float y;
         public float z;
@@ -25,27 +31,27 @@ public final class PrDeferredDetailQueue {
         public long seed;
     }
 
+    private static final ChunkSectionLayer[] LAYERS = ChunkSectionLayer.values();
     private static final ThreadLocal<PrDeferredDetailQueue> QUEUES = ThreadLocal.withInitial(PrDeferredDetailQueue::new);
 
     private final ObjectArrayList<Entry> entries = new ObjectArrayList<>();
+    private final int[] coreVertices = new int[LAYERS.length];
     private int size;
-    /** The layers with deferred blocks, at most the chunk layers, and the core vertex count of each. */
-    private ChunkSectionLayer[] layers = new ChunkSectionLayer[3];
-    private int[] cores = new int[3];
-    private int layerCount;
 
     private PrDeferredDetailQueue() {
+        Arrays.fill(coreVertices, -1);
     }
 
     public static PrDeferredDetailQueue get() {
         return QUEUES.get();
     }
 
-    public void add(float x, float y, float z, BlockPos pos, BlockState state, BlockStateModel model, long seed) {
+    public void add(BlockQuadOutput output, float x, float y, float z, BlockPos pos, BlockState state, BlockStateModel model, long seed) {
         if (size == entries.size()) {
             entries.add(new Entry());
         }
         Entry e = entries.get(size++);
+        e.output = output;
         e.x = x;
         e.y = y;
         e.z = z;
@@ -55,15 +61,21 @@ public final class PrDeferredDetailQueue {
         e.seed = seed;
     }
 
-    public void recordLayer(ChunkSectionLayer layer) {
-        if (indexOf(layer) < 0) {
-            if (layerCount == layers.length) {
-                layers = Arrays.copyOf(layers, layerCount * 2);
-                cores = Arrays.copyOf(cores, layerCount * 2);
+    /** Records vertex counts held by each non-translucent layer right before deferred decorators replay. */
+    public void snapshotCoreVertices(Map<ChunkSectionLayer, BufferBuilder> layers, ToIntFunction<BufferBuilder> vertexCount) {
+        for (int i = 0; i < LAYERS.length; i++) {
+            ChunkSectionLayer layer = LAYERS[i];
+            if (layer == ChunkSectionLayer.TRANSLUCENT) {
+                coreVertices[i] = -1;
+                continue;
             }
-            layers[layerCount] = layer;
-            cores[layerCount++] = 0;
+            BufferBuilder builder = layers.get(layer);
+            coreVertices[i] = builder != null ? vertexCount.applyAsInt(builder) : 0;
         }
+    }
+
+    public int coreVertices(ChunkSectionLayer layer) {
+        return coreVertices[layer.ordinal()];
     }
 
     public int size() {
@@ -74,40 +86,15 @@ public final class PrDeferredDetailQueue {
         return entries.get(index);
     }
 
-    public int layerCount() {
-        return layerCount;
-    }
-
-    public ChunkSectionLayer layer(int index) {
-        return layers[index];
-    }
-
-    /** The vertices layer {@code index} held when its decorators were replayed; 0 when they opened it. */
-    public int core(int index) {
-        return cores[index];
-    }
-
-    public void setCore(int index, int vertices) {
-        cores[index] = vertices;
-    }
-
-    private int indexOf(ChunkSectionLayer type) {
-        for (int i = 0; i < layerCount; i++) {
-            if (layers[i] == type) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
     /** Drops every reference, so a worker parked in its pool keeps no block state or model data alive. */
     public void clear() {
         for (int i = 0; i < size; i++) {
             Entry e = entries.get(i);
+            e.output = null;
             e.state = null;
             e.model = null;
         }
         size = 0;
-        layerCount = 0;
+        Arrays.fill(coreVertices, -1);
     }
 }
