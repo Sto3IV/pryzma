@@ -102,6 +102,9 @@ Pryzma is released under an open-source composite license:
 
 ---
 
+<details>
+  <summary>Badge collection</summary>
+
 <p align="center">
   <img src="./badges/10_available_for_neoforge.png" alt="Available For NeoForge">
   <img src="./badges/01_shaders_support_included.png" alt="Shaders support included">
@@ -117,6 +120,8 @@ Pryzma is released under an open-source composite license:
   <img src="./badges/08_no_iris_pryzma_shaders.png" alt="You don't need Iris. Pryzma supports shaders.">
   <img src="./badges/09_no_sodium_pryzma_more.png" alt="You don't need Sodium. Pryzma has more!">
 </p>
+
+</details>
 
 <p align="center">
   <sub>Crafted with devotion by a couple who just missed their old Minecraft worlds. ♥</sub>
