@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
@@ -201,10 +202,43 @@ public final class PrBetterGrass {
         List<BakedQuad> result = new ArrayList<>(sideQuads.size());
         for (BakedQuad side : sideQuads) {
             BakedQuad replaced = PrQuads.retexture(side, topSprite, tintIndex);
+            int dupIdx = findMatchingQuadIndex(result, replaced);
+            if (dupIdx >= 0) {
+                if (replaced.materialInfo().layer() == ChunkSectionLayer.SOLID
+                        && result.get(dupIdx).materialInfo().layer() != ChunkSectionLayer.SOLID) {
+                    result.set(dupIdx, replaced);
+                }
+                continue;
+            }
             result.add(replaced);
         }
 
         CACHE.put(key, result);
         return result;
+    }
+
+    private static int findMatchingQuadIndex(List<BakedQuad> existing, BakedQuad candidate) {
+        for (int i = 0; i < existing.size(); i++) {
+            if (sameQuadGeometry(existing.get(i), candidate)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean sameQuadGeometry(BakedQuad a, BakedQuad b) {
+        if (a.direction() != b.direction()) {
+            return false;
+        }
+        for (int v = 0; v < 4; v++) {
+            var pa = a.position(v);
+            var pb = b.position(v);
+            if (Math.abs(pa.x() - pb.x()) > 1.0E-4F
+                    || Math.abs(pa.y() - pb.y()) > 1.0E-4F
+                    || Math.abs(pa.z() - pb.z()) > 1.0E-4F) {
+                return false;
+            }
+        }
+        return true;
     }
 }
