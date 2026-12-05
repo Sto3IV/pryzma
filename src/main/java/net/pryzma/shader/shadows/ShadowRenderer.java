@@ -985,7 +985,11 @@ public class ShadowRenderer {
 	}
 
 	private String getEntitiesDebugString() {
-		return (shouldRenderEntities || shouldRenderPlayer) ? (renderedShadowEntities + "/" + Minecraft.getInstance().level.getEntityCount()) : "disabled by pack";
+		if (!shouldRenderEntities && !shouldRenderPlayer) {
+			return "disabled by pack";
+		}
+		var level = Minecraft.getInstance().level;
+		return renderedShadowEntities + "/" + (level != null ? level.getEntityCount() : 0);
 	}
 
 	private String getBlockEntitiesDebugString() {
