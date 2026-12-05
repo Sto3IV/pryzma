@@ -11,6 +11,11 @@ displayName="${mod_name}"
 displayURL=""
 authors="${mod_authors}"
 displayTest="IGNORE_ALL_VERSION"
+iconFile="pryzma_icon.png"
+iconBlur=false
+bannerFile="pryzma_banner.png"
+logoFile="pryzma_banner.png"
+logoBlur=false
 description='''${mod_description}'''
 
 [[mixins]]
