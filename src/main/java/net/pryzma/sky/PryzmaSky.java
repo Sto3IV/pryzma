@@ -105,7 +105,7 @@ public final class PryzmaSky {
         }
         REGISTERED.clear();
         for (Identifier physical : wanted) {
-            textures.register(physical, new SimpleTexture(physical));
+            textures.registerAndLoad(physical, new SimpleTexture(physical));
             REGISTERED.add(physical);
         }
         data = d;
