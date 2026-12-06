@@ -71,15 +71,15 @@ To match Pryzma's feature set with separate single-purpose mods, a typical pack 
 Runs classic and modern **Iris / OptiFine GLSL shaderpacks** (BSL, Complementary Reimagined/Unbound, Nostalgia, etc.) with shadow maps, volumetric lighting, water reflections, and PBR support built directly into the renderer.
 
 * **Why Vanilla Doesn't Have It:** Mojang keeps vanilla's built-in shader pipeline closed to custom user-authored multi-pass `gbuffers`/`composite`/`shadow` programs so rendering remains tightly coupled to simple fixed passes across every hardware tier.
-* **Measured Dev Benchmark (RX 6950 XT, 720p window, 32-chunk render distance):** **410 FPS** with **BSL Shaders** and **319 FPS** with **Complementary Reimagined**.
+* **Measured Dev Benchmark (RX 6950 XT, 1080p window, 32-chunk render distance):** **368 FPS** with **BSL Shaders** and **311 FPS** with **Complementary Reimagined**.
 
 ![Vanilla vs Pryzma Shaders](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_cmp_shaders.png)
 
 <details>
-  <summary>View 32-chunk shader benchmarks with F3 telemetry (BSL 410 FPS &amp; Complementary Reimagined 319 FPS)</summary>
+  <summary>View 32-chunk 1080p shader benchmarks with F3 telemetry (BSL 368 FPS &amp; Complementary Reimagined 311 FPS)</summary>
   <br>
-  <img src="https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_showcase_bsl_410fps.png" alt="BSL Shaders at 410 FPS on 32 chunks">
-  <img src="https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_showcase_complementary_319fps.png" alt="Complementary Reimagined at 319 FPS on 32 chunks">
+  <img src="https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_showcase_bsl_368fps.png" alt="BSL Shaders at 368 FPS in 1080p on 32 chunks">
+  <img src="https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_showcase_complementary_311fps.png" alt="Complementary Reimagined at 311 FPS in 1080p on 32 chunks">
 </details>
 
 ---
