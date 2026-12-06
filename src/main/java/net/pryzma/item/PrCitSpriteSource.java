@@ -9,7 +9,7 @@ import net.pryzma.Pryzma;
 import net.pryzma.PryzmaConfig;
 
 /**
- * Block atlas source ({@code "type": "pryzma:cit"} in {@code atlases/blocks.json}) that reads the
+ * Item atlas source ({@code "type": "pryzma:cit"} in {@code atlases/items.json}) that reads the
  * CIT rules of the current packs and adds the sprites their item textures and models use. The
  * rules are handed to {@link PrCitModels}, which bakes them once the atlas is stitched, so rules
  * and sprites always come from the same resource state.

@@ -12,7 +12,14 @@ import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
+import net.minecraft.client.color.item.ItemTintSource;
+import net.minecraft.client.renderer.item.ClientItem;
+import net.minecraft.client.renderer.item.CompositeModel;
+import net.minecraft.client.renderer.item.ConditionalItemModel;
+import net.minecraft.client.renderer.item.CuboidItemModelWrapper;
 import net.minecraft.client.renderer.item.ItemModel;
+import net.minecraft.client.renderer.item.RangeSelectItemModel;
+import net.minecraft.client.renderer.item.SelectItemModel;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
@@ -39,7 +46,14 @@ public final class PrCitModels {
     }
 
     public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
-        prepared = build(PENDING.getAndSet(PrCitLoader.Result.EMPTY), event.getBakingResult().itemStackModels());
+        PrCitLoader.Result source = PENDING.getAndSet(PrCitLoader.Result.EMPTY);
+        Map<Identifier, ItemModel> itemModels = event.getBakingResult().itemStackModels();
+        if (source.rules().isEmpty() || itemModels == null || itemModels.isEmpty()) {
+            prepared = new PrCitIndex(Map.of(), Map.of(), source.global(), 0);
+            return;
+        }
+        PrCitBaker baker = new PrCitBaker(source, event, message -> Pryzma.LOGGER.warn("CIT: {}", message));
+        prepared = buildWithBaker(source, baker);
     }
 
     public static void onBakingCompleted(ModelEvent.BakingCompleted event) {
@@ -55,6 +69,10 @@ public final class PrCitModels {
             return new PrCitIndex(Map.of(), Map.of(), source.global(), 0);
         }
         PrCitBaker baker = new PrCitBaker(source, itemModels, message -> Pryzma.LOGGER.warn("CIT: {}", message));
+        return buildWithBaker(source, baker);
+    }
+
+    private static PrCitIndex buildWithBaker(PrCitLoader.Result source, PrCitBaker baker) {
         Map<Item, List<PrCitEntry>> items = new IdentityHashMap<>();
         Map<Identifier, List<PrCitEntry>> enchantments = new LinkedHashMap<>();
         Set<String> missingItems = new TreeSet<>();
@@ -103,10 +121,11 @@ public final class PrCitModels {
     }
 
     private static PrCitEntry itemEntry(PrCitRule rule, PrCitBaker baker) {
-        ItemModel model = rule.model == null ? null : baker.bake(rule.model);
+        List<ItemTintSource> tints = resolveTints(rule, baker.clientInfos());
+        ItemModel model = rule.model == null ? null : baker.bake(rule.model, tints);
         Map<String, ItemModel> subModels = new HashMap<>();
         rule.models.forEach((key, id) -> {
-            ItemModel sub = baker.bake(id);
+            ItemModel sub = baker.bake(id, tints);
             if (sub != null) {
                 subModels.put("item/" + key, sub);
             }
@@ -115,10 +134,10 @@ public final class PrCitModels {
         Map<String, ItemModel> subTextures = new HashMap<>();
         List<Identifier> layers = layers(rule);
         if (layers != null) {
-            texture = baker.generated(layers);
+            texture = baker.generated(layers, tints);
         }
         rule.textures.forEach((key, file) -> {
-            ItemModel sub = baker.generated(List.of(PrCitRule.spriteOf(file)));
+            ItemModel sub = baker.generated(List.of(PrCitRule.spriteOf(file)), tints);
             if (sub != null) {
                 subTextures.put("item/" + key, sub);
             }
@@ -127,6 +146,63 @@ public final class PrCitModels {
             return null;
         }
         return PrCitEntry.item(rule, model, subModels, texture, subTextures);
+    }
+
+    static List<ItemTintSource> resolveTints(PrCitRule rule, Map<Identifier, ClientItem> clientInfos) {
+        if (clientInfos == null || rule.items.size() != 1) {
+            return List.of();
+        }
+        ClientItem info = clientInfos.get(rule.items.get(0));
+        return info == null ? List.of() : extractTints(info.model());
+    }
+
+    static List<ItemTintSource> extractTints(ItemModel.Unbaked model) {
+        if (model instanceof CuboidItemModelWrapper.Unbaked cuboid) {
+            return cuboid.tints();
+        }
+        if (model instanceof ConditionalItemModel.Unbaked conditional) {
+            List<ItemTintSource> tints = extractTints(conditional.onFalse());
+            return tints.isEmpty() ? extractTints(conditional.onTrue()) : tints;
+        }
+        if (model instanceof SelectItemModel.Unbaked select) {
+            if (select.fallback().isPresent()) {
+                List<ItemTintSource> tints = extractTints(select.fallback().get());
+                if (!tints.isEmpty()) {
+                    return tints;
+                }
+            }
+            for (var c : select.unbakedSwitch().cases()) {
+                List<ItemTintSource> tints = extractTints(c.model());
+                if (!tints.isEmpty()) {
+                    return tints;
+                }
+            }
+            return List.of();
+        }
+        if (model instanceof RangeSelectItemModel.Unbaked range) {
+            if (range.fallback().isPresent()) {
+                List<ItemTintSource> tints = extractTints(range.fallback().get());
+                if (!tints.isEmpty()) {
+                    return tints;
+                }
+            }
+            for (var entry : range.entries()) {
+                List<ItemTintSource> tints = extractTints(entry.model());
+                if (!tints.isEmpty()) {
+                    return tints;
+                }
+            }
+            return List.of();
+        }
+        if (model instanceof CompositeModel.Unbaked composite) {
+            for (ItemModel.Unbaked part : composite.models()) {
+                List<ItemTintSource> tints = extractTints(part);
+                if (!tints.isEmpty()) {
+                    return tints;
+                }
+            }
+        }
+        return List.of();
     }
 
     static List<Identifier> layers(PrCitRule rule) {
