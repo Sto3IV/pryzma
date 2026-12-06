@@ -17,12 +17,14 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.entity.Entity;
 import net.pryzma.entity.PrEntityRenderStateDuck;
 import net.pryzma.entity.model.PrCemContext;
 import net.pryzma.entity.model.PrCemModels;
 import net.pryzma.entity.texture.PrEntityTextures;
 import net.pryzma.render.PrEmissiveSubmitNodeCollector;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Entity texture and model features around each entity render: the entity is known to the
@@ -32,6 +34,11 @@ import net.pryzma.render.PrEmissiveSubmitNodeCollector;
  */
 @Mixin(EntityRenderDispatcher.class)
 abstract class EntityRenderDispatcherMixin {
+    @Inject(method = "onResourceManagerReload(Lnet/minecraft/server/packs/resources/ResourceManager;)V", at = @At("HEAD"))
+    private void prCemReload(ResourceManager manager, CallbackInfo ci) {
+        PrCemModels.onModelSetReload(manager);
+    }
+
     @Inject(method = "getRenderer(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/client/renderer/entity/EntityRenderer;", at = @At("RETURN"), cancellable = true)
     private <T extends Entity> void prCemVariant(T entity, CallbackInfoReturnable<EntityRenderer<? super T, ?>> cir) {
         EntityRenderer<? super T, ?> base = cir.getReturnValue();
