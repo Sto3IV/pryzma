@@ -73,7 +73,8 @@ neoForge {
         selftest {
             client()
             systemProperty 'pryzma.selftest', file('run/selftest.txt').absolutePath
-            programArguments.addAll '--width', '1280', '--height', '720'
+            programArguments.addAll '--width', providers.gradleProperty('pryzma.width').getOrElse('1280'),
+                    '--height', providers.gradleProperty('pryzma.height').getOrElse('720')
             // -Ppryzma.jfr: record the run with Java Flight Recorder (allocation and CPU samples) into run/selftest.jfr.
             if (providers.gradleProperty('pryzma.jfr').isPresent()) {
                 jvmArguments.add("-XX:StartFlightRecording=settings=profile,filename=${file('run/selftest.jfr').absolutePath}")
