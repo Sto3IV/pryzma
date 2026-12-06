@@ -315,6 +315,25 @@ class PrCitRuleTest {
         assertTrue(PrCit.selectEffects(index(byEnchantment, PrCitGlobal.DEFAULT), Stack.of("iron_sword")).isEmpty());
     }
 
+    @Test
+    void armorLayerFallbackResolvesEquipmentPaths() {
+        PrCitRule rule = parse("armor/red.properties",
+                "type=armor\nitems=diamond_chestplate diamond_leggings\n"
+                        + "texture.diamond_layer_1=./red_1\ntexture.diamond_layer_2=./red_2\n");
+        assertNotNull(rule, warnings::toString);
+        Identifier red1 = mc("optifine/cit/armor/red_1.png");
+        Identifier red2 = mc("optifine/cit/armor/red_2.png");
+        PrCitEntry entry = PrCitEntry.plain(rule, null,
+                Map.of("diamond_layer_1", red1, "diamond_layer_2", red2), 16);
+
+        assertEquals(red1, PrCit.resolveArmorTexture(entry, mc("textures/entity/equipment/humanoid/diamond.png")));
+        assertEquals(red2, PrCit.resolveArmorTexture(entry, mc("textures/entity/equipment/humanoid_leggings/diamond.png")));
+        Identifier direct = mc("optifine/cit/armor/direct.png");
+        PrCitEntry directEntry = PrCitEntry.plain(rule, null,
+                Map.of("diamond", direct, "diamond_layer_1", red1), 16);
+        assertEquals(direct, PrCit.resolveArmorTexture(directEntry, mc("textures/entity/equipment/humanoid/diamond.png")));
+    }
+
     private PrCitEntry glint(String name, String text) {
         PrCitRule rule = parse("glint/" + name + ".properties", "type=enchantment\ntexture=./" + name + "\n" + text);
         assertNotNull(rule, warnings::toString);
