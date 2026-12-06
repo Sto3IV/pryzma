@@ -141,6 +141,21 @@ class PryzmaLightmapTest {
     }
 
     @Test
+    void overworldNightSkyFactorStaysDarkWhileDayIsBright() {
+        int[] sky = new int[16];
+        for (int i = 0; i < 16; i++) {
+            sky[i] = 18 + i * 12;
+        }
+        PrLightmapImage img = image(16, 32, sky, new int[16], new int[16]);
+        PryzmaLightmap.Set set = PryzmaLightmap.Set.of(img, null, null);
+        // Minecraft 26.3 Timelines.NIGHT_SKY_LIGHT_FACTOR is 0.24F, daytime is 1.0F.
+        int night = red(PryzmaLightmap.compute(set, PryzmaLightmap.sunPosition(0.24F, false), 0.5F, 0, 0, 0, 0, 0)[15 * 16]);
+        int day = red(PryzmaLightmap.compute(set, PryzmaLightmap.sunPosition(1.0F, false), 0.5F, 0, 0, 0, 0, 0)[15 * 16]);
+        assertTrue(night < 35, "night sky factor (0.24F) should sample dark night column, got " + night);
+        assertTrue(day > 170, "day sky factor (1.0F) should sample bright day column, got " + day);
+    }
+
+    @Test
     void weatherImagesFallBackLikeOptifine() {
         PrLightmapImage a = image(16, 32, new int[16], new int[16], new int[16]);
         PrLightmapImage b = image(16, 32, new int[16], new int[16], new int[16]);
