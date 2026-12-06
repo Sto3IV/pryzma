@@ -133,10 +133,20 @@ public final class PrCit {
      */
     public static Identifier armorTexture(ItemStack stack, Identifier original) {
         PrCitEntry entry = find(stack, PrCitRule.Type.ARMOR);
-        if (entry == null) {
-            return original;
+        return entry == null ? original : resolveArmorTexture(entry, original);
+    }
+
+    static Identifier resolveArmorTexture(PrCitEntry entry, Identifier original) {
+        String path = original.getPath();
+        String base = PrPaths.baseName(path);
+        Identifier texture = entry.plainTextures.get(base);
+        if (texture == null) {
+            if (path.contains("humanoid_leggings/")) {
+                texture = entry.plainTextures.get(base + "_layer_2");
+            } else if (path.contains("humanoid/")) {
+                texture = entry.plainTextures.get(base + "_layer_1");
+            }
         }
-        Identifier texture = entry.plainTextures.get(PrPaths.baseName(original.getPath()));
         if (texture == null) {
             texture = entry.plainTexture;
         }
