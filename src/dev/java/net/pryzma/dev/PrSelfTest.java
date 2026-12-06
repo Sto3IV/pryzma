@@ -762,6 +762,9 @@ public final class PrSelfTest {
         } else {
             throw new IllegalArgumentException("unsupported field type " + t);
         }
+        if (name.startsWith("prFarlands")) {
+            PryzmaConfig.syncFarlandsSettings();
+        }
     }
 
     private static void fail(String reason) {
