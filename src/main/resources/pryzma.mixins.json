@@ -52,6 +52,7 @@
     "MipmapGeneratorMixin",
     "ModelBakeryAccessor",
     "ModelBlockRendererMixin",
+    "ModelFeatureRendererMixin",
     "NativeImageMixin",
     "OptionsCloudsMixin",
     "OptionsScreenMixin",

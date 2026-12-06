@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -50,8 +51,8 @@ public final class PrCemModels {
     private static Map<String, Map<String, String>> partTable;
 
     private static PrResources resources;
-    private static final Map<Identifier, Optional<PrJem>> PARSED = new HashMap<>();
-    private static final Map<ModelLayerLocation, Integer> BAKES = new HashMap<>();
+    private static final Map<Identifier, Optional<PrJem>> PARSED = new ConcurrentHashMap<>();
+    private static final Map<ModelLayerLocation, Integer> BAKES = new ConcurrentHashMap<>();
     private static boolean reloading;
     private static int variant = 1;
     private static int applied;
