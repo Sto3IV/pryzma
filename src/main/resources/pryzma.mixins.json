@@ -50,6 +50,7 @@
     "MinecraftServerAutosaveMixin",
     "MinecraftAccessor",
     "MipmapGeneratorMixin",
+    "ModelBakeryAccessor",
     "ModelBlockRendererMixin",
     "NativeImageMixin",
     "OptionsCloudsMixin",
