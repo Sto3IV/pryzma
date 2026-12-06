@@ -62,7 +62,7 @@ abstract class LightmapMixin {
         var endFlash = level.endFlashState();
         boolean lightningFlash = endFlash != null && endFlash.getIntensity(partialTicks) > 0.0F;
         PryzmaLightmap.Frame frame = new PryzmaLightmap.Frame(
-                (float) level.getSkyDarken(), lightningFlash, partialTicks,
+                state.skyFactor, lightningFlash, partialTicks,
                 level.getRainLevel(partialTicks), level.getThunderLevel(partialTicks), nightVision,
                 darkGamma * 0.25F + darkPulse * 0.75F, mc.options.gamma().get().floatValue());
 
