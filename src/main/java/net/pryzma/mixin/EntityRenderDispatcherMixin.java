@@ -57,6 +57,9 @@ abstract class EntityRenderDispatcherMixin {
     private <S extends EntityRenderState> void prSubmitEntity(EntityRenderer<?, S> renderer, S renderState,
             PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera, Operation<Void> original) {
         Entity entity = renderState instanceof PrEntityRenderStateDuck duck ? duck.prGetEntity() : null;
+        if (renderState instanceof PrEntityRenderStateDuck duck) {
+            duck.prSetRenderer(renderer);
+        }
         PrEntityTextures.Scope textures = entity != null ? PrEntityTextures.begin(entity) : null;
         PrCemContext.Scope cem = entity != null ? PrCemContext.begin(entity, renderer, 0.0f) : null;
         try {
