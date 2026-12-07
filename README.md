@@ -180,11 +180,11 @@ Layers high-resolution starfields, nebulae, and atmospheric domes with blend mod
 ![Vanilla vs Pryzma Custom Skies](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_cmp_custom_sky.png)
 
 ### 8. Real-Time Dynamic Lights
-Holding torches, lanterns, glowstone, or blazing items — along with dropped light-emitting items and burning entities — casts real-time dynamic illumination onto nearby terrain.
+Dropping or holding light-emitting items (such as glowstone, lanterns, torches, or blaze rods) — along with burning entities — casts real-time dynamic illumination onto nearby terrain and blocks without chunk rebuilds.
 
-> **Why Vanilla Lacks It:** Vanilla computes block light statically per chunk section on block updates rather than for moving entities or held items.
+> **Why Vanilla Lacks It:** Vanilla computes block light statically per chunk section on block placement — handheld torches and dropped items on the ground emit zero light.
 
-![Vanilla vs Pryzma Dynamic Lights](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_cmp_dynamic_lights.png)
+![Vanilla vs Pryzma Dynamic Lights](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_cmp_dynamic_lights.png?v=2)
 
 ### 9. Smooth Camera Zoom
 Hold **`C`** to drop FOV smoothly 4x with camera damping — zero hotbar slot cost and no dark Spyglass vignette.
