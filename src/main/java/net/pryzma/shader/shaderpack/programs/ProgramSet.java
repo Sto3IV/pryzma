@@ -26,9 +26,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 
 public class ProgramSet implements ProgramSetInterface {
+	private static final Pattern SEPARATE_HW_SAMPLER_PATTERN = Pattern.compile(
+		"\\buniform\\s+(?:(?:lowp|mediump|highp)\\s+)?sampler2DShadow\\s+[^;]*\\bshadowtex[01]HW\\b");
+
 	private final PackDirectives packDirectives;
+	private boolean usesSeparateHardwareSamplers;
 
 	private final ComputeSource[] shadowCompute;
 	private final ComputeSource[] finalCompute;
@@ -240,8 +245,11 @@ public class ProgramSet implements ProgramSetInterface {
 
 		for (ComputeSource source : computes) {
 			if (source != null) {
-				source.getSource().map(ConstDirectiveParser::findDirectives).ifPresent(constDirectives -> {
-					for (ConstDirectiveParser.ConstDirective directive : constDirectives) {
+				source.getSource().ifPresent(src -> {
+					if (!usesSeparateHardwareSamplers && hasSeparateHwSamplerDeclaration(src)) {
+						usesSeparateHardwareSamplers = true;
+					}
+					for (ConstDirectiveParser.ConstDirective directive : ConstDirectiveParser.findDirectives(src)) {
 						if (directive.getType() == ConstDirectiveParser.Type.IVEC3 && directive.getKey().equals("workGroups")) {
 							ComputeDirectiveParser.setComputeWorkGroups(source, directive);
 						} else if (directive.getType() == ConstDirectiveParser.Type.VEC2 && directive.getKey().equals("workGroupsRender")) {
@@ -261,6 +269,10 @@ public class ProgramSet implements ProgramSetInterface {
 				continue;
 			}
 
+			if (!usesSeparateHardwareSamplers && programDeclaresSeparateHwSamplers(source)) {
+				usesSeparateHardwareSamplers = true;
+			}
+
 			source.getFragmentSource().map(ConstDirectiveParser::findDirectives).ifPresent(directives -> {
 				for (ConstDirectiveParser.ConstDirective directive : directives) {
 					packDirectiveHolder.processDirective(directive);
@@ -270,6 +282,23 @@ public class ProgramSet implements ProgramSetInterface {
 
 		packDirectives.getRenderTargetDirectives().getRenderTargetSettings().forEach((index, settings) ->
 			PryzmaShaders.logger.debug("Render target settings for colortex" + index + ": " + settings));
+	}
+
+	private static boolean programDeclaresSeparateHwSamplers(ProgramSource source) {
+		return source.getFragmentSource().map(ProgramSet::hasSeparateHwSamplerDeclaration).orElse(false)
+			|| source.getVertexSource().map(ProgramSet::hasSeparateHwSamplerDeclaration).orElse(false)
+			|| source.getGeometrySource().map(ProgramSet::hasSeparateHwSamplerDeclaration).orElse(false);
+	}
+
+	private static boolean hasSeparateHwSamplerDeclaration(String source) {
+		if (!source.contains("shadowtex0HW") && !source.contains("shadowtex1HW")) {
+			return false;
+		}
+		return SEPARATE_HW_SAMPLER_PATTERN.matcher(source).find();
+	}
+
+	public boolean usesSeparateHardwareSamplers() {
+		return usesSeparateHardwareSamplers;
 	}
 
 	public ComputeSource[] getSetup() {
