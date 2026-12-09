@@ -48,6 +48,7 @@ public class PackDirectives {
 	private boolean concurrentCompute;
 	private boolean oldHandLight;
 	private boolean prepareBeforeShadow;
+	private boolean endFlashShadows;
 	private Object2ObjectMap<String, Object2BooleanMap<String>> explicitFlips = new Object2ObjectOpenHashMap<>();
 	private Object2ObjectMap<String, TextureScaleOverride> scaleOverrides = new Object2ObjectOpenHashMap<>();
 	private Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap;
@@ -93,6 +94,7 @@ public class PackDirectives {
 		explicitFlips = properties.getExplicitFlips();
 		scaleOverrides = properties.getTextureScaleOverrides();
 		prepareBeforeShadow = properties.getPrepareBeforeShadow().orElse(false);
+		endFlashShadows = properties.getEndFlashShadows().orElse(false);
 		particleRenderingSettings = properties.getParticleRenderingSettings();
 		textureMap = properties.getCustomTexturePatching();
 	}
@@ -110,6 +112,7 @@ public class PackDirectives {
 		explicitFlips = directives.explicitFlips;
 		scaleOverrides = directives.scaleOverrides;
 		prepareBeforeShadow = directives.prepareBeforeShadow;
+		endFlashShadows = directives.endFlashShadows;
 		fallbackTex = directives.fallbackTex;
 		particleRenderingSettings = directives.particleRenderingSettings;
 		textureMap = directives.textureMap;
@@ -229,6 +232,10 @@ public class PackDirectives {
 
 	public boolean isPrepareBeforeShadow() {
 		return prepareBeforeShadow;
+	}
+
+	public boolean shouldUseEndFlashShadows() {
+		return endFlashShadows;
 	}
 
 	public boolean skipAllRendering() {

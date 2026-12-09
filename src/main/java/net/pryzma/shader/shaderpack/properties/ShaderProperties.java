@@ -110,6 +110,7 @@ public class ShaderProperties {
 	private OptionalBoolean occlusionCulling = OptionalBoolean.DEFAULT;
 	private ShadowCullState shadowCulling = ShadowCullState.DEFAULT;
 	private OptionalBoolean shadowEnabled = OptionalBoolean.DEFAULT;
+	private OptionalBoolean endFlashShadows = OptionalBoolean.DEFAULT;
 	private OptionalBoolean dhShadowEnabled = OptionalBoolean.DEFAULT;
 	private ParticleRenderingSettings particleRenderingSettings = ParticleRenderingSettings.UNSET;
 	private OptionalBoolean prepareBeforeShadow = OptionalBoolean.DEFAULT;
@@ -179,7 +180,7 @@ public class ShaderProperties {
 				switch (value) {
 					case "false" -> shadowCulling = ShadowCullState.DISTANCE;
 					case "true" -> shadowCulling = ShadowCullState.ADVANCED;
-					case "reversed" -> shadowCulling = ShadowCullState.REVERSED;
+					case "reversed", "safe_zone" -> shadowCulling = ShadowCullState.REVERSED;
 					case null, default -> PryzmaShaders.logger.error("Unrecognized shadow culling setting: " + value);
 				}
 			}
@@ -215,6 +216,7 @@ public class ShaderProperties {
 			handleBooleanDirective(key, value, "frustum.culling", bool -> frustumCulling = bool);
 			handleBooleanDirective(key, value, "occlusion.culling", bool -> occlusionCulling = bool);
 			handleBooleanDirective(key, value, "shadow.enabled", bool -> shadowEnabled = bool);
+			handleBooleanDirective(key, value, "endFlashShadows", bool -> endFlashShadows = bool);
 			handleBooleanDirective(key, value, "skipAllRendering", bool -> skipAllRendering = bool);
 			handleBooleanDirective(key, value, "dhShadow.enabled", bool -> dhShadowEnabled = bool);
 			handleBooleanDirective(key, value, "particles.before.deferred", bool -> {
@@ -877,6 +879,10 @@ public class ShaderProperties {
 
 	public OptionalBoolean getShadowEnabled() {
 		return shadowEnabled;
+	}
+
+	public OptionalBoolean getEndFlashShadows() {
+		return endFlashShadows;
 	}
 
 	public ParticleRenderingSettings getParticleRenderingSettings() {

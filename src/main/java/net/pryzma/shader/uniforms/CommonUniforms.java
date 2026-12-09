@@ -114,7 +114,7 @@ public final class CommonUniforms {
 		WorldTimeUniforms.addWorldTimeUniforms(uniforms);
 		SystemTimeUniforms.addSystemTimeUniforms(uniforms);
 		BiomeUniforms.addBiomeUniforms(uniforms);
-		new CelestialUniforms(directives.getSunPathRotation()).addCelestialUniforms(uniforms);
+		new CelestialUniforms(directives.getSunPathRotation(), directives.shouldUseEndFlashShadows()).addCelestialUniforms(uniforms);
 		ShaderExclusiveUniforms.addPryzmaExclusiveUniforms(uniforms);
 		ShaderTimeUniforms.addTimeUniforms(uniforms);
 		MatrixUniforms.addMatrixUniforms(uniforms, directives);

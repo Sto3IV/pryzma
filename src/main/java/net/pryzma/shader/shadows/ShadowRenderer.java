@@ -112,6 +112,7 @@ public class ShadowRenderer {
 	private final boolean shouldRenderPlayer;
 	private final boolean shouldRenderBlockEntities;
 	private final float sunPathRotation;
+	private final boolean endFlashShadows;
 	private final RenderBuffers buffers;
 	private final List<MipmapPass> mipmapPasses = new ArrayList<>();
 	private final String debugStringOverall;
@@ -172,6 +173,7 @@ public class ShadowRenderer {
 		}
 
 		this.sunPathRotation = directives.getSunPathRotation();
+		this.endFlashShadows = directives.shouldUseEndFlashShadows();
 
 		int processors = Runtime.getRuntime().availableProcessors();
 		this.buffers = new RenderBuffers(processors);
@@ -188,6 +190,10 @@ public class ShadowRenderer {
 	}
 
 	public static PoseStack createShadowModelView(float sunPathRotation, float intervalSize, float nearPlane, float farPlane) {
+		return createShadowModelView(sunPathRotation, intervalSize, nearPlane, farPlane, false);
+	}
+
+	public static PoseStack createShadowModelView(float sunPathRotation, float intervalSize, float nearPlane, float farPlane, boolean endFlashShadows) {
 		// Determine the camera position
 		Vector3d cameraPos = CameraUniforms.getUnshiftedCameraPosition();
 
@@ -197,7 +203,13 @@ public class ShadowRenderer {
 
 		// Set up our modelview matrix stack
 		PoseStack modelView = new PoseStack();
-		ShadowMatrices.createModelViewMatrix(modelView, getShadowAngle(), intervalSize, sunPathRotation, cameraX, cameraY, cameraZ, nearPlane, farPlane);
+		ClientLevel level = Minecraft.getInstance().level;
+		if (endFlashShadows && level != null && level.endFlashState() != null) {
+			net.minecraft.client.renderer.EndFlashState endFlashState = level.endFlashState();
+			ShadowMatrices.createEndFlashModelViewMatrix(modelView, endFlashState.getXAngle(), endFlashState.getYAngle(), intervalSize, cameraX, cameraY, cameraZ);
+		} else {
+			ShadowMatrices.createModelViewMatrix(modelView, getShadowAngle(), intervalSize, sunPathRotation, cameraX, cameraY, cameraZ, nearPlane, farPlane);
+		}
 
 		return modelView;
 	}
@@ -361,7 +373,7 @@ public class ShadowRenderer {
 
 			cullingInfo = (isReversed ? "Safe Zone" : "Advanced") + " Frustum Culling enabled";
 
-			Vector4f shadowLightPosition = new CelestialUniforms(sunPathRotation).getShadowLightPositionInWorldSpace();
+			Vector4f shadowLightPosition = new CelestialUniforms(sunPathRotation, endFlashShadows).getShadowLightPositionInWorldSpace();
 
 			Vector3f shadowLightVectorFromOrigin =
 				new Vector3f(shadowLightPosition.x(), shadowLightPosition.y(), shadowLightPosition.z());
@@ -645,7 +657,7 @@ public class ShadowRenderer {
 		setupShadowViewport();
 
 		// Create our camera
-		PoseStack modelView = createShadowModelView(this.sunPathRotation, this.intervalSize, nearPlane, farPlane);
+		PoseStack modelView = createShadowModelView(this.sunPathRotation, this.intervalSize, nearPlane, farPlane, this.endFlashShadows);
 		MODELVIEW = new Matrix4f(modelView.last().pose());
 
 		// Set up our orthographic projection matrix and load it into RenderSystem

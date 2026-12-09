@@ -1,9 +1,10 @@
 package net.pryzma.shader.uniforms;
 
 import com.mojang.math.Axis;
-import net.pryzma.shader.gl.uniform.UniformHolder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.EndFlashState;
+import net.pryzma.shader.gl.uniform.UniformHolder;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
@@ -16,9 +17,15 @@ import static net.pryzma.shader.gl.uniform.UniformUpdateFrequency.PER_FRAME;
  */
 public final class CelestialUniforms {
 	private final float sunPathRotation;
+	private final boolean endFlashShadows;
 
 	public CelestialUniforms(float sunPathRotation) {
+		this(sunPathRotation, false);
+	}
+
+	public CelestialUniforms(float sunPathRotation, boolean endFlashShadows) {
 		this.sunPathRotation = sunPathRotation;
+		this.endFlashShadows = endFlashShadows;
 	}
 
 	public static float getSunAngle() {
@@ -85,7 +92,55 @@ public final class CelestialUniforms {
 			.uniformTruncated3f(PER_FRAME, "moonPosition", this::getMoonPosition)
 			.uniform1f(PER_FRAME, "shadowAngle", CelestialUniforms::getShadowAngle)
 			.uniformTruncated3f(PER_FRAME, "shadowLightPosition", this::getShadowLightPosition)
-			.uniformTruncated3f(PER_FRAME, "upPosition", CelestialUniforms::getUpPosition);
+			.uniformTruncated3f(PER_FRAME, "upPosition", CelestialUniforms::getUpPosition)
+			.uniform1f(PER_FRAME, "endFlashIntensity", CelestialUniforms::getEndFlashIntensity)
+			.uniformTruncated3f(PER_FRAME, "endFlashPosition", CelestialUniforms::getEndFlashPosition);
+	}
+
+	public static float getEndFlashIntensity() {
+		ClientLevel level = Minecraft.getInstance().level;
+		if (level == null || Minecraft.getInstance().options.hideLightningFlash().get()) {
+			return 0.0F;
+		}
+		EndFlashState state = level.endFlashState();
+		if (state == null) {
+			return 0.0F;
+		}
+		return state.getIntensity(CapturedRenderingState.INSTANCE.getTickDelta());
+	}
+
+	public static Vector4f getEndFlashPosition() {
+		ClientLevel level = Minecraft.getInstance().level;
+		EndFlashState state = level != null ? level.endFlashState() : null;
+		float xAngle = state != null ? state.getXAngle() : 0.0F;
+		float yAngle = state != null ? state.getYAngle() : 0.0F;
+
+		Vector4f position = new Vector4f(0.0F, 100.0F, 0.0F, 0.0F);
+		Matrix4f celestial = new Matrix4f(CapturedRenderingState.INSTANCE.getGbufferModelView());
+		celestial.rotate(Axis.YP.rotationDegrees(180.0F - yAngle));
+		celestial.rotate(Axis.XP.rotationDegrees(-90.0F - xAngle));
+		return celestial.transform(position);
+	}
+
+	public static Vector4f getEndFlashPositionInWorldSpace() {
+		ClientLevel level = Minecraft.getInstance().level;
+		EndFlashState state = level != null ? level.endFlashState() : null;
+		float xAngle = state != null ? state.getXAngle() : 0.0F;
+		float yAngle = state != null ? state.getYAngle() : 0.0F;
+
+		Vector4f position = new Vector4f(0.0F, 100.0F, 0.0F, 0.0F);
+		Matrix4f celestial = new Matrix4f();
+		celestial.rotate(Axis.YP.rotationDegrees(180.0F - yAngle));
+		celestial.rotate(Axis.XP.rotationDegrees(-90.0F - xAngle));
+		return celestial.transform(position);
+	}
+
+	private boolean hasEndFlashShadows() {
+		if (!endFlashShadows) {
+			return false;
+		}
+		ClientLevel level = Minecraft.getInstance().level;
+		return level != null && level.endFlashState() != null;
 	}
 
 	private Vector4f getSunPosition() {
@@ -97,10 +152,16 @@ public final class CelestialUniforms {
 	}
 
 	public Vector4f getShadowLightPosition() {
+		if (hasEndFlashShadows()) {
+			return getEndFlashPosition();
+		}
 		return isDay() ? getSunPosition() : getMoonPosition();
 	}
 
 	public Vector4f getShadowLightPositionInWorldSpace() {
+		if (hasEndFlashShadows()) {
+			return getEndFlashPositionInWorldSpace();
+		}
 		return isDay() ? getCelestialPositionInWorldSpace(100.0F) : getCelestialPositionInWorldSpace(-100.0F);
 	}
 
