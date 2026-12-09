@@ -22,7 +22,6 @@ import net.pryzma.shader.gl.program.ProgramUniforms;
 import net.pryzma.shader.gl.sampler.SamplerHolder;
 import net.pryzma.shader.gl.texture.TextureType;
 import net.pryzma.shader.gl.uniform.DynamicLocationalUniformHolder;
-import net.pryzma.shader.helpers.MatrixUtils;
 import net.pryzma.shader.mixinterface.GpuTextureInterface;
 import net.pryzma.shader.mixinterface.ShaderInstanceInterface;
 import net.pryzma.shader.pipeline.ShadedWorldRenderingPipeline;
@@ -221,7 +220,7 @@ public class ExtendedShader extends GlProgram implements PrProgram {
 
 	private void pryzma$updateProjectionInverseUniform() {
 		Matrix4fc proj = ShadowRenderingState.areShadowsCurrentlyBeingRendered()
-			? MatrixUtils.undoRevZ(ShadowRenderer.PROJECTION)
+			? ShadowRenderer.PROJECTION
 			: CapturedRenderingState.INSTANCE.getGbufferProjection();
 		if (proj == null || (hasSentProjInverse && cachedProjSource.equals(proj))) {
 			return;

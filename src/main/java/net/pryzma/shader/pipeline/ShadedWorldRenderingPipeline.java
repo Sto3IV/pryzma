@@ -221,7 +221,8 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 		this.updateNotifier = new FrameUpdateNotifier();
 		this.packDirectives = programSet.getPackDirectives();
 		this.customTextureMap = programSet.getPackDirectives().getTextureMap();
-		this.separateHardwareSamplers = programSet.getPack().hasFeature(FeatureFlags.SEPARATE_HARDWARE_SAMPLERS);
+		this.separateHardwareSamplers = programSet.getPack().hasFeature(FeatureFlags.SEPARATE_HARDWARE_SAMPLERS)
+			|| programSet.usesSeparateHardwareSamplers();
 		this.shadowDirectives = packDirectives.getShadowDirectives();
 		this.cloudSetting = programSet.getPackDirectives().getCloudSetting();
 		this.dhCloudSetting = programSet.getPackDirectives().getDHCloudSetting();
@@ -457,7 +458,7 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 
 			if (programSet.getPackDirectives().getShadowDirectives().isShadowEnabled().orElse(true)) {
 				this.shadowRenderer = new ShadowRenderer(this, resolver.resolveNullable(ProgramId.ShadowSolid),
-					programSet.getPackDirectives(), shadowRenderTargets, shadowCompositeRenderer, customUniforms, programSet.getPack().hasFeature(FeatureFlags.SEPARATE_HARDWARE_SAMPLERS));
+					programSet.getPackDirectives(), shadowRenderTargets, shadowCompositeRenderer, customUniforms, this.separateHardwareSamplers);
 			} else {
 				shadowRenderer = null;
 			}
@@ -781,6 +782,7 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 			phase = WorldRenderingPhase.NONE;
 			shouldRemovePhase = false;
 			GLDebug.popGroup();
+			net.pryzma.shader.layer.GbufferPrograms.runPhaseChangeNotifier();
 		}
 	}
 
@@ -807,6 +809,7 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 			}
 		}
 		this.phase = phase;
+		net.pryzma.shader.layer.GbufferPrograms.runPhaseChangeNotifier();
 		if (!net.pryzma.shader.shadows.ShadowRenderingState.areShadowsCurrentlyBeingRendered()) {
 			net.pryzma.farlands.client.FarlandsClient client = net.pryzma.farlands.client.FarlandsClient.peek();
 			if (client != null) {
@@ -822,6 +825,7 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 	@Override
 	public void setOverridePhase(WorldRenderingPhase phase) {
 		this.overridePhase = phase;
+		net.pryzma.shader.layer.GbufferPrograms.runPhaseChangeNotifier();
 	}
 
 	@Override
@@ -889,8 +893,12 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 				}
 			} else {
 				// Clear depth first, regardless of any color clearing.
+				// Minecraft 26.3 uses reversed-Z and leaves glClearDepth at 0.0; clear the forward-Z shadow
+				// depth attachment directly to 1.0 via glClearBufferfv so vanilla's global clearDepth is untouched.
+				GlStateManager._disableScissorTest();
+				GlStateManager._depthMask(true);
 				shadowRenderTargets.getDepthSourceFb().bind();
-				GlStateManager._clear(GL11C.GL_DEPTH_BUFFER_BIT);
+				GlStateManager._clearBuffer(1.0);
 
 				ImmutableList<ClearPass> passes;
 
@@ -1168,6 +1176,9 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 
 	@Override
 	public boolean hasFeature(FeatureFlags flag) {
+		if (flag == FeatureFlags.SEPARATE_HARDWARE_SAMPLERS && this.separateHardwareSamplers) {
+			return true;
+		}
 		return pack.hasFeature(flag);
 	}
 
