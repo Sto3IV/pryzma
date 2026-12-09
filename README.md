@@ -113,15 +113,15 @@ Measured in-engine via `PrSelfTest` (`runSelftest`) on **AMD Ryzen 9 5900X + AMD
 | Shaderpack | Profile / Settings | Result |
 | :--- | :--- | :--- |
 | **BSL Shaders `v10.1.8`** | **Official `ULTRA` preset** (`shadowMapResolution=3072`, `shadowDistance=512.0`, `+0` overrides) | **314.4 FPS** mean (`3.18 ms` / **331 FPS** HUD) |
-| **BSL Shaders `v10.1.8`** | `HIGH` base (`shadowDistance=128.0`) | **368 FPS** |
-| **Complementary Reimagined `r5.8.1`** | `Custom High-FPS` (`SHADOW_QUALITY=1`, `shadowDistance=96.0`, `+10` overrides) | **311 FPS** |
+| **BSL Shaders `v10.1.8`** | `HIGH` base (`shadowDistance=128.0`) | **382 FPS** |
+| **Complementary Reimagined `r5.8.1`** | `Custom High-FPS` (`SHADOW_QUALITY=1`, `shadowDistance=96.0`, `+10` overrides) | **333 FPS** |
 | **Complementary Reimagined `r5.8.1`** | **Official `ULTRA` preset** (`SHADOW_QUALITY=3`, `shadowDistance=256.0`, `COLORED_LIGHTING=512`, `WORLD_SPACE_REFLECTIONS=1`) | **98.7 FPS** mean (`10.13 ms` / **99 FPS** HUD) |
 
 <details>
-<summary><strong>View 1080p 32-Chunk F3 Showcase Captures (BSL 368 FPS &amp; Complementary Reimagined 311 FPS)</strong></summary>
+<summary><strong>View 1080p 32-Chunk F3 Showcase Captures (BSL 382 FPS &amp; Complementary Reimagined 333 FPS)</strong></summary>
 <br>
-<img src="https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_showcase_bsl_368fps.png" alt="BSL Shaders at 368 FPS in 1080p on 32 chunks">
-<img src="https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_showcase_complementary_311fps.png" alt="Complementary Reimagined Custom High-FPS at 311 FPS in 1080p on 32 chunks">
+<img src="https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_showcase_bsl_382fps.png" alt="BSL Shaders at 382 FPS in 1080p on 32 chunks">
+<img src="https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_showcase_complementary_333fps.png" alt="Complementary Reimagined Custom High-FPS at 333 FPS in 1080p on 32 chunks">
 </details>
 
 ---
@@ -135,7 +135,7 @@ Runs classic and modern **Iris / OptiFine GLSL shaderpacks** (`BSL`, `Complement
 
 > **Why Vanilla Lacks It:** Mojang keeps Minecraft's internal shader pipeline closed to multi-pass user `gbuffers` / `composite` / `shadow` programs, locking rendering to fixed built-in passes.
 
-![Vanilla vs Pryzma Shaders](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_cmp_shaders.png)
+![Vanilla vs Pryzma Shaders](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_cmp_shaders.png?v=2)
 
 ### 2. Farlands — Built-In Distant Terrain LOD Engine
 Extends visible horizons up to **1024 chunks** beyond vanilla render distance while keeping full chunk tick budgets small and feeding directly into active shaderpacks.
