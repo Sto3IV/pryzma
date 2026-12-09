@@ -82,6 +82,16 @@ public class ShadowMatrices {
 		snapModelViewToGrid(target, shadowIntervalSize, cameraX, cameraY, cameraZ);
 	}
 
+	public static void createEndFlashModelViewMatrix(PoseStack target, float xAngle, float yAngle, float shadowIntervalSize,
+													 double cameraX, double cameraY, double cameraZ) {
+		target.last().normal().identity();
+		target.last().pose().identity();
+		// Align +Z with the End flash direction rendered by SkyRenderer (YP(180 - yAngle) * XP(-90 - xAngle) * +Y).
+		target.rotate(Axis.XP.rotationDegrees(-xAngle));
+		target.rotate(Axis.YP.rotationDegrees(yAngle));
+		snapModelViewToGrid(target, shadowIntervalSize, cameraX, cameraY, cameraZ);
+	}
+
 	private static final class Tests {
 		public static void main(String[] args) {
 			// const float shadowDistance = 32.0;
