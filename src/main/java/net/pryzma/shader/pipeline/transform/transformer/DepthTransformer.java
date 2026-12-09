@@ -150,17 +150,10 @@ public class DepthTransformer {
 	}
 
 	static void injectClipRangeProjection(ASTParser t, TranslationUnit tree, boolean zZeroToOne) {
-		tree.parseAndInjectNode(t, ASTInjectionPoint.BEFORE_DECLARATIONS, zZeroToOne
-			? """
-				mat4 pryzma_toMinusOneToOne(mat4 p) {
-				    p[0][2] = 2.0 * p[0][2] - p[0][3];
-				    p[1][2] = 2.0 * p[1][2] - p[1][3];
-				    p[2][2] = 2.0 * p[2][2] - p[2][3];
-				    p[3][2] = 2.0 * p[3][2] - p[3][3];
-				    return p;
-				}
-			"""
-			: "mat4 pryzma_toMinusOneToOne(mat4 p) { return p; }");
+		// ShadowMatrices produces standard [-1, 1] OpenGL clip-space matrices even when the
+		// backend runs with glClipControl(GL_ZERO_TO_ONE), so iris_ProjMat is already [-1, 1].
+		tree.parseAndInjectNode(t, ASTInjectionPoint.BEFORE_DECLARATIONS,
+			"mat4 pryzma_toMinusOneToOne(mat4 p) { return p; }");
 	}
 
 	private static boolean isReference(Expression expression, String name) {
