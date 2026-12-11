@@ -102,6 +102,13 @@ public final class PrRenderHooks {
             return;
         }
         if (net.pryzma.farlands.DistantHorizonsBridge.isDhActive()) {
+            // Suppress vanilla terrain/environmental fog while Distant Horizons is active
+            // so no white fog band appears on the vanilla/DH chunk boundary.
+            var fog = event.getFogData();
+            fog.renderDistanceStart = 1000000.0F;
+            fog.renderDistanceEnd = 1000001.0F;
+            fog.environmentalStart = 1000000.0F;
+            fog.environmentalEnd = 1000001.0F;
             return;
         }
         if (net.pryzma.farlands.FarlandsSettings.enabled

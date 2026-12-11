@@ -131,10 +131,6 @@ public final class FarlandsClient {
          return null;
       }
 
-      if (loader.getResource("com/seibel/distanthorizons/api/DhApi.class") != null) {
-         return null;
-      }
-
       try {
          return new IrisLodPath();
       } catch (LinkageError | RuntimeException e) {
@@ -176,6 +172,7 @@ public final class FarlandsClient {
    }
 
    public void tick() {
+      net.pryzma.farlands.DistantHorizonsBridge.pollAndSyncState();
       Minecraft mc = Minecraft.getInstance();
       ClientLevel current = mc.level;
       RemoteWorldgen.tick(mc);
@@ -210,6 +207,9 @@ public final class FarlandsClient {
       if (this.settingsVersion != FarlandsSettings.version()) {
          boolean firstApply = this.settingsVersion == -1;
          this.settingsVersion = FarlandsSettings.version();
+         if (!FarlandsSettings.enabled) {
+            this.renderer.releaseGpu();
+         }
          if (this.threads != FarlandsSettings.threads) {
             this.threads = FarlandsSettings.threads;
             this.pool.resize(this.threads);

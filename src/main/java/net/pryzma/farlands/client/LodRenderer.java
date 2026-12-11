@@ -244,6 +244,9 @@ public final class LodRenderer {
 
       this.meshes.clear();
       this.draws.clear();
+      this.clipped.clear();
+      this.drawnQuads = 0L;
+      this.hiddenQuads = 0L;
       this.occlusion.clear();
       this.meshGeneration++;
 
