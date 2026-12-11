@@ -172,4 +172,21 @@ public class MixinGlCommandEncoder {
 		}
 		return mode;
 	}
+
+	@Inject(
+		method = "copyTextureToBuffer(Lcom/mojang/renderpearl/api/textures/GpuTexture;Lcom/mojang/renderpearl/api/buffers/GpuBuffer;JLjava/lang/Runnable;IIIII)V",
+		at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;_readPixels(IIIIIIJ)V")
+	)
+	private void pryzma$ensureReadBufferBeforeCopy(
+		com.mojang.renderpearl.api.textures.GpuTexture source,
+		com.mojang.renderpearl.api.buffers.GpuBuffer destination,
+		long offset, Runnable callback, int mipLevel, int x, int y, int width, int height,
+		CallbackInfo ci
+	) {
+		// Vanilla 26.3 sets GL_READ_BUFFER to GL_NONE on its shared readFbo for depth copies (e.g. Distant Horizons)
+		// and never restores GL_COLOR_ATTACHMENT0 for subsequent color copies (e.g. F2 screenshots).
+		if (!source.getFormat().hasDepthAspect()) {
+			GlStateManager._glReadBuffer(org.lwjgl.opengl.GL30C.GL_COLOR_ATTACHMENT0);
+		}
+	}
 }
