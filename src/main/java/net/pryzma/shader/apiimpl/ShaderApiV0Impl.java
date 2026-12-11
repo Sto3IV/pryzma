@@ -20,7 +20,7 @@ public class ShaderApiV0Impl implements ShaderApi {
 
 	@Override
 	public int getMinorApiRevision() {
-		return 2;
+		return 3;
 	}
 
 	@Override

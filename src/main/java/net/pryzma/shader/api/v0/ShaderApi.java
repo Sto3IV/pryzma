@@ -118,4 +118,23 @@ public interface ShaderApi {
 	 * @since API v0.2
 	 */
 	float getSunPathRotation();
+
+	/**
+	 * Returns whether PryzmaShaders renders with Reversed-Z depth while a shader pack is active.
+	 *
+	 * @since API v0.3
+	 */
+	default boolean isReverseZDuringShaders() {
+		return true;
+	}
+
+	/**
+	 * Returns whether PryzmaShaders provides a multi-backend LOD render definition
+	 * (e.g. for Distant Horizons Blaze3D / custom render definitions).
+	 *
+	 * @since API v0.3
+	 */
+	default boolean supportsMultiBackend() {
+		return false;
+	}
 }
