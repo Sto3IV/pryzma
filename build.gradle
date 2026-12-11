@@ -85,8 +85,9 @@ neoForge {
             logLevel = org.slf4j.event.Level.INFO
             // Injection counts are validated at load time; a mixin that silently finds no
             // target is reported in the log instead of passing unnoticed.
-            systemProperty 'mixin.debug.countInjections', 'true'
-            systemProperty 'mixin.debug.verify', 'true'
+            def strictMixins = providers.gradleProperty('pryzma.mixinStrict').getOrElse('true')
+            systemProperty 'mixin.debug.countInjections', strictMixins
+            systemProperty 'mixin.debug.verify', strictMixins
             systemProperty 'pryzma.audit', 'true'
         }
     }

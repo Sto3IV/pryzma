@@ -52,6 +52,12 @@ final class PrOptionButton extends Button implements PrOptionControl {
         if (option == PrOptions.MIPMAP_TYPE && Minecraft.getInstance().options.mipmapLevels().get() == 0) {
             return "pr.options.mipmapType.locked";
         }
+        if (option == PrOptions.FOG_FANCY && net.pryzma.farlands.DistantHorizonsBridge.isDhActive()) {
+            return "pr.options.fog.locked_dh";
+        }
+        if (option == PrOptions.FOG_START && net.pryzma.farlands.DistantHorizonsBridge.isDhActive()) {
+            return "pr.options.fogStart.locked_dh";
+        }
         if (option == PrOptions.FARLANDS_FOG && net.pryzma.farlands.DistantHorizonsBridge.isDhActive()) {
             return "pr.options.farlands.locked_dh";
         }

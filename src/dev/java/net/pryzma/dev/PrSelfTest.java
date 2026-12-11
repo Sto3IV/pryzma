@@ -217,6 +217,10 @@ public final class PrSelfTest {
                 mc.player.xRotO = mc.player.getXRot();
             }
             case "set" -> setField(a[1], a[2]);
+            case "dh" -> {
+                net.pryzma.farlands.DistantHorizonsBridge.setDhRenderingEnabled("on".equals(a[1]));
+                net.pryzma.farlands.DistantHorizonsBridge.pollAndSyncState();
+            }
             case "pack" -> {
                 selectPack(mc, arg, true);
                 reloading = mc.gui.overlay() != null;
@@ -605,10 +609,14 @@ public final class PrSelfTest {
         double y = target.getY() + target.getHeight() / 2.0;
         MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(button, 0));
         if (target instanceof Button b) {
-            b.onPress(new MouseButtonInfo(button, 0));
+            if (b.active) {
+                b.onPress(new MouseButtonInfo(button, 0));
+            }
         } else if (target instanceof net.minecraft.client.gui.components.AbstractSliderButton s) {
-            s.onClick(event, false);
-            s.onRelease(event);
+            if (s.active) {
+                s.onClick(event, false);
+                s.onRelease(event);
+            }
         }
         screen.mouseClicked(event, false);
         if (mc.gui.screen() != null) {

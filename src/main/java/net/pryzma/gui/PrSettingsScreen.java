@@ -236,6 +236,7 @@ final class PrSettingsScreen extends PrScreen {
             return;
         }
         if (page == Page.DETAILS) {
+            net.pryzma.farlands.DistantHorizonsBridge.pollAndSyncState();
             boolean cloudsOff = PrOptions.isCloudsOff();
             boolean dhActive = net.pryzma.farlands.DistantHorizonsBridge.isDhActive();
             for (AbstractWidget w : widgets()) {
@@ -248,8 +249,21 @@ final class PrSettingsScreen extends PrScreen {
                     } else {
                         s.refresh();
                     }
+                } else if (w instanceof PrOptionButton b && b.option() == PrOptions.FOG_FANCY) {
+                    b.active = !dhActive;
+                    if (dhActive) {
+                        b.setMessage(Component.translatable("pr.options.FOG_FANCY")
+                                .append(": ")
+                                .append(CommonComponents.OPTION_OFF));
+                    } else {
+                        b.refresh();
+                    }
+                } else if (w instanceof PrOptionButton b && b.option() == PrOptions.FOG_START) {
+                    b.active = !dhActive;
+                    b.refresh();
                 } else if (w instanceof PrButton pb && pb.id == 215) {
-                    pb.active = !dhActive;
+                    // Keep Farlands entry clickable even while DH is active so enabling Farlands disables DH in one step.
+                    pb.active = true;
                     if (dhActive) {
                         pb.setMessage(Component.translatable("pr.options.farlands")
                                 .append(": ")
@@ -264,10 +278,12 @@ final class PrSettingsScreen extends PrScreen {
             return;
         }
         if (page == Page.FARLANDS) {
+            net.pryzma.farlands.DistantHorizonsBridge.pollAndSyncState();
             boolean dhActive = net.pryzma.farlands.DistantHorizonsBridge.isDhActive();
             for (AbstractWidget w : widgets()) {
                 if (w instanceof PrOptionSlider s && s.option() == PrOptions.FARLANDS_DISTANCE) {
-                    s.active = !dhActive;
+                    // Keep distance slider active: sliding above OFF disables Distant Horizons and activates Farlands.
+                    s.active = true;
                     if (dhActive) {
                         s.setMessage(Component.translatable("pr.options.FARLANDS_DISTANCE")
                                 .append(": ")
@@ -286,6 +302,7 @@ final class PrSettingsScreen extends PrScreen {
                     }
                 } else if (w instanceof PrOptionButton b) {
                     b.active = !dhActive;
+                    b.refresh();
                 }
             }
             return;

@@ -25,6 +25,7 @@ public final class DistantHorizonsBridge {
     private static Boolean mockDhActive = null;
 
     private static Boolean installedCache = null;
+    private static boolean lastObservedDhActive = false;
 
     private DistantHorizonsBridge() {
     }
@@ -258,19 +259,107 @@ public final class DistantHorizonsBridge {
     }
 
     /**
-     * Called whenever Farlands status changes.
-     * Pryzma never disables DH rendering.
+     * Toggles Distant Horizons rendering directly, matching the user clicking
+     * Distant Horizons' own Enable Rendering button (without applying a permanent API override).
      */
-    public static void onFarlandsChanged(boolean farlandsEnabled) {
-        clearLegacyDhOverrides();
-        applyThreadBudget();
+    public static boolean setDhRenderingEnabled(boolean enabled) {
+        if (mockInstalled != null || mockDhActive != null) {
+            if (Boolean.FALSE.equals(mockInstalled)) {
+                return false;
+            }
+            mockDhActive = enabled;
+            return true;
+        }
+        if (!isInstalled()) {
+            return false;
+        }
+        if (!enabled) {
+            clearLegacyDhOverrides();
+        }
+        try {
+            Class<?> configClientClass = Class.forName("com.seibel.distanthorizons.core.config.Config$Client");
+            Object quickEntry = configClientClass.getField("quickEnableRendering").get(null);
+            if (quickEntry != null) {
+                quickEntry.getClass().getMethod("set", Object.class).invoke(quickEntry, enabled);
+                return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            Class<?> delayedClass = Class.forName("com.seibel.distanthorizons.api.DhApi$Delayed");
+            Object configs = delayedClass.getField("configs").get(null);
+            if (configs != null) {
+                Object graphics = configs.getClass().getMethod("graphics").invoke(configs);
+                if (graphics != null) {
+                    Object renderingEnabled = graphics.getClass().getMethod("renderingEnabled").invoke(graphics);
+                    if (renderingEnabled != null) {
+                        renderingEnabled.getClass().getMethod("setValue", Object.class).invoke(renderingEnabled, enabled);
+                        return true;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
     }
 
     /**
-     * Kept for backward compatibility. Farlands never suppresses DH.
+     * Polls Distant Horizons active state and enforces mutually exclusive state:
+     * when DH becomes active, Farlands and Pryzma terrain fog are turned off automatically.
+     */
+    public static void pollAndSyncState() {
+        if (!isInstalled()) {
+            lastObservedDhActive = false;
+            return;
+        }
+        boolean dhActive = isDhActive();
+        if (dhActive) {
+            boolean changed = false;
+            if (net.pryzma.PryzmaConfig.prFarlandsDistance > 0) {
+                net.pryzma.PryzmaConfig.prFarlandsDistance = 0;
+                changed = true;
+            }
+            if (net.pryzma.PryzmaConfig.prFogType != 3) {
+                net.pryzma.PryzmaConfig.prFogType = 3;
+                changed = true;
+            }
+            boolean transitioned = !lastObservedDhActive;
+            lastObservedDhActive = true;
+            if (changed || transitioned) {
+                net.pryzma.PryzmaConfig.syncFarlandsSettings();
+                if (mockInstalled == null && mockDhActive == null) {
+                    net.pryzma.PryzmaConfig.save();
+                }
+            }
+        } else if (lastObservedDhActive) {
+            lastObservedDhActive = false;
+            net.pryzma.PryzmaConfig.syncFarlandsSettings();
+        }
+    }
+
+    /**
+     * Called whenever Farlands status changes.
+     * Turning Farlands on while Distant Horizons is active disables Distant Horizons,
+     * keeping the two LOD renderers mutually exclusive without manual trips between menus.
+     */
+    public static void onFarlandsChanged(boolean farlandsEnabled) {
+        if (farlandsEnabled && isInstalled() && isDhActive()) {
+            setDhRenderingEnabled(false);
+            lastObservedDhActive = false;
+        }
+        if (isInstalled()) {
+            applyThreadBudget();
+        }
+    }
+
+    /**
+     * Kept for backward compatibility.
      */
     public static void setDhRenderingDisabledByFarlands(boolean disable) {
-        if (!disable) {
+        if (disable) {
+            setDhRenderingEnabled(false);
+            lastObservedDhActive = false;
+        } else {
             clearLegacyDhOverrides();
         }
     }
@@ -279,8 +368,13 @@ public final class DistantHorizonsBridge {
      * Syncs Farlands state and thread budget with Distant Horizons.
      */
     public static void syncWithFarlandsState(boolean farlandsEnabled) {
-        // Farlands never suppresses DH.
-        applyThreadBudget();
+        if (farlandsEnabled && isInstalled() && isDhActive()) {
+            setDhRenderingEnabled(false);
+            lastObservedDhActive = false;
+        }
+        if (isInstalled()) {
+            applyThreadBudget();
+        }
     }
 
     // ------------------------------------------------------------------ test hooks
@@ -298,6 +392,7 @@ public final class DistantHorizonsBridge {
         mockInstalled = null;
         mockDhActive = null;
         installedCache = null;
+        lastObservedDhActive = false;
     }
 
     public static boolean isFarlandsSuppressionActive() {
