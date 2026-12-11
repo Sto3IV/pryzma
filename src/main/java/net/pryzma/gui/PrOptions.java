@@ -204,17 +204,29 @@ public final class PrOptions {
     public static final PrOption.Cycle SHOW_CAPES = bool("pr.options.SHOW_CAPES",
             () -> PryzmaConfig.prShowCapes, v -> PryzmaConfig.prShowCapes = v);
     public static final PrOption.Cycle FOG_FANCY = cycle("pr.options.FOG_FANCY",
-            () -> switch (PryzmaConfig.prFogType) {
-                case 1 -> fast();
-                case 2 -> fancy();
-                default -> off();
+            () -> {
+                if (net.pryzma.farlands.DistantHorizonsBridge.isDhActive()) {
+                    return off();
+                }
+                return switch (PryzmaConfig.prFogType) {
+                    case 1 -> fast();
+                    case 2 -> fancy();
+                    default -> off();
+                };
             },
             dir -> {
+                if (net.pryzma.farlands.DistantHorizonsBridge.isDhActive()) {
+                    PryzmaConfig.prFogType = 3;
+                    return;
+                }
                 PryzmaConfig.prFogType = (PryzmaConfig.prFogType % 3) + 1;
             });
     public static final PrOption.Cycle FOG_START = cycle("pr.options.FOG_START",
             () -> Float.toString(PryzmaConfig.prFogStart),
             dir -> {
+                if (net.pryzma.farlands.DistantHorizonsBridge.isDhActive()) {
+                    return;
+                }
                 PryzmaConfig.prFogStart += 0.2F;
                 if (PryzmaConfig.prFogStart > 0.81F) {
                     PryzmaConfig.prFogStart = 0.2F;
@@ -504,15 +516,16 @@ public final class PrOptions {
             PryzmaConfig.FARLANDS_DISTANCE_VALUES,
             () -> net.pryzma.farlands.DistantHorizonsBridge.isDhActive() ? 0 : PryzmaConfig.prFarlandsDistance,
             v -> {
-                if (net.pryzma.farlands.DistantHorizonsBridge.isDhActive()) {
-                    PryzmaConfig.prFarlandsDistance = 0;
-                } else {
-                    PryzmaConfig.prFarlandsDistance = v;
-                    net.pryzma.farlands.DistantHorizonsBridge.onFarlandsChanged(v > 0);
+                if (v > 0 && net.pryzma.farlands.DistantHorizonsBridge.isDhActive()) {
+                    net.pryzma.farlands.DistantHorizonsBridge.onFarlandsChanged(true);
+                }
+                PryzmaConfig.prFarlandsDistance = v;
+                if (v == 0) {
+                    net.pryzma.farlands.DistantHorizonsBridge.onFarlandsChanged(false);
                 }
                 PryzmaConfig.syncFarlandsSettings();
             },
-            v -> net.pryzma.farlands.DistantHorizonsBridge.isDhActive()
+            v -> v == 0 && net.pryzma.farlands.DistantHorizonsBridge.isDhActive()
                     ? I18n.get("pr.options.farlands.dh_active")
                     : (v == 0 ? off() : I18n.get("options.chunks", v)));
 

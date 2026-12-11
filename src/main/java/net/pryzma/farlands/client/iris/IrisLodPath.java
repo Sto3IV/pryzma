@@ -64,7 +64,7 @@ public final class IrisLodPath implements ShaderPath {
 
    @Override
    public boolean active() {
-      if (!ShaderApi.getInstance().isShaderPackInUse()) {
+      if (net.pryzma.farlands.DistantHorizonsBridge.isDhActive() || !ShaderApi.getInstance().isShaderPackInUse()) {
          this.release();
          return false;
       }
