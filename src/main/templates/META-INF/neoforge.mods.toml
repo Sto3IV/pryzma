@@ -88,6 +88,22 @@ file="META-INF/accesstransformer.cfg"
     side="CLIENT"
 
 [[dependencies.${mod_id}]]
+    modId="aetherium"
+    type="incompatible"
+    reason="Pryzma uses its own OpenGL rendering and native shader pipeline for Iris & OptiFine packs, which conflicts with Aetherium's Vulkan shader renderer.\nRemove Aetherium for Pryzma's all-in-one engine in one JAR, or remove Pryzma to keep your Vulkan setup."
+    versionRange="[0,)"
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
+    modId="vulkanmod"
+    type="incompatible"
+    reason="Pryzma uses its own OpenGL rendering and native shader pipeline, which conflicts with VulkanMod's Vulkan renderer.\nRemove VulkanMod for Pryzma's all-in-one engine in one JAR, or remove Pryzma to keep your Vulkan setup."
+    versionRange="[0,)"
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
     modId="distanthorizons"
     type="optional"
     reason="Distant Horizons LOD rendering and seamless integration."
