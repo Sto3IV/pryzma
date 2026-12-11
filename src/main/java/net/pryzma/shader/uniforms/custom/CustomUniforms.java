@@ -37,7 +37,9 @@ public class CustomUniforms implements FunctionContext {
 	private final Map<String, CachedUniform> variables = new Object2ObjectLinkedOpenHashMap<>();
 	private final Map<String, Expression> variablesExpressions = new Object2ObjectLinkedOpenHashMap<>();
 	private final CustomUniformFixedInputUniformsHolder inputHolder;
+	private final List<CachedUniform> fullUniformOrder;
 	private final List<CachedUniform> uniformOrder;
+	private boolean optimised;
 	private final Map<Object, Object2IntMap<CachedUniform>> locationMap = new Object2ObjectOpenHashMap<>();
 	private final Map<CachedUniform, List<CachedUniform>> dependsOn;
 
@@ -172,6 +174,7 @@ public class CustomUniforms implements FunctionContext {
 				);
 			}
 
+			this.fullUniformOrder = List.copyOf(ordered);
 			this.uniformOrder = ordered;
 		}
 	}
@@ -189,7 +192,7 @@ public class CustomUniforms implements FunctionContext {
 
 	public void assignTo(LocationalUniformHolder targetHolder) {
 		Object2IntMap<CachedUniform> locations = new Object2IntOpenHashMap<>();
-		for (CachedUniform uniform : this.uniformOrder) {
+		for (CachedUniform uniform : this.fullUniformOrder) {
 			try {
 				OptionalInt location = targetHolder.location(uniform.getName(), Type.convert(uniform.getType()));
 				if (location.isPresent()) {
@@ -200,6 +203,36 @@ public class CustomUniforms implements FunctionContext {
 			}
 		}
 		this.locationMap.put(targetHolder, locations);
+		if (this.optimised && !locations.isEmpty()) {
+			// A lazily initialized pass (e.g. Farlands dh_terrain) may reference uniforms pruned earlier.
+			this.rebuildOptimisedOrder();
+		}
+	}
+
+	private void rebuildOptimisedOrder() {
+		Set<CachedUniform> previouslyActive = new ObjectOpenHashSet<>(this.uniformOrder);
+		Set<CachedUniform> active = new ObjectOpenHashSet<>();
+		for (Object2IntMap<CachedUniform> map : this.locationMap.values()) {
+			active.addAll(map.keySet());
+		}
+		for (int i = this.fullUniformOrder.size() - 1; i >= 0; i--) {
+			CachedUniform uniform = this.fullUniformOrder.get(i);
+			if (active.contains(uniform)) {
+				List<CachedUniform> dependencies = this.dependsOn.get(uniform);
+				if (dependencies != null) {
+					active.addAll(dependencies);
+				}
+			}
+		}
+		this.uniformOrder.clear();
+		for (CachedUniform uniform : this.fullUniformOrder) {
+			if (active.contains(uniform)) {
+				this.uniformOrder.add(uniform);
+				if (!previouslyActive.contains(uniform)) {
+					uniform.update();
+				}
+			}
+		}
 	}
 
 	public void mapholderToPass(LocationalUniformHolder holder, Object pass) {
@@ -278,6 +311,7 @@ public class CustomUniforms implements FunctionContext {
 		}
 
 		this.uniformOrder.removeAll(unused);
+		this.optimised = true;
 	}
 
 	@Override
