@@ -11,20 +11,28 @@ import java.util.function.BooleanSupplier;
 public enum FeatureFlags {
 	SEPARATE_HARDWARE_SAMPLERS(() -> true, () -> true),
 	HIGHER_SHADOWCOLOR(() -> true, () -> true),
-	CUSTOM_IMAGES(() -> true, () -> isOpenGlSafe() && ShaderRenderSystem.supportsImageLoadStore()),
+	CUSTOM_IMAGES(() -> true, () -> isVulkanSafe() || (isOpenGlSafe() && ShaderRenderSystem.supportsImageLoadStore())),
 	PER_BUFFER_BLENDING(() -> true, () -> !isOpenGlSafe() || ShaderRenderSystem.supportsBufferBlending()),
-	COMPUTE_SHADERS(() -> true, () -> isOpenGlSafe() && ShaderRenderSystem.supportsCompute()),
+	COMPUTE_SHADERS(() -> true, () -> isVulkanSafe() || (isOpenGlSafe() && ShaderRenderSystem.supportsCompute())),
 	TESSELLATION_SHADERS(() -> true, () -> isOpenGlSafe() && ShaderRenderSystem.supportsTesselation()),
 	ENTITY_TRANSLUCENT(() -> true, () -> true),
 	REVERSED_CULLING(() -> true, () -> true),
 	BLOCK_EMISSION_ATTRIBUTE(() -> true, () -> true),
 	CAN_DISABLE_WEATHER(() -> true, () -> true),
-	SSBO(() -> true, () -> isOpenGlSafe() && ShaderRenderSystem.supportsSSBO()),
+	SSBO(() -> true, () -> isVulkanSafe() || (isOpenGlSafe() && ShaderRenderSystem.supportsSSBO())),
 	UNKNOWN(() -> false, () -> false);
 
 	private static boolean isOpenGlSafe() {
 		try {
 			return net.pryzma.shader.gl.PrGl.isOpenGlActive();
+		} catch (Throwable ignored) {
+			return false;
+		}
+	}
+
+	private static boolean isVulkanSafe() {
+		try {
+			return net.pryzma.shader.vulkan.PrVk.isVulkanActive();
 		} catch (Throwable ignored) {
 			return false;
 		}
