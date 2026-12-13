@@ -27,7 +27,7 @@ abstract class WeatherEffectRendererMixin {
     }
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
-    private void prRenderOff(WeatherRenderState state, RenderPass renderPass, CallbackInfo ci) {
+    private void prRenderOff(WeatherRenderState state, RenderPass renderPass, net.minecraft.client.renderer.oit.OitStage oitStage, CallbackInfo ci) {
         if (PrRenderHooks.isRainOff() || !PryzmaShaders.getPipelineManager().getPipeline().map(WorldRenderingPipeline::shouldRenderWeather).orElse(true)) {
             ci.cancel();
         }

@@ -33,7 +33,7 @@ public abstract class LevelRendererSkyMixin {
         }
     }
 
-    @Inject(method = "renderDarkDisc", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "renderSkyOccluder", at = @At("HEAD"), cancellable = true)
     private void prDarkDiscVisible(CallbackInfo ci) {
         setPhase(WorldRenderingPhase.VOID);
         if (!PryzmaConfig.prSky || !PryzmaShaders.getPipelineManager().getPipeline().map(WorldRenderingPipeline::shouldRenderSkyDisc).orElse(true)) {

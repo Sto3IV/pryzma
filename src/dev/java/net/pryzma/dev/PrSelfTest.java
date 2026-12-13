@@ -132,6 +132,19 @@ public final class PrSelfTest {
     private int compareStage;
     private final NativeImage[] compareShots = new NativeImage[3];
 
+    // Automated per-widget before/after sweep state
+    private String sweepPrefix;
+    private int sweepIndex;
+    private int sweepPhase; // 0=idle, 1=wait-before-shot, 2=do-click, 3=wait-after-shot, 4=restore
+    private int sweepOriginX;
+    private int sweepOriginY;
+    private String sweepSlug;
+    private String sweepBeforeText;
+    private boolean sweepWasActive;
+    private boolean sweepRestoreBlur;
+    private boolean sweepRestoreGuiScale;
+    private boolean sweepExpectSubScreen;
+
     private PrSelfTest(List<String> steps) {
         this.steps = steps;
     }
@@ -167,6 +180,10 @@ public final class PrSelfTest {
             return;
         }
         if (pendingShot != null || lightFrames > 0 || fpsFrames > 0 || f3Frames > 0 || compareStage > 0) {
+            return;
+        }
+        if (sweepPhase > 0) {
+            tickSweep(mc);
             return;
         }
         if (reloading) {
@@ -256,7 +273,20 @@ public final class PrSelfTest {
                 default -> new VideoSettingsScreen(mc.gui.screen(), mc, mc.options);
             });
             case "press" -> click(mc, arg, InputConstants.MOUSE_BUTTON_LEFT);
+            case "press1" -> clickSingle(mc, arg, InputConstants.MOUSE_BUTTON_LEFT);
             case "rpress" -> click(mc, arg, InputConstants.MOUSE_BUTTON_RIGHT);
+            case "rpress1" -> clickSingle(mc, arg, InputConstants.MOUSE_BUTTON_RIGHT);
+            case "menublur" -> {
+                int blur = Integer.parseInt(a[1]);
+                mc.options.menuBackgroundBlurriness().set(blur);
+                LOG.info("PRYZMA-SELFTEST menuBackgroundBlurriness set to {}", blur);
+            }
+            case "sweep" -> {
+                sweepPrefix = arg;
+                sweepIndex = 0;
+                sweepPhase = 1;
+                LOG.info("PRYZMA-SELFTEST starting sweep '{}'", sweepPrefix);
+            }
             case "hover" -> {
                 Screen screen = mc.gui.screen();
                 if (screen != null) {
@@ -588,6 +618,172 @@ public final class PrSelfTest {
             }
         }
         return null;
+    }
+
+    /** Performs exactly one real mouse click on a widget (no double-firing onPress + mouseClicked). */
+    private static void clickSingle(Minecraft mc, String label, int button) {
+        Screen screen = mc.gui.screen();
+        if (screen == null) return;
+        AbstractWidget target = findWidget(screen, label);
+        if (target == null) {
+            StringBuilder sb = new StringBuilder("no widget matching '").append(label)
+                    .append("' on ").append(screen.getClass().getSimpleName()).append(". Available: ");
+            for (GuiEventListener child : screen.children()) {
+                if (child instanceof AbstractWidget w) {
+                    sb.append("'").append(w.getMessage().getString()).append("', ");
+                }
+            }
+            throw new IllegalArgumentException(sb.toString());
+        }
+        clickWidgetSingle(mc, screen, target, button);
+    }
+
+    private static void clickWidgetSingle(Minecraft mc, Screen screen, AbstractWidget target, int button) {
+        double x = target.getX() + target.getWidth() / 2.0;
+        if (target instanceof net.minecraft.client.gui.components.AbstractSliderButton s) {
+            double cur = readSliderValue(s);
+            double frac = cur < 0.5 ? 0.78 : 0.22;
+            x = target.getX() + 4 + frac * Math.max(1, target.getWidth() - 8);
+        }
+        double y = target.getY() + target.getHeight() / 2.0;
+        double scale = mc.getWindow().getGuiScale();
+        SDLMouse.SDL_WarpMouseInWindow(mc.getWindow().handle(), (float) (x * scale), (float) (y * scale));
+        mc.mouseHandler.onMove(mc.getWindow().handle(), x * scale, y * scale, 0, 0);
+        MouseButtonEvent event = new MouseButtonEvent(x, y, new MouseButtonInfo(button, 0));
+        screen.mouseClicked(event, false);
+        if (mc.gui.screen() != null) {
+            mc.gui.screen().mouseReleased(event);
+        }
+    }
+
+    private static double readSliderValue(net.minecraft.client.gui.components.AbstractSliderButton slider) {
+        Class<?> c = slider.getClass();
+        while (c != null) {
+            try {
+                Field f = c.getDeclaredField("value");
+                f.setAccessible(true);
+                return f.getDouble(slider);
+            } catch (NoSuchFieldException ignored) {
+                c = c.getSuperclass();
+            } catch (ReflectiveOperationException e) {
+                return 0.5;
+            }
+        }
+        return 0.5;
+    }
+
+    private static boolean isSweepSkipped(AbstractWidget w) {
+        String txt = w.getMessage().getString();
+        if (txt.isEmpty()) return true;
+        if (txt.equals("Done") || txt.equals("Cancel") || txt.equals("Yes") || txt.equals("No")) return true;
+        if (txt.endsWith("...")) return true;
+        if (txt.startsWith("Window Mode:") || txt.startsWith("Window Type:")) return true;
+        if (txt.startsWith("Graphics API:")) return true;
+        return false;
+    }
+
+    private static List<AbstractWidget> sweepCandidates(Screen screen) {
+        List<AbstractWidget> out = new ArrayList<>();
+        for (GuiEventListener child : screen.children()) {
+            if (child instanceof AbstractWidget w && w.isVisible() && !isSweepSkipped(w)) {
+                out.add(w);
+            }
+        }
+        return out;
+    }
+
+    private static String slugify(String text) {
+        int colon = text.indexOf(':');
+        String base = colon > 0 ? text.substring(0, colon) : text;
+        String cleaned = base.toLowerCase().replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", "");
+        return cleaned.isEmpty() ? "widget" : cleaned;
+    }
+
+    private static void parkMouse(Minecraft mc) {
+        double scale = mc.getWindow().getGuiScale();
+        SDLMouse.SDL_WarpMouseInWindow(mc.getWindow().handle(), (float) (2 * scale), (float) (2 * scale));
+        mc.mouseHandler.onMove(mc.getWindow().handle(), 2 * scale, 2 * scale, 0, 0);
+    }
+
+    private void tickSweep(Minecraft mc) {
+        if (mc.gui.overlay() != null) {
+            return;
+        }
+        Screen screen = mc.gui.screen();
+        if (screen == null) {
+            sweepPhase = 0;
+            return;
+        }
+        switch (sweepPhase) {
+            case 1 -> {
+                List<AbstractWidget> list = sweepCandidates(screen);
+                if (sweepIndex >= list.size()) {
+                    LOG.info("PRYZMA-SELFTEST SWEEP_DONE section={} count={}", sweepPrefix, list.size());
+                    sweepPhase = 0;
+                    return;
+                }
+                AbstractWidget w = list.get(sweepIndex);
+                sweepOriginX = w.getX();
+                sweepOriginY = w.getY();
+                sweepBeforeText = w.getMessage().getString();
+                sweepWasActive = w.active;
+                sweepSlug = slugify(sweepBeforeText);
+                sweepRestoreBlur = sweepBeforeText.startsWith("Menu Background Blur");
+                sweepRestoreGuiScale = sweepBeforeText.startsWith("GUI Scale");
+                parkMouse(mc);
+                pendingShot = String.format("%s_%02d_%s_before", sweepPrefix, sweepIndex, sweepSlug);
+                sweepPhase = 2;
+            }
+            case 2 -> {
+                List<AbstractWidget> list = sweepCandidates(screen);
+                AbstractWidget w = sweepIndex < list.size() ? list.get(sweepIndex) : null;
+                if (w != null) {
+                    clickWidgetSingle(mc, screen, w, InputConstants.MOUSE_BUTTON_LEFT);
+                }
+                waitTicks = 2;
+                sweepPhase = 3;
+            }
+            case 3 -> {
+                parkMouse(mc);
+                Screen cur = mc.gui.screen();
+                String afterText = "<closed>";
+                boolean afterActive = false;
+                if (cur != null) {
+                    List<AbstractWidget> list = sweepCandidates(cur);
+                    AbstractWidget matched = null;
+                    for (AbstractWidget cand : list) {
+                        if (Math.abs(cand.getX() - sweepOriginX) <= 2 && Math.abs(cand.getY() - sweepOriginY) <= 2) {
+                            matched = cand;
+                            break;
+                        }
+                    }
+                    if (matched == null && sweepIndex < list.size()) {
+                        matched = list.get(sweepIndex);
+                    }
+                    if (matched != null) {
+                        afterText = matched.getMessage().getString();
+                        afterActive = matched.active;
+                    }
+                }
+                boolean changed = !sweepBeforeText.equals(afterText);
+                LOG.info("PRYZMA-SELFTEST SWEEP section={} idx={} slug={} active={}->{} before='{}' after='{}' changed={}",
+                        sweepPrefix, sweepIndex, sweepSlug, sweepWasActive, afterActive, sweepBeforeText, afterText, changed);
+                pendingShot = String.format("%s_%02d_%s_after", sweepPrefix, sweepIndex, sweepSlug);
+                sweepPhase = 4;
+            }
+            case 4 -> {
+                if (sweepRestoreBlur) {
+                    mc.options.menuBackgroundBlurriness().set(0);
+                }
+                if (sweepRestoreGuiScale) {
+                    mc.options.guiScale().set(2);
+                    mc.resizeGui();
+                }
+                sweepIndex++;
+                sweepPhase = 1;
+            }
+            default -> sweepPhase = 0;
+        }
     }
 
     /** Clicks through the screen's own mouse handling, so the whole press path runs. */

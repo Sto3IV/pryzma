@@ -4,7 +4,7 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.function.ToIntFunction;
 
-import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.SectionBufferBuilder;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.client.renderer.block.BlockQuadOutput;
@@ -62,14 +62,14 @@ public final class PrDeferredDetailQueue {
     }
 
     /** Records vertex counts held by each non-translucent layer right before deferred decorators replay. */
-    public void snapshotCoreVertices(Map<ChunkSectionLayer, BufferBuilder> layers, ToIntFunction<BufferBuilder> vertexCount) {
+    public void snapshotCoreVertices(Map<ChunkSectionLayer, SectionBufferBuilder> layers, ToIntFunction<SectionBufferBuilder> vertexCount) {
         for (int i = 0; i < LAYERS.length; i++) {
             ChunkSectionLayer layer = LAYERS[i];
             if (layer == ChunkSectionLayer.TRANSLUCENT) {
                 coreVertices[i] = -1;
                 continue;
             }
-            BufferBuilder builder = layers.get(layer);
+            SectionBufferBuilder builder = layers.get(layer);
             coreVertices[i] = builder != null ? vertexCount.applyAsInt(builder) : 0;
         }
     }

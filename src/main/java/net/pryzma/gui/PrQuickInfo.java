@@ -52,7 +52,7 @@ public final class PrQuickInfo {
     }
 
     /** GUI layer: drawn where the debug screen goes, while it is closed. */
-    public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
+    public static void render(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
         if (!PryzmaConfig.prQuickInfo || mc.gui.hud.isHidden() || mc.gui.hud.getDebugOverlay().showDebugScreen()
                 || mc.level == null || mc.getCameraEntity() == null) {
@@ -119,7 +119,7 @@ public final class PrQuickInfo {
             next(sb).append(full ? "Updates: " : "U: ").append(PrDebugTracker.getChunkUpdates());
         }
         if (PryzmaConfig.prQuickInfoGpu) {
-            next(sb).append(full ? "GPU: " : "G: ").append(Mth.clamp((int) Math.round(PrQuickInfoStats.gpuLoad() * 100.0), 0, 100)).append('%');
+            next(sb).append(full ? "GPU: " : "G: ").append(Math.clamp((int) Math.round(PrQuickInfoStats.gpuLoad() * 100.0), 0, 100)).append('%');
         }
         newLine(lines, sb);
 

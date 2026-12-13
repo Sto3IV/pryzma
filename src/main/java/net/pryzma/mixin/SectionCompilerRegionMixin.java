@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
-import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.SectionBufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexSorting;
 
@@ -70,14 +70,14 @@ abstract class SectionCompilerRegionMixin {
 
     @SuppressWarnings("unchecked")
     @WrapOperation(method = COMPILE, at = @At(value = "INVOKE", target = "Ljava/util/Map;entrySet()Ljava/util/Set;"))
-    private Set<Map.Entry<ChunkSectionLayer, BufferBuilder>> prReplayDeferredDetails(
-            Map<ChunkSectionLayer, BufferBuilder> layers,
-            Operation<Set<Map.Entry<ChunkSectionLayer, BufferBuilder>>> original,
+    private Set<Map.Entry<ChunkSectionLayer, SectionBufferBuilder>> prReplayDeferredDetails(
+            Map<ChunkSectionLayer, SectionBufferBuilder> layers,
+            Operation<Set<Map.Entry<ChunkSectionLayer, SectionBufferBuilder>>> original,
             @Local(argsOnly = true) RenderSectionRegion region) {
         PrDeferredDetailQueue queue = PrDeferredDetailQueue.get();
         int count = queue.size();
         if (count > 0) {
-            queue.snapshotCoreVertices(layers, b -> ((BufferBuilderAccessor) b).pryzma$getVertices());
+            queue.snapshotCoreVertices(layers, b -> ((SectionBufferBuilderAccessor) b).pryzma$getVertices());
             ModelBlockRenderer renderer = new ModelBlockRenderer(this.ambientOcclusion, true, this.blockColors);
             for (int i = 0; i < count; i++) {
                 PrDeferredDetailQueue.Entry e = queue.get(i);

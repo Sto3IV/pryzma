@@ -1,7 +1,6 @@
 package net.pryzma.render;
 
 import net.minecraft.util.Mth;
-import net.minecraft.world.attribute.GaussianSampler;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.phys.Vec3;
 
@@ -18,6 +17,11 @@ public final class PrBiomeLattice {
         Object biomeAt(int qx, int qy, int qz);
     }
 
+    @FunctionalInterface
+    public interface Vec3Sampler {
+        Vec3 get(int x, int y, int z);
+    }
+
     private final short[] cell = new short[216];
     private final Object[] distinct = new Object[216];
     private final short[] firstCell = new short[216];
@@ -29,7 +33,7 @@ public final class PrBiomeLattice {
     private int stamp; // 0 = uninitialized
     private Object owner;
     private BiomeManager manager;
-    private final Source viaManager = (x, y, z) -> manager.getNoiseBiomeAtQuart(x, y, z);
+    private final Source viaManager = (x, y, z) -> manager.getNoiseBiome(x, y, z);
 
     public boolean matches(Vec3 v, int epoch) {
         int i = Mth.floor(v.x());
@@ -38,13 +42,13 @@ public final class PrBiomeLattice {
         return stamp == epoch && i == ox && j == oy && k == oz;
     }
 
-    public Vec3 sample(Vec3 v, GaussianSampler.Sampler<Vec3> fetcher, BiomeManager bm, int epoch) {
+    public Vec3 sample(Vec3 v, Vec3Sampler fetcher, BiomeManager bm, int epoch) {
         this.manager = bm;
         return sample(v, fetcher, bm, this.viaManager, epoch);
     }
 
     /** Test seam and core evaluation. */
-    public Vec3 sample(Vec3 v, GaussianSampler.Sampler<Vec3> fetcher, Object owner, Source source, int epoch) {
+    public Vec3 sample(Vec3 v, Vec3Sampler fetcher, Object owner, Source source, int epoch) {
         int i = Mth.floor(v.x());
         int j = Mth.floor(v.y());
         int k = Mth.floor(v.z());

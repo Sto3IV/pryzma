@@ -153,10 +153,10 @@ abstract class PrScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
         g.centeredText(font, title, width / 2, 15, 0xFFFFFFFF);
-        tooltips.render(g, mouseX, mouseY, widgets(),
+        tooltips.render(g, g.mouseX(), g.mouseY(), widgets(),
                 w -> w instanceof PrOptionControl c ? c.tooltipKey() : vanillaKeys.get(w));
     }
 

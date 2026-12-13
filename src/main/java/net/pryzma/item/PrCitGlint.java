@@ -49,7 +49,7 @@ public final class PrCitGlint {
                         if (t >= start && t < start + duration) {
                             float local = t - start;
                             float fade = global.fade();
-                            out[i] = fade <= 0.0F ? 1.0F : Mth.clamp(Math.min(local, duration - local) / fade, 0.0F, 1.0F);
+                            out[i] = fade <= 0.0F ? 1.0F : Math.clamp(Math.min(local, duration - local) / fade, 0.0F, 1.0F);
                         }
                         start += duration;
                     }
