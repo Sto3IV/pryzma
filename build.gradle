@@ -1,6 +1,6 @@
 plugins {
     id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.148'
+    id 'net.neoforged.moddev' version '2.0.150'
     id 'idea'
 }
 
@@ -98,8 +98,9 @@ def shaderLibraries = [
 ]
 
 dependencies {
-    compileOnly 'org.lwjgl:lwjgl-sdl:3.4.3'
-    compileOnly 'org.lwjgl:lwjgl-tinyfd:3.4.3'
+    compileOnly('org.lwjgl:lwjgl-tinyfd:3.4.3') {
+        transitive = false
+    }
     shaderLibraries.each { lib ->
         jarJar(implementation(lib) {
             exclude group: 'org.antlr', module: 'antlr4'
