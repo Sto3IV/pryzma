@@ -6,7 +6,7 @@ import net.pryzma.shader.pipeline.WorldRenderingPipeline;
 import net.pryzma.shader.shadows.ShadowRenderer;
 
 public class ShaderOverrides {
-	public static ShaderKey getSkyShader(ShadedWorldRenderingPipeline pipeline) {
+	public static ShaderKey getSkyShader(WorldRenderingPipeline pipeline) {
 		if (isSky(pipeline)) {
 			return ShaderKey.SKY_BASIC;
 		} else {
@@ -14,7 +14,7 @@ public class ShaderOverrides {
 		}
 	}
 
-	public static ShaderKey getSkyTexShader(ShadedWorldRenderingPipeline pipeline) {
+	public static ShaderKey getSkyTexShader(WorldRenderingPipeline pipeline) {
 		if (isSky(pipeline)) {
 			return ShaderKey.SKY_TEXTURED;
 		} else {
@@ -22,7 +22,7 @@ public class ShaderOverrides {
 		}
 	}
 
-	public static ShaderKey getSkyTexColorShader(ShadedWorldRenderingPipeline pipeline) {
+	public static ShaderKey getSkyTexColorShader(WorldRenderingPipeline pipeline) {
 		if (isSky(pipeline)) {
 			return ShaderKey.SKY_TEXTURED_COLOR;
 		} else {
@@ -30,7 +30,7 @@ public class ShaderOverrides {
 		}
 	}
 
-	public static ShaderKey getSkyColorShader(ShadedWorldRenderingPipeline pipeline) {
+	public static ShaderKey getSkyColorShader(WorldRenderingPipeline pipeline) {
 		if (isSky(pipeline)) {
 			return ShaderKey.SKY_BASIC_COLOR;
 		} else {
@@ -38,15 +38,15 @@ public class ShaderOverrides {
 		}
 	}
 
-	public static boolean isBlockEntities(ShadedWorldRenderingPipeline pipeline) {
+	public static boolean isBlockEntities(WorldRenderingPipeline pipeline) {
 		return pipeline != null && pipeline.getPhase() == WorldRenderingPhase.BLOCK_ENTITIES;
 	}
 
-	public static boolean isEntities(ShadedWorldRenderingPipeline pipeline) {
+	public static boolean isEntities(WorldRenderingPipeline pipeline) {
 		return pipeline != null && pipeline.getPhase() == WorldRenderingPhase.ENTITIES;
 	}
 
-	public static boolean isSky(ShadedWorldRenderingPipeline pipeline) {
+	public static boolean isSky(WorldRenderingPipeline pipeline) {
 		if (pipeline != null) {
 			return switch (pipeline.getPhase()) {
 				case CUSTOM_SKY, SKY, SUNSET, SUN, STARS, VOID, MOON -> true;
@@ -60,7 +60,7 @@ public class ShaderOverrides {
 	// ignored: getRendertypeEndGatewayShader (we replace the end portal rendering for shaders)
 	// ignored: getRendertypeEndPortalShader (we replace the end portal rendering for shaders)
 
-	public static boolean isPhase(ShadedWorldRenderingPipeline pipeline, WorldRenderingPhase phase) {
+	public static boolean isPhase(WorldRenderingPipeline pipeline, WorldRenderingPhase phase) {
 		if (pipeline != null) {
 			return pipeline.getPhase() == phase;
 		} else {

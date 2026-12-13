@@ -326,11 +326,25 @@ public class ShaderRenderSystem {
 		}
 	}
 
+	private static boolean isOpenGlSafe() {
+		try {
+			return PrGl.isOpenGlActive();
+		} catch (Throwable ignored) {
+			return false;
+		}
+	}
+
 	public static boolean supportsSSBO() {
+		if (!isOpenGlSafe()) {
+			return false;
+		}
 		return GL.getCapabilities().OpenGL44 || (GL.getCapabilities().GL_ARB_shader_storage_buffer_object && GL.getCapabilities().GL_ARB_buffer_storage);
 	}
 
 	public static boolean supportsImageLoadStore() {
+		if (!isOpenGlSafe()) {
+			return false;
+		}
 		return GL.getCapabilities().glBindImageTexture != 0L || GL.getCapabilities().OpenGL42 || ((GL.getCapabilities().GL_ARB_shader_image_load_store || GL.getCapabilities().GL_EXT_shader_image_load_store) && GL.getCapabilities().GL_ARB_buffer_storage);
 	}
 
@@ -378,6 +392,9 @@ public class ShaderRenderSystem {
 	}
 
 	public static boolean supportsBufferBlending() {
+		if (!isOpenGlSafe()) {
+			return true;
+		}
 		return GL.getCapabilities().GL_ARB_draw_buffers_blend || GL.getCapabilities().OpenGL40;
 	}
 
@@ -413,6 +430,9 @@ public class ShaderRenderSystem {
 	}
 
 	public static void setShadowProjection(Matrix4f shadowProjection) {
+		if (perspectiveProjectionMatrixBuffer == null) {
+			perspectiveProjectionMatrixBuffer = new ProjectionMatrixBuffer("Pryzma shadow map projection");
+		}
 		backupProjection = RenderSystem.getProjectionMatrixBuffer();
 		backupProjectionType = RenderSystem.getProjectionType();
 		RenderSystem.setProjectionMatrix(perspectiveProjectionMatrixBuffer.getBuffer(shadowProjection), ProjectionType.ORTHOGRAPHIC);
@@ -523,6 +543,9 @@ public class ShaderRenderSystem {
 	}
 
 	public static long getVRAM() {
+		if (!isOpenGlSafe()) {
+			return 4294967296L;
+		}
 		if (GL.getCapabilities().GL_NVX_gpu_memory_info) {
 			return GL32C.glGetInteger(NVXGPUMemoryInfo.GL_GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX) * 1024L;
 		} else {

@@ -9,6 +9,14 @@ public class BufferBlendOverride {
 		this.blendMode = blendMode;
 	}
 
+	public int getDrawBuffer() {
+		return this.drawBuffer;
+	}
+
+	public BlendMode getBlendMode() {
+		return this.blendMode;
+	}
+
 	public void apply() {
 		BlendModeStorage.overrideBufferBlend(this.drawBuffer, this.blendMode);
 	}

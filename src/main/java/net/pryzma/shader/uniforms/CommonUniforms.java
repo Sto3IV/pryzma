@@ -74,6 +74,13 @@ public final class CommonUniforms {
 		// the shader will always be setup (and therefore uniforms will be re-uploaded)
 		// after the texture is changed and before rendering starts.
 		uniforms.uniform2i("atlasSize", () -> {
+			if (!net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+				var atlasHandle = Minecraft.getInstance().getTextureManager().getTexture(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
+				if (atlasHandle != null && atlasHandle.textureView() != null) {
+					return new Vector2i(atlasHandle.textureView().getWidth(0), atlasHandle.textureView().getHeight(0));
+				}
+				return ZERO_VECTOR_2i;
+			}
 			int glId = GlStateManagerAccessor.getBoundTexture(0);
 
 			Object texture = TextureTracker.INSTANCE.getTexture(glId);
@@ -90,6 +97,13 @@ public final class CommonUniforms {
 		uniforms.uniform1i("textureReloadCount", CapturedRenderingState.INSTANCE::getTextureReloadCount, StateUpdateNotifiers.bindTextureNotifier);
 
 		uniforms.uniform2i("gtextureSize", () -> {
+			if (!net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+				var active = net.pryzma.shader.vulkan.VulkanWorldRenderingPipeline.getActiveAlbedoView();
+				if (active != null) {
+					return new Vector2i(active.getWidth(0), active.getHeight(0));
+				}
+				return ZERO_VECTOR_2i;
+			}
 			int glId = PryzmaShaders.getPipelineManager().getPipeline().map(WorldRenderingPipeline::getAlbedoTex).orElse(0);
 
 			TextureInfo info = TextureInfoCache.INSTANCE.getInfo(glId);
@@ -97,7 +111,12 @@ public final class CommonUniforms {
 
 		}, StateUpdateNotifiers.bindTextureNotifier);
 
-		uniforms.uniform4i("blendFunc", GlStateManagerAccessor::getBlendFunc, StateUpdateNotifiers.blendFuncNotifier);
+		uniforms.uniform4i("blendFunc", () -> {
+			if (!net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+				return new org.joml.Vector4i(770, 771, 1, 0);
+			}
+			return GlStateManagerAccessor.getBlendFunc();
+		}, StateUpdateNotifiers.blendFuncNotifier);
 
 		uniforms.uniform1i("renderStage", () -> GbufferPrograms.getCurrentPhase().ordinal(), StateUpdateNotifiers.phaseChangeNotifier);
 	}

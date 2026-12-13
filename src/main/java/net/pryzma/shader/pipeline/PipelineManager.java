@@ -94,6 +94,9 @@ public class PipelineManager {
 	}
 
 	private void resetTextureState() {
+		if (!net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+			return;
+		}
 		// Unbind all textures
 		//
 		// This is necessary because we don't want destroyed render target textures to remain bound to certain texture
