@@ -29,9 +29,12 @@ import io.github.douira.glsl_transformer.ast.node.type.specifier.ArraySpecifier;
 import io.github.douira.glsl_transformer.ast.node.type.specifier.BuiltinFixedTypeSpecifier;
 import io.github.douira.glsl_transformer.ast.node.type.specifier.BuiltinFixedTypeSpecifier.BuiltinType.TypeKind;
 import io.github.douira.glsl_transformer.ast.node.type.specifier.BuiltinNumericTypeSpecifier;
+import io.github.douira.glsl_transformer.ast.node.type.specifier.TypeReference;
 import io.github.douira.glsl_transformer.ast.node.type.specifier.TypeSpecifier;
+import io.github.douira.glsl_transformer.ast.node.type.struct.StructBody;
 import io.github.douira.glsl_transformer.ast.node.type.struct.StructDeclarator;
 import io.github.douira.glsl_transformer.ast.node.type.struct.StructMember;
+import io.github.douira.glsl_transformer.ast.node.type.struct.StructSpecifier;
 import io.github.douira.glsl_transformer.ast.print.ASTPrinter;
 import io.github.douira.glsl_transformer.ast.print.PrintType;
 import io.github.douira.glsl_transformer.ast.query.Root;
@@ -69,7 +72,8 @@ import java.util.stream.Stream;
 public final class VulkanGlslTransformer {
 	private enum Stage {
 		VERTEX,
-		FRAGMENT
+		FRAGMENT,
+		COMPUTE
 	}
 
 	private static final Pattern VERSION_PATTERN = Pattern.compile("#version\\s+(\\d+)");
@@ -107,7 +111,18 @@ public final class VulkanGlslTransformer {
 		Set<String> boolUniformNames,
 		Map<String, float[]> uniformDefaultValues,
 		Map<String, Integer> descriptorBindings,
+		Map<String, Integer> ssboLogicalBindings,
 		Map<String, Integer> vertexInputLocations,
+		boolean hasPackUniformBlock
+	) {
+	}
+
+	public record ComputeTransformResult(
+		String computeGlsl450,
+		Set<String> boolUniformNames,
+		Map<String, float[]> uniformDefaultValues,
+		Map<String, Integer> descriptorBindings,
+		Map<String, Integer> ssboLogicalBindings,
 		boolean hasPackUniformBlock
 	) {
 	}
@@ -139,25 +154,18 @@ public final class VulkanGlslTransformer {
 		String fragmentGlsl,
 		@Nullable Set<String> availableVertexAttributes
 	) {
-		TransformJobParams params = new TransformJobParams(programName, availableVertexAttributes);
-		EnumASTTransformer<TransformJobParams, Stage> ast = new EnumASTTransformer<>(Stage.class) {
-			{
-				setRootSupplier(RootSupplier.PREFIX_UNORDERED_ED_EXACT);
-				setPrintType(PrintType.INDENTED);
-			}
+		return transform(programName, vertexGlsl, fragmentGlsl, availableVertexAttributes, null);
+	}
 
-			@Override
-			public TranslationUnit parseTranslationUnit(Root rootInstance, String input) {
-				Matcher m = VERSION_PATTERN.matcher(input);
-				if (m.find()) {
-					int num = Integer.parseInt(m.group(1));
-					getLexer().version = Version.fromNumber(Math.max(num, 330));
-				} else {
-					getLexer().version = Version.GLSL45;
-				}
-				return super.parseTranslationUnit(rootInstance, input);
-			}
-		};
+	public static TransformResult transform(
+		String programName,
+		String vertexGlsl,
+		String fragmentGlsl,
+		@Nullable Set<String> availableVertexAttributes,
+		@Nullable Map<String, String> imageFormatQualifiers
+	) {
+		TransformJobParams params = new TransformJobParams(programName, availableVertexAttributes, imageFormatQualifiers);
+		EnumASTTransformer<TransformJobParams, Stage> ast = createAstTransformer();
 
 		ast.setTransformation((trees, job) -> {
 			TranslationUnit vs = trees.get(Stage.VERTEX);
@@ -183,11 +191,11 @@ public final class VulkanGlslTransformer {
 				fs.getRoot().indexBuildSession(() -> injectPackUboAndRewriteRefs(ast, fs, uboDecl, bareUniforms));
 			}
 
-			// 3. Assign consistent layout(set = 0, binding = N) to all other UBO blocks and opaque samplers
+			// 3. Assign consistent layout(set = 0, binding = N) to all other UBOs, SSBOs, samplers, and storage images
 			Map<String, Integer> bindingMap = new LinkedHashMap<>(job.descriptorBindings);
 			final int[] nb = {nextBinding};
-			vs.getRoot().indexBuildSession(() -> nb[0] = assignDescriptorBindings(ast, vs, bindingMap, nb[0]));
-			fs.getRoot().indexBuildSession(() -> nb[0] = assignDescriptorBindings(ast, fs, bindingMap, nb[0]));
+			vs.getRoot().indexBuildSession(() -> nb[0] = assignDescriptorBindings(ast, vs, bindingMap, job, nb[0]));
+			fs.getRoot().indexBuildSession(() -> nb[0] = assignDescriptorBindings(ast, fs, bindingMap, job, nb[0]));
 			job.descriptorBindings.clear();
 			job.descriptorBindings.putAll(bindingMap);
 
@@ -212,9 +220,123 @@ public final class VulkanGlslTransformer {
 			Collections.unmodifiableSet(params.boolUniformNames),
 			Collections.unmodifiableMap(params.uniformDefaultValues),
 			Collections.unmodifiableMap(params.descriptorBindings),
+			Collections.unmodifiableMap(params.ssboLogicalBindings),
 			Collections.unmodifiableMap(params.vertexInputLocations),
 			params.hasPackUniformBlock
 		);
+	}
+
+	public static ComputeTransformResult transformCompute(
+		String programName,
+		String computeGlsl,
+		@Nullable Map<String, String> imageFormatQualifiers
+	) {
+		TransformJobParams params = new TransformJobParams(programName, null, imageFormatQualifiers);
+		EnumASTTransformer<TransformJobParams, Stage> ast = createAstTransformer();
+
+		ast.setTransformation((trees, job) -> {
+			TranslationUnit cs = trees.get(Stage.COMPUTE);
+
+			cs.getRoot().indexBuildSession(() -> prepareHeaderAndBuiltins(cs));
+
+			Map<String, BareUniformInfo> bareUniforms = new LinkedHashMap<>();
+			cs.getRoot().indexBuildSession(() -> collectAndRemoveBareUniforms(cs, bareUniforms, job));
+
+			int nextBinding = 0;
+			if (!bareUniforms.isEmpty()) {
+				job.hasPackUniformBlock = true;
+				job.descriptorBindings.put(VulkanUniformLayout.BLOCK_NAME, 0);
+				nextBinding = 1;
+
+				String uboDecl = buildPackUniformBlockGlsl(bareUniforms);
+				cs.getRoot().indexBuildSession(() -> injectPackUboAndRewriteRefs(ast, cs, uboDecl, bareUniforms));
+			}
+
+			Map<String, Integer> bindingMap = new LinkedHashMap<>(job.descriptorBindings);
+			final int[] nb = {nextBinding};
+			cs.getRoot().indexBuildSession(() -> nb[0] = assignDescriptorBindings(ast, cs, bindingMap, job, nb[0]));
+			job.descriptorBindings.clear();
+			job.descriptorBindings.putAll(bindingMap);
+		});
+
+		Map<Stage, String> input = new java.util.EnumMap<>(Stage.class);
+		input.put(Stage.COMPUTE, sanitizePreParse(computeGlsl));
+
+		Map<Stage, String> out = ast.transform(input, params);
+		return new ComputeTransformResult(
+			out.get(Stage.COMPUTE),
+			Collections.unmodifiableSet(params.boolUniformNames),
+			Collections.unmodifiableMap(params.uniformDefaultValues),
+			Collections.unmodifiableMap(params.descriptorBindings),
+			Collections.unmodifiableMap(params.ssboLogicalBindings),
+			params.hasPackUniformBlock
+		);
+	}
+
+	private static EnumASTTransformer<TransformJobParams, Stage> createAstTransformer() {
+		return new EnumASTTransformer<>(Stage.class) {
+			{
+				setRootSupplier(RootSupplier.PREFIX_UNORDERED_ED_EXACT);
+				setPrintType(PrintType.INDENTED);
+			}
+
+			@Override
+			public TranslationUnit parseTranslationUnit(Root rootInstance, String input) {
+				Matcher m = VERSION_PATTERN.matcher(input);
+				if (m.find()) {
+					int num = Integer.parseInt(m.group(1));
+					getLexer().version = Version.fromNumber(Math.max(num, 330));
+				} else {
+					getLexer().version = Version.GLSL45;
+				}
+				return super.parseTranslationUnit(rootInstance, input);
+			}
+		};
+	}
+
+	public static String glslImageFormatQualifier(net.pryzma.shader.gl.texture.InternalTextureFormat fmt) {
+		if (fmt == null) return "rgba8";
+		return switch (fmt) {
+			case RGBA32F, RGB32F -> "rgba32f";
+			case RGBA16F, RGB16F, RGB9_E5 -> "rgba16f";
+			case RG32F -> "rg32f";
+			case RG16F -> "rg16f";
+			case R11F_G11F_B10F -> "r11f_g11f_b10f";
+			case R32F -> "r32f";
+			case R16F -> "r16f";
+			case RGBA16, RGB16 -> "rgba16";
+			case RGB10_A2 -> "rgb10_a2";
+			case RGBA, RGBA8, RGB8, RGBA2, RGBA4, R3_G3_B2, RGB5_A1, RGB565 -> "rgba8";
+			case RG16 -> "rg16";
+			case RG8 -> "rg8";
+			case R16 -> "r16";
+			case R8 -> "r8";
+			case RGBA16_SNORM, RGB16_SNORM -> "rgba16_snorm";
+			case RGBA8_SNORM, RGB8_SNORM -> "rgba8_snorm";
+			case RG16_SNORM -> "rg16_snorm";
+			case RG8_SNORM -> "rg8_snorm";
+			case R16_SNORM -> "r16_snorm";
+			case R8_SNORM -> "r8_snorm";
+			case RGBA32I, RGB32I -> "rgba32i";
+			case RGBA16I, RGB16I -> "rgba16i";
+			case RGBA8I, RGB8I -> "rgba8i";
+			case RG32I -> "rg32i";
+			case RG16I -> "rg16i";
+			case RG8I -> "rg8i";
+			case R32I -> "r32i";
+			case R16I -> "r16i";
+			case R8I -> "r8i";
+			case RGBA32UI, RGB32UI -> "rgba32ui";
+			case RGBA16UI, RGB16UI -> "rgba16ui";
+			case RGB10_A2UI -> "rgb10_a2ui";
+			case RGBA8UI, RGB8UI -> "rgba8ui";
+			case RG32UI -> "rg32ui";
+			case RG16UI -> "rg16ui";
+			case RG8UI -> "rg8ui";
+			case R32UI -> "r32ui";
+			case R16UI -> "r16ui";
+			case R8UI -> "r8ui";
+		};
 	}
 
 	private static String sanitizePreParse(String src) {
@@ -420,6 +542,7 @@ public final class VulkanGlslTransformer {
 		ASTParser parser,
 		TranslationUnit tree,
 		Map<String, Integer> bindingMap,
+		TransformJobParams job,
 		int nextBinding
 	) {
 		Root root = tree.getRoot();
@@ -432,21 +555,30 @@ public final class VulkanGlslTransformer {
 
 			if (decl instanceof InterfaceBlockDeclaration block) {
 				TypeQualifier qual = block.getTypeQualifier();
-				if (!hasStorageType(qual, StorageType.UNIFORM)) continue;
+				boolean isUniform = hasStorageType(qual, StorageType.UNIFORM);
+				boolean isBuffer = hasStorageType(qual, StorageType.BUFFER);
+				if (!isUniform && !isBuffer) continue;
 
 				String blockName = block.getBlockName().getName();
 				if (VulkanUniformLayout.BLOCK_NAME.equals(blockName)) continue;
+
+				if (isBuffer) {
+					Integer origBinding = getLayoutInt(qual, "binding");
+					job.ssboLogicalBindings.putIfAbsent(blockName, origBinding != null ? origBinding : 0);
+				}
 
 				int binding = bindingMap.computeIfAbsent(blockName, k -> -1);
 				if (binding == -1) {
 					binding = nextBinding++;
 					bindingMap.put(blockName, binding);
 				}
-				setSetAndBinding(qual, 0, binding, true);
+				setSetAndBinding(qual, 0, binding, isUniform ? "std140" : "std430", null);
 			} else if (decl instanceof TypeAndInitDeclaration varDecl) {
 				TypeQualifier qual = varDecl.getType().getTypeQualifier();
 				if (!hasStorageType(qual, StorageType.UNIFORM)) continue;
-				if (!isOpaqueType(varDecl.getType().getTypeSpecifier())) continue;
+				TypeSpecifier spec = varDecl.getType().getTypeSpecifier();
+				if (!isOpaqueType(spec)) continue;
+				boolean isImage = isImageType(spec);
 
 				List<DeclarationMember> members = varDecl.getMembers();
 				if (members.size() == 1) {
@@ -456,11 +588,10 @@ public final class VulkanGlslTransformer {
 						binding = nextBinding++;
 						bindingMap.put(samplerName, binding);
 					}
-					setSetAndBinding(qual, 0, binding, false);
+					String imgFmt = isImage ? resolveImageFormatQualifier(samplerName, spec, job.imageFormatQualifiers) : null;
+					setSetAndBinding(qual, 0, binding, null, imgFmt);
 				} else if (members.size() > 1) {
-					// Split multi-declarator sampler lines (e.g. `uniform sampler2D colortex0, colortex5, colortex8;`)
-					// so every sampler gets its own unique Vulkan set=0, binding=N.
-					TypeSpecifier spec = varDecl.getType().getTypeSpecifier();
+					// Split multi-declarator sampler/image lines so every resource gets its own unique Vulkan set=0, binding=N.
 					String baseType = ASTPrinter.printSimple(spec).trim();
 					ArraySpecifier typeArray = spec.getArraySpecifier();
 					String typeArraySuffix = typeArray != null ? ASTPrinter.printSimple(typeArray).trim() : "";
@@ -476,9 +607,11 @@ public final class VulkanGlslTransformer {
 							bindingMap.put(samplerName, binding);
 						}
 						String arr = typeArraySuffix + (member.getArraySpecifier() != null ? ASTPrinter.printSimple(member.getArraySpecifier()).trim() : "");
+						String imgFmt = isImage ? resolveImageFormatQualifier(samplerName, spec, job.imageFormatQualifiers) : null;
+						String fmtPart = imgFmt != null ? ", " + imgFmt : "";
 						replacements.add(parser.parseExternalDeclaration(
 							root,
-							"layout(set = 0, binding = " + binding + ") uniform " + baseType + " " + samplerName + arr + ";"
+							"layout(set = 0, binding = " + binding + fmtPart + ") uniform " + baseType + " " + samplerName + arr + ";"
 						));
 					}
 				}
@@ -568,6 +701,7 @@ public final class VulkanGlslTransformer {
 	private static void assignVaryings(ASTParser parser, TranslationUnit vs, TranslationUnit fs) {
 		Root vsRoot = vs.getRoot();
 		Root fsRoot = fs.getRoot();
+		Map<String, Integer> structSlots = collectStructSlots(vs, fs);
 
 		// 1. Scan FS 'in' declarations first to know which names require 'flat'
 		Set<String> fsFlatNames = new HashSet<>();
@@ -607,7 +741,7 @@ public final class VulkanGlslTransformer {
 					if ("gl_PerVertex".equals(blockName)) continue;
 
 					int loc = nextLoc[0];
-					int slots = estimateBlockSlots(block);
+					int slots = estimateBlockSlots(block, structSlots);
 					nextLoc[0] += slots;
 					setLocation(qual, loc);
 					vsBlockLocations.put(blockName, loc);
@@ -625,7 +759,7 @@ public final class VulkanGlslTransformer {
 						if (name.startsWith("gl_")) continue;
 
 						int loc = nextLoc[0];
-						int slots = estimateLocationSlots(spec, member.getArraySpecifier());
+						int slots = estimateLocationSlots(spec, member.getArraySpecifier(), structSlots);
 						nextLoc[0] += slots;
 
 						boolean needsFlat = declFlat || typeIsInt || fsFlatNames.contains(name) || fsIntNames.contains(name);
@@ -647,7 +781,7 @@ public final class VulkanGlslTransformer {
 							String name = member.getName().getName();
 							if (name.startsWith("gl_")) continue;
 							int loc = nextLoc[0];
-							int slots = estimateLocationSlots(spec, member.getArraySpecifier());
+							int slots = estimateLocationSlots(spec, member.getArraySpecifier(), structSlots);
 							nextLoc[0] += slots;
 							boolean needsFlat = declFlat || typeIsInt || fsFlatNames.contains(name) || fsIntNames.contains(name);
 							String flatPrefix = needsFlat ? "flat " : extraQuals;
@@ -879,7 +1013,40 @@ public final class VulkanGlslTransformer {
 		return false;
 	}
 
+	private static Map<String, Integer> collectStructSlots(TranslationUnit... units) {
+		Map<String, Integer> map = new HashMap<>();
+		for (TranslationUnit unit : units) {
+			if (unit == null) continue;
+			for (ExternalDeclaration ed : unit.getChildren()) {
+				if (!(ed instanceof DeclarationExternalDeclaration ded)) continue;
+				if (ded.getDeclaration() instanceof TypeAndInitDeclaration decl) {
+					TypeSpecifier spec = decl.getType().getTypeSpecifier();
+					if (spec instanceof StructSpecifier ss && ss.getName() != null) {
+						map.put(ss.getName().getName(), estimateStructBodySlots(ss.getStructBody(), map));
+					}
+				}
+			}
+		}
+		return map;
+	}
+
+	private static int estimateStructBodySlots(@Nullable StructBody body, Map<String, Integer> structSlots) {
+		if (body == null) return 1;
+		int total = 0;
+		for (StructMember sm : body.getMembers()) {
+			TypeSpecifier spec = sm.getType().getTypeSpecifier();
+			for (StructDeclarator decl : sm.getDeclarators()) {
+				total += estimateLocationSlots(spec, decl.getArraySpecifier(), structSlots);
+			}
+		}
+		return Math.max(1, total);
+	}
+
 	private static int estimateLocationSlots(TypeSpecifier spec, @Nullable ArraySpecifier memberArray) {
+		return estimateLocationSlots(spec, memberArray, Map.of());
+	}
+
+	private static int estimateLocationSlots(TypeSpecifier spec, @Nullable ArraySpecifier memberArray, Map<String, Integer> structSlots) {
 		int baseSlots = 1;
 		if (spec instanceof BuiltinNumericTypeSpecifier num) {
 			int[] dims = num.type.getDimensions();
@@ -887,6 +1054,10 @@ public final class VulkanGlslTransformer {
 				// Matrix: columns = dims[0]
 				baseSlots = Math.max(1, dims[0]);
 			}
+		} else if (spec instanceof StructSpecifier ss) {
+			baseSlots = estimateStructBodySlots(ss.getStructBody(), structSlots);
+		} else if (spec instanceof TypeReference tr && tr.getReference() != null) {
+			baseSlots = structSlots.getOrDefault(tr.getReference().getName(), 1);
 		}
 		int arrayMult = 1;
 		arrayMult *= extractArrayLength(spec.getArraySpecifier());
@@ -894,15 +1065,8 @@ public final class VulkanGlslTransformer {
 		return baseSlots * arrayMult;
 	}
 
-	private static int estimateBlockSlots(InterfaceBlockDeclaration block) {
-		int total = 0;
-		for (StructMember sm : block.getStructBody().getMembers()) {
-			TypeSpecifier spec = sm.getType().getTypeSpecifier();
-			for (StructDeclarator decl : sm.getDeclarators()) {
-				total += estimateLocationSlots(spec, decl.getArraySpecifier());
-			}
-		}
-		return Math.max(1, total);
+	private static int estimateBlockSlots(InterfaceBlockDeclaration block, Map<String, Integer> structSlots) {
+		return estimateStructBodySlots(block.getStructBody(), structSlots);
 	}
 
 	private static int extractArrayLength(@Nullable ArraySpecifier arraySpec) {
@@ -953,7 +1117,69 @@ public final class VulkanGlslTransformer {
 		}
 	}
 
-	private static void setSetAndBinding(TypeQualifier qual, int set, int binding, boolean ensureStd140) {
+	private static boolean isImageType(TypeSpecifier spec) {
+		return spec instanceof BuiltinFixedTypeSpecifier fixed && fixed.type.kind == TypeKind.IMAGE;
+	}
+
+	@Nullable
+	private static String resolveImageFormatQualifier(
+		String imageName,
+		TypeSpecifier spec,
+		@Nullable Map<String, String> imageFormatQualifiers
+	) {
+		if (imageFormatQualifiers != null) {
+			String mapped = imageFormatQualifiers.get(imageName);
+			if (mapped != null) {
+				return mapped;
+			}
+		}
+		String typeStr = ASTPrinter.printSimple(spec).trim();
+		if (typeStr.startsWith("uimage")) {
+			return "r32ui";
+		}
+		if (typeStr.startsWith("iimage")) {
+			return "r32i";
+		}
+		return "rgba16f";
+	}
+
+	private static boolean hasImageFormatQualifier(LayoutQualifier lq) {
+		for (LayoutQualifierPart p : lq.getParts()) {
+			if (p instanceof NamedLayoutQualifierPart n && n.getExpression() == null) {
+				String k = n.getName().getName();
+				if (k.startsWith("rgba") || k.startsWith("rg") || k.startsWith("r8") || k.startsWith("r16")
+					|| k.startsWith("r32") || k.startsWith("r11f") || k.startsWith("rgb10")) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	@Nullable
+	private static Integer getLayoutInt(TypeQualifier qual, String key) {
+		for (TypeQualifierPart part : qual.getParts()) {
+			if (part instanceof LayoutQualifier lq) {
+				for (LayoutQualifierPart lqp : lq.getParts()) {
+					if (lqp instanceof NamedLayoutQualifierPart named
+						&& key.equals(named.getName().getName())
+						&& named.getExpression() instanceof LiteralExpression lit
+						&& lit.isInteger()) {
+						return (int) lit.getInteger();
+					}
+				}
+			}
+		}
+		return null;
+	}
+
+	private static void setSetAndBinding(
+		TypeQualifier qual,
+		int set,
+		int binding,
+		@Nullable String defaultPacking,
+		@Nullable String defaultImageFormat
+	) {
 		LayoutQualifier existing = null;
 		for (TypeQualifierPart part : qual.getParts()) {
 			if (part instanceof LayoutQualifier lq) {
@@ -966,8 +1192,11 @@ public final class VulkanGlslTransformer {
 
 		if (existing == null) {
 			List<LayoutQualifierPart> parts = new ArrayList<>();
-			if (ensureStd140) {
-				parts.add(new NamedLayoutQualifierPart(new Identifier("std140")));
+			if (defaultPacking != null) {
+				parts.add(new NamedLayoutQualifierPart(new Identifier(defaultPacking)));
+			}
+			if (defaultImageFormat != null) {
+				parts.add(new NamedLayoutQualifierPart(new Identifier(defaultImageFormat)));
 			}
 			parts.add(setPart);
 			parts.add(bindPart);
@@ -985,8 +1214,11 @@ public final class VulkanGlslTransformer {
 					}
 				}
 			}
-			if (ensureStd140 && !hasPacking) {
-				existing.getParts().add(0, new NamedLayoutQualifierPart(new Identifier("std140")));
+			if (defaultPacking != null && !hasPacking) {
+				existing.getParts().add(0, new NamedLayoutQualifierPart(new Identifier(defaultPacking)));
+			}
+			if (defaultImageFormat != null && !hasImageFormatQualifier(existing)) {
+				existing.getParts().add(0, new NamedLayoutQualifierPart(new Identifier(defaultImageFormat)));
 			}
 			existing.getParts().add(setPart);
 			existing.getParts().add(bindPart);
@@ -1035,15 +1267,23 @@ public final class VulkanGlslTransformer {
 		final String programName;
 		@Nullable
 		final Set<String> availableVertexAttributes;
+		@Nullable
+		final Map<String, String> imageFormatQualifiers;
 		final Set<String> boolUniformNames = new LinkedHashSet<>();
 		final Map<String, float[]> uniformDefaultValues = new LinkedHashMap<>();
 		final Map<String, Integer> descriptorBindings = new LinkedHashMap<>();
+		final Map<String, Integer> ssboLogicalBindings = new LinkedHashMap<>();
 		final Map<String, Integer> vertexInputLocations = new LinkedHashMap<>();
 		boolean hasPackUniformBlock = false;
 
-		TransformJobParams(String programName, @Nullable Set<String> availableVertexAttributes) {
+		TransformJobParams(
+			String programName,
+			@Nullable Set<String> availableVertexAttributes,
+			@Nullable Map<String, String> imageFormatQualifiers
+		) {
 			this.programName = programName;
 			this.availableVertexAttributes = availableVertexAttributes;
+			this.imageFormatQualifiers = imageFormatQualifiers;
 		}
 	}
 }

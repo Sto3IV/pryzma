@@ -234,7 +234,7 @@ public abstract class MixinVulkanRenderPass implements VulkanRenderPassExt {
 		}
 	}
 
-	@Inject(method = "pushDescriptors", at = @At("HEAD"), remap = false)
+	@Inject(method = "pushDescriptors", at = @At("HEAD"), cancellable = true, remap = false)
 	private void pryzma$populateVulkanShaderDescriptors(CallbackInfo ci) {
 		if (this.pipeline == null) {
 			return;
@@ -252,6 +252,22 @@ public abstract class MixinVulkanRenderPass implements VulkanRenderPassExt {
 		ImmutableSet<Integer> shadowFlipped = this.pryzma$fsShadowFlipped != null
 			? this.pryzma$fsShadowFlipped
 			: owner.getShadowFlipped();
+
+		if (program.hasStorageBindings()) {
+			program.pushDescriptorsWithStorage(
+				this.device,
+				this.encoder,
+				this.commandBuffer,
+				this.pipeline,
+				this.pryzma$frontendUniforms,
+				colorFlipped,
+				shadowFlipped,
+				ext.pryzma$isWriteAlt()
+			);
+			this.anyDescriptorDirty = false;
+			ci.cancel();
+			return;
+		}
 
 		program.prepareDescriptors(
 			this.encoder,

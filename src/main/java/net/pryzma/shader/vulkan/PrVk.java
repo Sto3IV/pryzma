@@ -7,6 +7,7 @@ import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
 import com.mojang.renderpearl.backend.vulkan.VulkanConst;
 import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
 import com.mojang.renderpearl.frontend.FrontendGpuDevice;
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import net.pryzma.shader.gl.PrGl;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
@@ -24,7 +25,35 @@ public final class PrVk {
 	private static int cachedMaxColorAttachments = 8;
 	private static int cachedMinUniformOffsetAlignment = 256;
 
+	private static final ThreadLocal<Boolean> STORAGE_USAGE_REQUEST = ThreadLocal.withInitial(() -> Boolean.FALSE);
+	private static final ThreadLocal<Int2IntMap> DESCRIPTOR_TYPE_OVERRIDES = new ThreadLocal<>();
+
 	private PrVk() {
+	}
+
+	public static void requestStorageUsage(boolean enable) {
+		if (enable) {
+			STORAGE_USAGE_REQUEST.set(Boolean.TRUE);
+		} else {
+			STORAGE_USAGE_REQUEST.remove();
+		}
+	}
+
+	public static boolean isStorageUsageRequested() {
+		return Boolean.TRUE.equals(STORAGE_USAGE_REQUEST.get());
+	}
+
+	public static void setDescriptorTypeOverrides(@Nullable Int2IntMap overrides) {
+		if (overrides == null || overrides.isEmpty()) {
+			DESCRIPTOR_TYPE_OVERRIDES.remove();
+		} else {
+			DESCRIPTOR_TYPE_OVERRIDES.set(overrides);
+		}
+	}
+
+	@Nullable
+	public static Int2IntMap getDescriptorTypeOverrides() {
+		return DESCRIPTOR_TYPE_OVERRIDES.get();
 	}
 
 	@Nullable
@@ -114,6 +143,43 @@ public final class PrVk {
 				| VK12.VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT
 				| VK12.VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
 			return (props.optimalTilingFeatures() & required) == required;
+		}
+	}
+
+	public static boolean supportsBlit(GpuFormat format) {
+		VulkanDevice dev = vkDevice();
+		if (dev == null) {
+			return false;
+		}
+		try (MemoryStack stack = MemoryStack.stackPush()) {
+			VkFormatProperties props = VkFormatProperties.calloc(stack);
+			VK12.vkGetPhysicalDeviceFormatProperties(dev.vkDevice().getPhysicalDevice(), VulkanConst.toVk(format), props);
+			int required = VK12.VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK12.VK_FORMAT_FEATURE_BLIT_DST_BIT;
+			return (props.optimalTilingFeatures() & required) == required;
+		}
+	}
+
+	public static boolean supportsLinearFilter(GpuFormat format) {
+		VulkanDevice dev = vkDevice();
+		if (dev == null) {
+			return false;
+		}
+		try (MemoryStack stack = MemoryStack.stackPush()) {
+			VkFormatProperties props = VkFormatProperties.calloc(stack);
+			VK12.vkGetPhysicalDeviceFormatProperties(dev.vkDevice().getPhysicalDevice(), VulkanConst.toVk(format), props);
+			return (props.optimalTilingFeatures() & VK12.VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0;
+		}
+	}
+
+	public static boolean supportsStorageImage(int vkFormat) {
+		VulkanDevice dev = vkDevice();
+		if (dev == null) {
+			return false;
+		}
+		try (MemoryStack stack = MemoryStack.stackPush()) {
+			VkFormatProperties props = VkFormatProperties.calloc(stack);
+			VK12.vkGetPhysicalDeviceFormatProperties(dev.vkDevice().getPhysicalDevice(), vkFormat, props);
+			return (props.optimalTilingFeatures() & VK12.VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) != 0;
 		}
 	}
 }
