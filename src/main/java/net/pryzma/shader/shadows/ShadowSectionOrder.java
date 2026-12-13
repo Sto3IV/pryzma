@@ -3,7 +3,7 @@ package net.pryzma.shader.shadows;
 import java.util.Arrays;
 
 /** Ordering of the shadow pass's sections: nearest the light first, linear time. */
-final class ShadowSectionOrder {
+public final class ShadowSectionOrder {
 	private ShadowSectionOrder() {
 	}
 
@@ -15,7 +15,7 @@ final class ShadowSectionOrder {
 	 * @param buckets scratch counts, reused when long enough
 	 * @return the scratch array actually used, to keep for the next call
 	 */
-	static int[] sortDescending(Object[] items, int[] keys, int count, int minKey, int maxKey, int[] buckets, Object[] out) {
+	public static int[] sortDescending(Object[] items, int[] keys, int count, int minKey, int maxKey, int[] buckets, Object[] out) {
 		int bucketCount = maxKey - minKey + 1;
 		if (buckets.length < bucketCount + 1) {
 			buckets = new int[bucketCount + 1];

@@ -240,6 +240,10 @@ public class CustomUniforms implements FunctionContext {
 	}
 
 
+	public List<CachedUniform> getFullUniformOrder() {
+		return this.fullUniformOrder;
+	}
+
 	public void update() {
 		for (CachedUniform value : this.uniformOrder) {
 			value.update();

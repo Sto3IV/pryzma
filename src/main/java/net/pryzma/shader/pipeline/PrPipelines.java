@@ -15,9 +15,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import static net.pryzma.shader.pipeline.programs.ShaderOverrides.isBlockEntities;
 
 public class PrPipelines {
-	private static final Map<RenderPipeline, Function<ShadedWorldRenderingPipeline, ShaderKey>> coreShaderMap = new ConcurrentHashMap<>();
-	private static final Map<RenderPipeline, Function<ShadedWorldRenderingPipeline, ShaderKey>> coreShaderMapShadow = new ConcurrentHashMap<>();
-	private static final Function<ShadedWorldRenderingPipeline, ShaderKey> FAKE_FUNCTION = p -> null;
+	private static final Map<RenderPipeline, Function<WorldRenderingPipeline, ShaderKey>> coreShaderMap = new ConcurrentHashMap<>();
+	private static final Map<RenderPipeline, Function<WorldRenderingPipeline, ShaderKey>> coreShaderMapShadow = new ConcurrentHashMap<>();
+	private static final Function<WorldRenderingPipeline, ShaderKey> FAKE_FUNCTION = p -> null;
 
 	static {
 		assignToMain(RenderPipelines.WATER_MASK, p -> ShaderKey.BASIC);
@@ -44,7 +44,7 @@ public class PrPipelines {
 		return path;
 	}
 
-	private static Function<ShadedWorldRenderingPipeline, ShaderKey> classifyMain(RenderPipeline shader) {
+	private static Function<WorldRenderingPipeline, ShaderKey> classifyMain(RenderPipeline shader) {
 		if (!"minecraft".equals(shader.getLocation().getNamespace())) {
 			return FAKE_FUNCTION;
 		}
@@ -143,7 +143,7 @@ public class PrPipelines {
 		};
 	}
 
-	private static Function<ShadedWorldRenderingPipeline, ShaderKey> classifyShadow(RenderPipeline shader) {
+	private static Function<WorldRenderingPipeline, ShaderKey> classifyShadow(RenderPipeline shader) {
 		if (!"minecraft".equals(shader.getLocation().getNamespace())) {
 			return FAKE_FUNCTION;
 		}
@@ -214,7 +214,7 @@ public class PrPipelines {
 	}
 
 	private static ShaderKey getText(Object p) {
-		ShadedWorldRenderingPipeline pipeline = (ShadedWorldRenderingPipeline) p;
+		WorldRenderingPipeline pipeline = (WorldRenderingPipeline) p;
 
 		if (HandRenderer.INSTANCE.isActive()) {
 			// In 1.21.11+, held map uses this.
@@ -227,7 +227,7 @@ public class PrPipelines {
 	}
 
 	private static ShaderKey getTextIntensity(Object p) {
-		ShadedWorldRenderingPipeline pipeline = (ShadedWorldRenderingPipeline) p;
+		WorldRenderingPipeline pipeline = (WorldRenderingPipeline) p;
 
 		if (isBlockEntities(pipeline)) {
 			return (ShaderKey.TEXT_INTENSITY_BE);
@@ -236,9 +236,9 @@ public class PrPipelines {
 		}
 	}
 
-	private static void assignToMain(RenderPipeline pipeline, Function<ShadedWorldRenderingPipeline, ShaderKey> o) {
+	private static void assignToMain(RenderPipeline pipeline, Function<WorldRenderingPipeline, ShaderKey> o) {
 		if (coreShaderMap.containsKey(pipeline)) {
-			Function<ShadedWorldRenderingPipeline, ShaderKey> current = coreShaderMap.get(pipeline);
+			Function<WorldRenderingPipeline, ShaderKey> current = coreShaderMap.get(pipeline);
 			ShaderKey currentKey = current.apply(null);
 			ShaderKey newKey = o.apply(null);
 			if (currentKey != newKey) {
@@ -249,7 +249,7 @@ public class PrPipelines {
 		coreShaderMap.put(pipeline, o);
 	}
 
-	private static void assignToShadow(RenderPipeline pipeline, Function<ShadedWorldRenderingPipeline, ShaderKey> o) {
+	private static void assignToShadow(RenderPipeline pipeline, Function<WorldRenderingPipeline, ShaderKey> o) {
 		if (coreShaderMapShadow.containsKey(pipeline)) {
 			Pryzma.LOGGER.warn("Pair already assigned: " + pipeline);
 		}
@@ -274,7 +274,7 @@ public class PrPipelines {
 	}
 
 	private static ShaderKey getCutout(Object p) {
-		ShadedWorldRenderingPipeline pipeline = (ShadedWorldRenderingPipeline) p;
+		WorldRenderingPipeline pipeline = (WorldRenderingPipeline) p;
 
 		if (HandRenderer.INSTANCE.isActive()) {
 			return (HandRenderer.INSTANCE.isRenderingSolid() ? ShaderKey.HAND_CUTOUT_DIFFUSE : ShaderKey.HAND_WATER_DIFFUSE);
@@ -286,7 +286,7 @@ public class PrPipelines {
 	}
 
 	private static ShaderKey getSolid(Object p) {
-		ShadedWorldRenderingPipeline pipeline = (ShadedWorldRenderingPipeline) p;
+		WorldRenderingPipeline pipeline = (WorldRenderingPipeline) p;
 
 		if (HandRenderer.INSTANCE.isActive()) {
 			return (HandRenderer.INSTANCE.isRenderingSolid() ? ShaderKey.HAND_CUTOUT : ShaderKey.HAND_TRANSLUCENT);
@@ -298,7 +298,7 @@ public class PrPipelines {
 	}
 
 	private static ShaderKey getTranslucent(Object p) {
-		ShadedWorldRenderingPipeline pipeline = (ShadedWorldRenderingPipeline) p;
+		WorldRenderingPipeline pipeline = (WorldRenderingPipeline) p;
 
 		if (HandRenderer.INSTANCE.isActive()) {
 			return (HandRenderer.INSTANCE.isRenderingSolid() ? ShaderKey.HAND_CUTOUT_DIFFUSE : ShaderKey.HAND_WATER_DIFFUSE);
@@ -310,7 +310,7 @@ public class PrPipelines {
 	}
 
 	@Nullable
-	public static ShaderKey getPipeline(ShadedWorldRenderingPipeline pipeline, RenderPipeline shader) {
+	public static ShaderKey getPipeline(WorldRenderingPipeline pipeline, RenderPipeline shader) {
 		if (ShadowRenderingState.areShadowsCurrentlyBeingRendered()) {
 			return coreShaderMapShadow.computeIfAbsent(shader, PrPipelines::classifyShadow).apply(pipeline);
 		} else {
@@ -335,12 +335,12 @@ public class PrPipelines {
 	}
 
 	public static void copyPipeline(RenderPipeline pipelineToCopy, RenderPipeline returnValue) {
-		Function<ShadedWorldRenderingPipeline, ShaderKey> mainFn = coreShaderMap.computeIfAbsent(pipelineToCopy, PrPipelines::classifyMain);
+		Function<WorldRenderingPipeline, ShaderKey> mainFn = coreShaderMap.computeIfAbsent(pipelineToCopy, PrPipelines::classifyMain);
 		if (mainFn != FAKE_FUNCTION) {
 			coreShaderMap.put(returnValue, mainFn);
 		}
 
-		Function<ShadedWorldRenderingPipeline, ShaderKey> shadowFn = coreShaderMapShadow.computeIfAbsent(pipelineToCopy, PrPipelines::classifyShadow);
+		Function<WorldRenderingPipeline, ShaderKey> shadowFn = coreShaderMapShadow.computeIfAbsent(pipelineToCopy, PrPipelines::classifyShadow);
 		if (shadowFn != FAKE_FUNCTION) {
 			coreShaderMapShadow.put(returnValue, shadowFn);
 		}
