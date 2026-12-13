@@ -28,7 +28,7 @@ class DebugScreenOverlayMixinTargetsTest {
     private static final String INJECT = "Lorg/spongepowered/asm/mixin/injection/Inject;";
     private static final String WRAP_OPERATION = "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;";
 
-    /** extractRenderState draws both columns via extractLines before any chart extractRenderState runs. */
+    /** extractRenderState starts both DebugColumns via newFrame before any chart extractRenderState runs. */
     @Test
     void extractRenderStateExtractsLinesBeforeCharts() throws IOException {
         List<String> calls = new ArrayList<>();
@@ -41,9 +41,9 @@ class DebugScreenOverlayMixinTargetsTest {
                 calls.add(call.name);
             }
         }
-        assertEquals(2, calls.stream().filter("extractLines"::equals).count(), calls.toString());
-        assertTrue(calls.lastIndexOf("extractLines") < firstChartCall,
-                "charts must extract after both extractLines columns: " + calls);
+        assertEquals(2, calls.stream().filter("newFrame"::equals).count(), calls.toString());
+        assertTrue(calls.lastIndexOf("newFrame") < firstChartCall,
+                "charts must extract after both DebugColumn.newFrame calls: " + calls);
     }
 
     /** Every injector of the mixin names a method of the patched class and, for INVOKE, a call inside it. */
@@ -84,9 +84,9 @@ class DebugScreenOverlayMixinTargetsTest {
                 }
             }
         }
-        // prExtractLines (extractLines) + 4 methods on prInvalidate
+        // prExtractLines (extractRenderState -> DebugColumn.newFrame) + 4 methods on prInvalidate
         assertEquals(5, checked);
-        assertEquals(0, calls);
+        assertEquals(1, calls);
     }
 
     private static boolean invokes(MethodNode method, String target) {

@@ -11,7 +11,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.SectionBufferBuilder;
 
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.core.BlockPos;
@@ -62,7 +62,7 @@ class PrDeferredDetailQueueTest {
         PrDeferredDetailQueue queue = PrDeferredDetailQueue.get();
         queue.clear();
         try {
-            Map<ChunkSectionLayer, BufferBuilder> layers = new EnumMap<>(ChunkSectionLayer.class);
+            Map<ChunkSectionLayer, SectionBufferBuilder> layers = new EnumMap<>(ChunkSectionLayer.class);
             layers.put(ChunkSectionLayer.SOLID, null);
             layers.put(ChunkSectionLayer.TRANSLUCENT, null);
 

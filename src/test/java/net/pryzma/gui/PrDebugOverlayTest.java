@@ -105,7 +105,7 @@ class PrDebugOverlayTest {
     @Test
     void hookedVanillaMembersExist() throws ReflectiveOperationException {
         assertEquals(void.class, DebugScreenOverlay.class
-                .getDeclaredMethod("extractLines", GuiGraphicsExtractor.class, List.class, boolean.class, int.class)
+                .getDeclaredMethod("extractRenderState", GuiGraphicsExtractor.class)
                 .getReturnType());
         assertEquals(List.class, TextureAtlas.class.getDeclaredField("animatedTexturesStates").getType());
     }

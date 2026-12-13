@@ -69,12 +69,12 @@ class TitleScreenMixinTargetsTest {
         assertEquals(1, built);
     }
 
-    /** NeoForge 26.3 layout: l = height / 4 + 32, ModsButton.create(this) placed in the 4-icon row. */
+    /** NeoForge 26.4 layout: l = height / 4 + 48, ModsButton.create(this) placed in the 4-icon row. */
     @Test
     void neoForgeLayoutMatchesTheCompaction() throws IOException {
         List<AbstractInsnNode> code = code(method("init", "()V"));
-        int lMatches = find(code, field("height"), op(Opcodes.ICONST_4), op(Opcodes.IDIV), push(32), op(Opcodes.IADD)).size();
-        assertEquals(1, lMatches, "l = height / 4 + 32");
+        int lMatches = find(code, field("height"), op(Opcodes.ICONST_4), op(Opcodes.IDIV), push(48), op(Opcodes.IADD)).size();
+        assertEquals(1, lMatches, "l = height / 4 + 48");
 
         boolean hasModsButtonCall = false;
         for (AbstractInsnNode insn : code) {

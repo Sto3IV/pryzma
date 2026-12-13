@@ -136,6 +136,14 @@ class PrCitBakerTest {
         assertTrue(warnings.get(0).contains("Model not found"));
     }
 
+    @org.junit.jupiter.api.BeforeAll
+    static void bootstrapRegistries() throws ReflectiveOperationException {
+        net.minecraft.SharedConstants.tryDetectVersion();
+        java.lang.reflect.Field f = net.minecraft.server.Bootstrap.class.getDeclaredField("isBootstrapped");
+        f.setAccessible(true);
+        f.setBoolean(null, true);
+    }
+
     @Test
     void extractsTintsFromClientItemUnbakedWrappers() {
         List<ItemTintSource> potionTints = List.of(new Potion(-13083194));
