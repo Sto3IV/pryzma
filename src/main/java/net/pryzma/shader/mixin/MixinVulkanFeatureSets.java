@@ -40,12 +40,20 @@ public class MixinVulkanFeatureSets {
 		Set.of(new VulkanFeature(VulkanFeatureSets.VK10_FEATURES_STRUCT, "shaderStorageImageWriteWithoutFormat"))
 	);
 
+	@Unique
+	private static final FeatureSet PRYZMA_IMAGE_EXTENDED_FORMATS = new FeatureSet(
+		"Pryzma Storage Image Extended Formats",
+		Set.of(),
+		Set.of(new VulkanFeature(VulkanFeatureSets.VK10_FEATURES_STRUCT, "shaderStorageImageExtendedFormats"))
+	);
+
 	@Inject(method = "optionalFeatureSets", at = @At("RETURN"), cancellable = true, remap = false)
 	private static void pryzma$addShaderpackOptionalFeatures(CallbackInfoReturnable<Set<FeatureSet>> cir) {
 		Set<FeatureSet> merged = new ObjectOpenHashSet<>(cir.getReturnValue());
 		merged.add(PRYZMA_VERTEX_STORES);
 		merged.add(PRYZMA_FRAGMENT_STORES);
 		merged.add(PRYZMA_IMAGE_WRITE_NO_FORMAT);
+		merged.add(PRYZMA_IMAGE_EXTENDED_FORMATS);
 		cir.setReturnValue(merged);
 	}
 }
