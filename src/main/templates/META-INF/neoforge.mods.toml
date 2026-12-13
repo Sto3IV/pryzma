@@ -1,4 +1,4 @@
-# NeoForge 26.3 mod metadata for Pryzma.
+# NeoForge 26.4 mod metadata for Pryzma.
 modLoader="javafml"
 loaderVersion="${loader_version_range}"
 license="${mod_license}"
@@ -35,7 +35,7 @@ file="META-INF/accesstransformer.cfg"
 [[dependencies.${mod_id}]]
     modId="neoforge"
     type="required"
-    versionRange="[26.3,)"
+    versionRange="[26.4,)"
     ordering="NONE"
     side="CLIENT"
 
