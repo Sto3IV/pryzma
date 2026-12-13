@@ -9,12 +9,18 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.backend.vulkan.VulkanGpuTextureView;
+import com.mojang.renderpearl.util.TextureViewAndSampler;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.pryzma.shader.PryzmaShaders;
+import net.pryzma.shader.gl.buffer.BuiltShaderStorageInfo;
+import net.pryzma.shader.shaderpack.ImageInformation;
 import net.pryzma.shader.shaderpack.materialmap.BlockMaterialMapping;
 import net.pryzma.shader.shaderpack.materialmap.WorldRenderingSettings;
 import net.pryzma.shader.features.FeatureFlags;
@@ -39,11 +45,13 @@ import net.pryzma.shader.pipeline.transform.TransformPatcher;
 import net.pryzma.shader.shaderpack.ShaderPack;
 import net.pryzma.shader.shaderpack.loading.ProgramArrayId;
 import net.pryzma.shader.shaderpack.loading.ProgramId;
+import net.pryzma.shader.shaderpack.programs.ComputeSource;
 import net.pryzma.shader.shaderpack.programs.ProgramFallbackResolver;
 import net.pryzma.shader.shaderpack.programs.ProgramSet;
 import net.pryzma.shader.shaderpack.programs.ProgramSource;
 import net.pryzma.shader.shaderpack.properties.CloudSetting;
 import net.pryzma.shader.shaderpack.properties.PackDirectives;
+import net.pryzma.shader.shaderpack.properties.PackRenderTargetDirectives;
 import net.pryzma.shader.shaderpack.properties.PackShadowDirectives;
 import net.pryzma.shader.shaderpack.properties.ParticleRenderingSettings;
 import net.pryzma.shader.shaderpack.texture.TextureStage;
@@ -91,8 +99,18 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 	private final VulkanRenderTargets renderTargets;
 	@Nullable
 	private VulkanShadowRenderTargets shadowRenderTargets;
+	private final VulkanComputeProgram.StorageDescriptorPool storageDescriptorPool;
+	private final List<VulkanStorageImage> customImages = new ArrayList<>();
+	private final List<VulkanStorageImage> clearableCustomImages = new ArrayList<>();
+	private final Map<String, VulkanStorageImage> customImagesByName = new java.util.HashMap<>();
+	private final Map<String, VulkanStorageImage> customImagesBySampler = new java.util.HashMap<>();
+	private final Map<String, String> imageFormatQualifiers = new java.util.HashMap<>();
+	private final Int2ObjectMap<VulkanStorageBuffer> storageBuffers = new Int2ObjectOpenHashMap<>();
+	private final VulkanStorageBuffer dummyStorageBuffer;
 	private final VulkanFullscreenRenderer fullscreenRenderer;
 
+	private final VulkanComputeProgram[] setupComputes;
+	private final VulkanComputeProgram[] shadowComputes;
 	private final VulkanFullscreenRenderer.CompositeStage beginStage;
 	private final VulkanFullscreenRenderer.CompositeStage prepareStage;
 	private final VulkanFullscreenRenderer.CompositeStage deferredStage;
@@ -101,9 +119,12 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 	private final VulkanFullscreenRenderer.CompositeStage shadowCompStage;
 	@Nullable
 	private final VulkanShaderProgram finalProgram;
+	private final ImmutableSet<Integer> finalMipmappedBuffers;
+	private final int totalComputePrograms;
 	@Nullable
 	private final VulkanShadowRenderer shadowRenderer;
 	private final HorizonRenderer horizonRenderer;
+	private boolean needsSetupRun = true;
 
 	private final ImmutableSet<Integer> flippedBeforeShadow;
 	private final ImmutableSet<Integer> flippedAfterPrepare;
@@ -145,6 +166,10 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 	private boolean destroyed;
 
 	public VulkanWorldRenderingPipeline(ProgramSet programSet) {
+		long initStartNs = System.nanoTime();
+		int cacheHitsBefore = VulkanSpirvCache.getSessionHits();
+		int cacheMissesBefore = VulkanSpirvCache.getSessionMisses();
+
 		ShaderPrinter.resetPrintState();
 		this.programSet = programSet;
 		this.pack = programSet.getPack();
@@ -211,8 +236,44 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 		);
 
 		RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-		this.renderTargets = new VulkanRenderTargets(main, packDirectives, samplers);
+		Set<Integer> mipmappedTargets = collectMipmappedTargets(programSet);
+		this.renderTargets = new VulkanRenderTargets(main, packDirectives, samplers, mipmappedTargets);
 		this.buffersToClear = packDirectives.getRenderTargetDirectives().getBuffersToBeCleared();
+		this.storageDescriptorPool = new VulkanComputeProgram.StorageDescriptorPool(PrVk.device());
+		this.dummyStorageBuffer = new VulkanStorageBuffer(-1, new BuiltShaderStorageInfo(256L, false, 0.0f, 0.0f, null), 1, 1);
+
+		// Allocate custom storage images (image.*) and SSBOs (bufferObject.*)
+		for (ImageInformation info : pack.getExtendedCustomImages()) {
+			VulkanStorageImage img = VulkanStorageImage.createCustomImage(info, main.width, main.height, textures.getProxyBackingTexture());
+			customImages.add(img);
+			customImagesByName.put(info.name(), img);
+			if (info.samplerName() != null && !info.samplerName().isEmpty()) {
+				customImagesBySampler.put(info.samplerName(), img);
+			}
+			if (img.shouldClear()) {
+				clearableCustomImages.add(img);
+			}
+			imageFormatQualifiers.put(info.name(), VulkanGlslTransformer.glslImageFormatQualifier(info.internalTextureFormat()));
+		}
+		Map<Integer, PackRenderTargetDirectives.RenderTargetSettings> rtSettings = packDirectives.getRenderTargetDirectives().getRenderTargetSettings();
+		for (int i = 0; i < VulkanRenderTargets.MAX_TARGETS; i++) {
+			PackRenderTargetDirectives.RenderTargetSettings st = rtSettings.get(i);
+			if (st != null) {
+				imageFormatQualifiers.put("colorimg" + i, VulkanGlslTransformer.glslImageFormatQualifier(st.getInternalFormat()));
+			}
+		}
+		shadowDirectives.getColorSamplingSettings().forEach((idx, st) -> {
+			if (st != null) {
+				imageFormatQualifiers.put("shadowcolorimg" + idx, VulkanGlslTransformer.glslImageFormatQualifier(st.getFormat()));
+			}
+		});
+		if (!pack.getBufferObjects().isEmpty()) {
+			pack.getBufferObjects().forEach((idx, info) -> {
+				if (info != null) {
+					storageBuffers.put(idx, new VulkanStorageBuffer(idx, info, main.width, main.height));
+				}
+			});
+		}
 
 		this.customUniforms = pack.customUniforms.build(
 			holder -> CommonUniforms.addNonDynamicUniforms(holder, pack.getIdMap(), packDirectives, this.updateNotifier)
@@ -228,6 +289,7 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 		this.beginStage = new VulkanFullscreenRenderer.CompositeStage(
 			fullscreenRenderer, this, packDirectives,
 			programSet.getComposite(ProgramArrayId.Begin),
+			programSet.getCompute(ProgramArrayId.Begin),
 			flipper, TextureStage.BEGIN, packDirectives.getExplicitFlips("begin_pre"),
 			updateNotifier, customUniforms, false
 		);
@@ -236,6 +298,7 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 		this.prepareStage = new VulkanFullscreenRenderer.CompositeStage(
 			fullscreenRenderer, this, packDirectives,
 			programSet.getComposite(ProgramArrayId.Prepare),
+			programSet.getCompute(ProgramArrayId.Prepare),
 			flipper, TextureStage.PREPARE, packDirectives.getExplicitFlips("prepare_pre"),
 			updateNotifier, customUniforms, false
 		);
@@ -244,6 +307,7 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 		this.deferredStage = new VulkanFullscreenRenderer.CompositeStage(
 			fullscreenRenderer, this, packDirectives,
 			programSet.getComposite(ProgramArrayId.Deferred),
+			programSet.getCompute(ProgramArrayId.Deferred),
 			flipper, TextureStage.DEFERRED, packDirectives.getExplicitFlips("deferred_pre"),
 			updateNotifier, customUniforms, false
 		);
@@ -252,25 +316,33 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 		this.compositeStage = new VulkanFullscreenRenderer.CompositeStage(
 			fullscreenRenderer, this, packDirectives,
 			programSet.getComposite(ProgramArrayId.Composite),
+			programSet.getCompute(ProgramArrayId.Composite),
 			flipper, TextureStage.COMPOSITE_AND_FINAL, packDirectives.getExplicitFlips("composite_pre"),
 			updateNotifier, customUniforms, false
 		);
 		this.flippedFinal = flipper.snapshot();
 
+		Optional<ProgramSource> finalSrc = programSet.get(ProgramId.Final);
+		this.finalMipmappedBuffers = finalSrc.map(s -> s.getDirectives().getMipmappedBuffers()).orElse(ImmutableSet.of());
 		this.finalProgram = fullscreenRenderer.compileFinalProgram(
-			programSet.get(ProgramId.Final).orElse(null),
+			finalSrc.orElse(null),
 			compositeStage.getFlippedAtLeastOnceFinal(),
 			updateNotifier,
 			customUniforms
 		);
 
-		// Determine if shadows are actually used by any fullscreen or gbuffer shader
+		this.setupComputes = compileStandaloneComputes(programSet.getSetup(), TextureStage.SETUP);
+		this.shadowComputes = compileStandaloneComputes(programSet.getShadowCompute(), TextureStage.GBUFFERS_AND_SHADOW);
+
+		// Determine if shadows are actually used by any fullscreen, compute, or gbuffer shader
 		boolean packUsesShadows = this.shadowRenderTargets != null
 			|| beginStage.hasShadowSamplers()
 			|| prepareStage.hasShadowSamplers()
 			|| deferredStage.hasShadowSamplers()
 			|| compositeStage.hasShadowSamplers()
 			|| (finalProgram != null && finalProgram.hasShadowSamplers())
+			|| shadowComputes.length > 0
+			|| hasAnyComputeShadowSampler(setupComputes)
 			|| resolver.resolve(ProgramId.Shadow).isPresent()
 			|| resolver.resolve(ProgramId.ShadowSolid).isPresent();
 
@@ -280,6 +352,7 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 			this.shadowCompStage = new VulkanFullscreenRenderer.CompositeStage(
 				fullscreenRenderer, this, packDirectives,
 				programSet.getComposite(ProgramArrayId.ShadowComposite),
+				programSet.getCompute(ProgramArrayId.ShadowComposite),
 				shadowFlipper, TextureStage.SHADOWCOMP, packDirectives.getExplicitFlips("shadowcomp_pre"),
 				updateNotifier, customUniforms, true
 			);
@@ -290,6 +363,14 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 			this.shadowFlippedFinal = ImmutableSet.of();
 			this.shadowRenderer = null;
 		}
+
+		this.totalComputePrograms = setupComputes.length
+			+ shadowComputes.length
+			+ beginStage.getComputeCount()
+			+ prepareStage.getComputeCount()
+			+ deferredStage.getComputeCount()
+			+ compositeStage.getComputeCount()
+			+ (shadowCompStage != null ? shadowCompStage.getComputeCount() : 0);
 
 		this.horizonRenderer = new HorizonRenderer();
 
@@ -302,7 +383,111 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 		WorldRenderingSettings.INSTANCE.setSeparateEntityDraws(packDirectives.shouldUseSeparateEntityDraws());
 		WorldRenderingSettings.INSTANCE.setUseExtendedVertexFormat(true);
 
-		PryzmaShaders.logger.info("[Vulkan] Initialized VulkanWorldRenderingPipeline (shadows={})", this.shadowRenderer != null);
+		long initMs = (System.nanoTime() - initStartNs) / 1_000_000L;
+		int hits = VulkanSpirvCache.getSessionHits() - cacheHitsBefore;
+		int misses = VulkanSpirvCache.getSessionMisses() - cacheMissesBefore;
+		PryzmaShaders.logger.info(
+			"[Vulkan] Initialized VulkanWorldRenderingPipeline in {} ms (SPIR-V cache: hits={}, misses={}, shadows={}, mipmaps={}, computes={}, customImages={}, ssbos={})",
+			initMs, hits, misses, this.shadowRenderer != null, mipmappedTargets.size(), totalComputePrograms, customImages.size(), storageBuffers.size()
+		);
+	}
+
+	private static Set<Integer> collectMipmappedTargets(ProgramSet programSet) {
+		Set<Integer> result = new java.util.HashSet<>();
+		for (ProgramArrayId arrId : new ProgramArrayId[]{
+			ProgramArrayId.Begin, ProgramArrayId.Prepare, ProgramArrayId.Deferred, ProgramArrayId.Composite
+		}) {
+			ProgramSource[] srcs = programSet.getComposite(arrId);
+			if (srcs == null) continue;
+			for (ProgramSource src : srcs) {
+				if (src != null && src.isValid()) {
+					result.addAll(src.getDirectives().getMipmappedBuffers());
+				}
+			}
+		}
+		programSet.get(ProgramId.Final).ifPresent(src -> result.addAll(src.getDirectives().getMipmappedBuffers()));
+		return result;
+	}
+
+	private VulkanComputeProgram[] compileStandaloneComputes(@Nullable ComputeSource[] sources, TextureStage stage) {
+		if (sources == null || sources.length == 0) {
+			return new VulkanComputeProgram[0];
+		}
+		List<VulkanComputeProgram> list = new ArrayList<>();
+		for (ComputeSource src : sources) {
+			if (src != null && src.isValid()) {
+				list.add(new VulkanComputeProgram(src, this, stage, ImmutableSet.of(), updateNotifier, customUniforms));
+			}
+		}
+		return list.toArray(new VulkanComputeProgram[0]);
+	}
+
+	private static boolean hasAnyComputeShadowSampler(VulkanComputeProgram[] computes) {
+		for (VulkanComputeProgram c : computes) {
+			if (c.hasShadowSamplers()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public VulkanComputeProgram.StorageDescriptorPool getStorageDescriptorPool() {
+		return storageDescriptorPool;
+	}
+
+	public Map<String, String> getImageFormatQualifiers() {
+		return imageFormatQualifiers;
+	}
+
+	@Nullable
+	public TextureViewAndSampler getCustomImageSampler(String samplerName) {
+		VulkanStorageImage img = customImagesBySampler.get(samplerName);
+		if (img == null) {
+			return null;
+		}
+		return img.asSampled(img.isInteger() ? samplers.nearestClamp : samplers.linearClamp);
+	}
+
+	public long resolveStorageImageView(String imageName, ImmutableSet<Integer> colorFlipped, ImmutableSet<Integer> shadowFlipped) {
+		VulkanStorageImage custom = customImagesByName.get(imageName);
+		if (custom != null) {
+			return custom.vkImageView();
+		}
+		if (imageName.startsWith("colorimg")) {
+			try {
+				int idx = Integer.parseInt(imageName.substring("colorimg".length()));
+				if (idx >= 0 && idx < VulkanRenderTargets.MAX_TARGETS) {
+					GpuTextureView v = renderTargets.getOrCreate(idx).view(colorFlipped.contains(idx));
+					return ((VulkanGpuTextureView) v).vkImageView();
+				}
+			} catch (NumberFormatException ignored) {
+			}
+		}
+		if (imageName.startsWith("shadowcolorimg") && shadowRenderTargets != null) {
+			try {
+				int idx = Integer.parseInt(imageName.substring("shadowcolorimg".length()));
+				if (idx >= 0 && idx < VulkanShadowRenderTargets.MAX_SHADOW_COLOR) {
+					GpuTextureView v = shadowRenderTargets.getOrCreateColor(idx).view(shadowFlipped.contains(idx));
+					return ((VulkanGpuTextureView) v).vkImageView();
+				}
+			} catch (NumberFormatException ignored) {
+			}
+		}
+		return ((VulkanGpuTextureView) textures.blackPixel.view()).vkImageView();
+	}
+
+	public VulkanStorageBuffer getStorageBufferOrDummy(int index) {
+		VulkanStorageBuffer buf = storageBuffers.get(index);
+		return buf != null ? buf : dummyStorageBuffer;
+	}
+
+	public void dispatchShadowComputes(int shadowResolution) {
+		if (destroyed || shadowComputes.length == 0) {
+			return;
+		}
+		for (VulkanComputeProgram c : shadowComputes) {
+			c.dispatch(shadowResolution, shadowResolution, flippedBeforeShadow, shadowFlippedFinal);
+		}
 	}
 
 	public static void setActiveAlbedoView(@Nullable GpuTextureView view) {
@@ -552,6 +737,7 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 		if (destroyed) {
 			return;
 		}
+		net.pryzma.shader.pbr.texture.PBRTextureManager.INSTANCE.flushPendingVulkanLoads();
 		isRenderingWorld = true;
 		isMainBound = true;
 		frameCounter++;
@@ -577,7 +763,26 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 		customUniforms.update();
 
 		RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-		renderTargets.resizeIfNeeded(main);
+		if (renderTargets.resizeIfNeeded(main)) {
+			for (VulkanStorageImage img : customImages) {
+				img.resizeIfNeeded(main.width, main.height);
+			}
+			for (VulkanStorageBuffer buf : storageBuffers.values()) {
+				buf.resizeIfNeeded(main.width, main.height);
+			}
+			needsSetupRun = true;
+		}
+
+		if (needsSetupRun) {
+			needsSetupRun = false;
+			for (VulkanComputeProgram setup : setupComputes) {
+				setup.dispatch(main.width, main.height, flippedBeforeShadow, shadowFlippedFinal);
+			}
+		}
+
+		for (VulkanStorageImage img : clearableCustomImages) {
+			img.clear();
+		}
 
 		Vector3d fog3 = CapturedRenderingState.INSTANCE.getFogColor();
 		Vector4f fogColor = new Vector4f((float) fog3.x, (float) fog3.y, (float) fog3.z, 1.0F);
@@ -626,6 +831,7 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 		}
 		setPhase(WorldRenderingPhase.NONE);
 		isBeforeTranslucent = false;
+		renderTargets.invalidateAllMipmaps();
 		renderTargets.copyPreTranslucentDepth();
 		deferredStage.renderAll();
 	}
@@ -637,8 +843,9 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 		}
 		isRenderingWorld = false;
 		setPhase(WorldRenderingPhase.NONE);
+		renderTargets.invalidateAllMipmaps();
 		compositeStage.renderAll();
-		fullscreenRenderer.renderFinalPass(finalProgram, flippedFinal, buffersToClear);
+		fullscreenRenderer.renderFinalPass(finalProgram, finalMipmappedBuffers, flippedFinal, buffersToClear);
 	}
 
 	@Override
@@ -649,7 +856,11 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 	@Override
 	public void addDebugText(List<String> messages) {
 		messages.add("");
-		messages.add("[" + PryzmaShaders.MODNAME + "] Backend: Native Vulkan SPIR-V");
+		if (totalComputePrograms > 0 || !customImages.isEmpty()) {
+			messages.add("[" + PryzmaShaders.MODNAME + "] Backend: Native Vulkan SPIR-V (compute=" + totalComputePrograms + ", images=" + customImages.size() + ")");
+		} else {
+			messages.add("[" + PryzmaShaders.MODNAME + "] Backend: Native Vulkan SPIR-V");
+		}
 		if (shadowRenderer != null) {
 			shadowRenderer.addDebugText(messages);
 		} else {
@@ -833,12 +1044,32 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 		if (shadowRenderer != null) {
 			shadowRenderer.close();
 		}
+		for (VulkanComputeProgram c : setupComputes) {
+			c.close();
+		}
+		for (VulkanComputeProgram c : shadowComputes) {
+			c.close();
+		}
 		beginStage.close();
 		prepareStage.close();
 		deferredStage.close();
 		compositeStage.close();
 		fullscreenRenderer.close();
 		horizonRenderer.destroy();
+
+		for (VulkanStorageImage img : customImages) {
+			img.close();
+		}
+		customImages.clear();
+		clearableCustomImages.clear();
+		customImagesByName.clear();
+		customImagesBySampler.clear();
+		for (VulkanStorageBuffer buf : storageBuffers.values()) {
+			buf.close();
+		}
+		storageBuffers.clear();
+		dummyStorageBuffer.close();
+		storageDescriptorPool.close();
 
 		if (shadowRenderTargets != null) {
 			shadowRenderTargets.close();

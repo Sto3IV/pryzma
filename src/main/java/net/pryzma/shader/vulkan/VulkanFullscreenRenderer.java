@@ -27,6 +27,7 @@ import net.pryzma.shader.gl.state.FogMode;
 import net.pryzma.shader.pipeline.transform.PatchShaderType;
 import net.pryzma.shader.pipeline.transform.ShaderPrinter;
 import net.pryzma.shader.pipeline.transform.TransformPatcher;
+import net.pryzma.shader.shaderpack.programs.ComputeSource;
 import net.pryzma.shader.shaderpack.programs.ProgramSource;
 import net.pryzma.shader.shaderpack.properties.PackDirectives;
 import net.pryzma.shader.shaderpack.properties.ProgramDirectives;
@@ -81,31 +82,45 @@ public final class VulkanFullscreenRenderer implements AutoCloseable {
 
 	public static final class Pass implements AutoCloseable {
 		final String name;
+		@Nullable
 		final VulkanShaderProgram program;
+		final VulkanComputeProgram[] computes;
 		final int[] drawBuffers;
 		final ImmutableSet<Integer> stageReadsFromAlt;
+		final ImmutableSet<Integer> mipmappedBuffers;
 		final ViewportData viewportScale;
 		final boolean isShadowComp;
 
 		Pass(
 			String name,
-			VulkanShaderProgram program,
+			@Nullable VulkanShaderProgram program,
+			VulkanComputeProgram[] computes,
 			int[] drawBuffers,
 			ImmutableSet<Integer> stageReadsFromAlt,
+			ImmutableSet<Integer> mipmappedBuffers,
 			ViewportData viewportScale,
 			boolean isShadowComp
 		) {
 			this.name = name;
 			this.program = program;
+			this.computes = computes != null ? computes : new VulkanComputeProgram[0];
 			this.drawBuffers = drawBuffers;
 			this.stageReadsFromAlt = stageReadsFromAlt;
+			this.mipmappedBuffers = mipmappedBuffers != null ? mipmappedBuffers : ImmutableSet.of();
 			this.viewportScale = viewportScale;
 			this.isShadowComp = isShadowComp;
 		}
 
 		@Override
 		public void close() {
-			program.close();
+			if (program != null) {
+				program.close();
+			}
+			for (VulkanComputeProgram c : computes) {
+				if (c != null) {
+					c.close();
+				}
+			}
 		}
 	}
 
@@ -114,12 +129,14 @@ public final class VulkanFullscreenRenderer implements AutoCloseable {
 		private final ImmutableList<Pass> passes;
 		private final ImmutableSet<Integer> flippedAtLeastOnceFinal;
 		private final boolean isShadowComp;
+		private final int computeCount;
 
 		public CompositeStage(
 			VulkanFullscreenRenderer renderer,
 			VulkanWorldRenderingPipeline owner,
 			PackDirectives packDirectives,
 			ProgramSource[] sources,
+			@Nullable ComputeSource[][] computes,
 			BufferFlipper bufferFlipper,
 			TextureStage textureStage,
 			ImmutableMap<Integer, Boolean> explicitPreFlips,
@@ -138,12 +155,57 @@ public final class VulkanFullscreenRenderer implements AutoCloseable {
 
 			ImmutableList.Builder<Pass> passBuilder = ImmutableList.builder();
 			ImmutableSet.Builder<Integer> flippedOnceBuilder = ImmutableSet.builder();
+			int totalComputes = 0;
 
-			for (ProgramSource source : sources) {
-				ImmutableSet<Integer> flipped = bufferFlipper.snapshot();
-				if (source == null || !source.isValid()) {
+			int maxLen = Math.max(sources != null ? sources.length : 0, computes != null ? computes.length : 0);
+			for (int i = 0; i < maxLen; i++) {
+				ProgramSource source = (sources != null && i < sources.length) ? sources[i] : null;
+				ComputeSource[] passComputesSrc = (computes != null && i < computes.length) ? computes[i] : null;
+				boolean hasFrag = source != null && source.isValid();
+				boolean hasComp = false;
+				if (passComputesSrc != null) {
+					for (ComputeSource cs : passComputesSrc) {
+						if (cs != null && cs.isValid()) {
+							hasComp = true;
+							break;
+						}
+					}
+				}
+				if (!hasFrag && !hasComp) {
 					continue;
 				}
+
+				ImmutableSet<Integer> flipped = bufferFlipper.snapshot();
+				ImmutableSet<Integer> flippedAtLeastOnceSnapshot = flippedOnceBuilder.build();
+
+				List<VulkanComputeProgram> compiledComputes = new ArrayList<>();
+				if (hasComp) {
+					for (ComputeSource cs : passComputesSrc) {
+						if (cs != null && cs.isValid()) {
+							compiledComputes.add(new VulkanComputeProgram(
+								cs, owner, textureStage, flippedAtLeastOnceSnapshot, updateNotifier, customUniforms
+							));
+							totalComputes++;
+						}
+					}
+				}
+				VulkanComputeProgram[] compArr = compiledComputes.toArray(new VulkanComputeProgram[0]);
+
+				if (!hasFrag) {
+					String cname = passComputesSrc[0] != null ? passComputesSrc[0].getName() : (textureStage.name().toLowerCase() + "_compute_" + i);
+					passBuilder.add(new Pass(
+						cname,
+						null,
+						compArr,
+						new int[0],
+						flipped,
+						ImmutableSet.of(),
+						null,
+						isShadowComp
+					));
+					continue;
+				}
+
 				ProgramDirectives directives = source.getDirectives();
 				int[] drawBuffers = directives.getDrawBuffers();
 				if (drawBuffers == null || drawBuffers.length == 0) {
@@ -162,7 +224,6 @@ public final class VulkanFullscreenRenderer implements AutoCloseable {
 					}
 				}
 
-				ImmutableSet<Integer> flippedAtLeastOnceSnapshot = flippedOnceBuilder.build();
 				VulkanShaderProgram program = compileCompositeProgram(
 					owner, source, drawBuffers, textureStage, flippedAtLeastOnceSnapshot, updateNotifier, customUniforms, isShadowComp
 				);
@@ -185,8 +246,10 @@ public final class VulkanFullscreenRenderer implements AutoCloseable {
 				passBuilder.add(new Pass(
 					source.getName(),
 					program,
+					compArr,
 					drawBuffers,
 					flipped,
+					directives.getMipmappedBuffers(),
 					directives.getViewportScale(),
 					isShadowComp
 				));
@@ -194,12 +257,22 @@ public final class VulkanFullscreenRenderer implements AutoCloseable {
 
 			this.passes = passBuilder.build();
 			this.flippedAtLeastOnceFinal = flippedOnceBuilder.build();
+			this.computeCount = totalComputes;
+		}
+
+		public int getComputeCount() {
+			return computeCount;
 		}
 
 		public boolean hasShadowSamplers() {
 			for (Pass p : passes) {
-				if (p.program.hasShadowSamplers()) {
+				if (p.program != null && p.program.hasShadowSamplers()) {
 					return true;
+				}
+				for (VulkanComputeProgram c : p.computes) {
+					if (c.hasShadowSamplers()) {
+						return true;
+					}
 				}
 			}
 			return false;
@@ -291,6 +364,37 @@ public final class VulkanFullscreenRenderer implements AutoCloseable {
 	}
 
 	void executeCompositePass(Pass pass) {
+		// 1. Dispatch any compute shaders attached to this pass index BEFORE the fragment pass (matches CompositeRenderer)
+		if (pass.computes.length > 0) {
+			float compW;
+			float compH;
+			ImmutableSet<Integer> cFlip;
+			ImmutableSet<Integer> sFlip;
+			if (pass.isShadowComp) {
+				VulkanShadowRenderTargets srt = owner.getShadowRenderTargets();
+				if (srt == null) {
+					return;
+				}
+				compW = srt.getResolution();
+				compH = srt.getResolution();
+				cFlip = owner.getFlippedBeforeShadow();
+				sFlip = pass.stageReadsFromAlt;
+			} else {
+				VulkanRenderTargets rts = owner.getRenderTargets();
+				compW = rts.getWidth();
+				compH = rts.getHeight();
+				cFlip = pass.stageReadsFromAlt;
+				sFlip = owner.getShadowFlipped();
+			}
+			for (VulkanComputeProgram compute : pass.computes) {
+				compute.dispatch(compW, compH, cFlip, sFlip);
+			}
+		}
+
+		if (pass.program == null) {
+			return;
+		}
+
 		VulkanCommandEncoder vkEncoder = PrVk.encoder();
 		RenderPassLayout layout;
 		int passW;
@@ -313,6 +417,10 @@ public final class VulkanFullscreenRenderer implements AutoCloseable {
 			}
 		} else {
 			VulkanRenderTargets rts = owner.getRenderTargets();
+			// Generate mipmaps on demand for any colortex requested by this pass BEFORE opening the VkRenderPass
+			for (int mipBuf : pass.mipmappedBuffers) {
+				rts.ensureMipmaps(mipBuf, pass.stageReadsFromAlt.contains(mipBuf));
+			}
 			layout = rts.getOrCreateLayout(pass.drawBuffers, false);
 			descBuilder = RenderPassDescriptor.builder(() -> "pryzma_vk_" + pass.name, layout);
 			VulkanRenderTargets.TargetEntry first = rts.getOrCreate(pass.drawBuffers[0]);
@@ -353,10 +461,19 @@ public final class VulkanFullscreenRenderer implements AutoCloseable {
 		} finally {
 			vkEncoder.submitRenderPass();
 		}
+
+		if (!pass.isShadowComp) {
+			VulkanRenderTargets rts = owner.getRenderTargets();
+			for (int buf : pass.drawBuffers) {
+				boolean writeAlt = !pass.stageReadsFromAlt.contains(buf);
+				rts.invalidateMipmap(buf, writeAlt);
+			}
+		}
 	}
 
 	public void renderFinalPass(
 		@Nullable VulkanShaderProgram finalProgram,
+		ImmutableSet<Integer> finalMipmappedBuffers,
 		ImmutableSet<Integer> finalFlipped,
 		IntList buffersToClear
 	) {
@@ -368,8 +485,12 @@ public final class VulkanFullscreenRenderer implements AutoCloseable {
 		}
 
 		if (finalProgram != null) {
+			VulkanRenderTargets rts = owner.getRenderTargets();
+			for (int mipBuf : finalMipmappedBuffers) {
+				rts.ensureMipmaps(mipBuf, finalFlipped.contains(mipBuf));
+			}
 			VulkanCommandEncoder vkEncoder = PrVk.encoder();
-			RenderPassLayout layout = owner.getRenderTargets().getOrCreateLayoutByFormats(
+			RenderPassLayout layout = rts.getOrCreateLayoutByFormats(
 				new GpuFormat[]{mainColor.getFormat()}, null
 			);
 			RenderPassDescriptor.Builder descBuilder = RenderPassDescriptor.builder(() -> "pryzma_vk_final", layout);

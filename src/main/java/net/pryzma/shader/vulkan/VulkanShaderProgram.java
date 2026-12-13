@@ -21,13 +21,23 @@ import com.mojang.renderpearl.api.pipeline.ShaderType;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
+import com.mojang.renderpearl.backend.vulkan.VulkanConst;
+import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
+import com.mojang.renderpearl.backend.vulkan.VulkanGpuBuffer;
+import com.mojang.renderpearl.backend.vulkan.VulkanGpuSampler;
+import com.mojang.renderpearl.backend.vulkan.VulkanGpuTextureView;
 import com.mojang.renderpearl.backend.vulkan.VulkanRenderPipeline;
+import com.mojang.renderpearl.backend.vulkan.VulkanUtils;
 import com.mojang.renderpearl.util.TextureViewAndSampler;
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ReferenceList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
 import net.minecraft.client.renderer.texture.TextureHandle;
 import net.pryzma.shader.PryzmaShaders;
+import net.pryzma.shader.pbr.texture.PBRTextureHolder;
+import net.pryzma.shader.pbr.texture.PBRTextureManager;
 import net.pryzma.shader.gl.blending.AlphaTest;
 import net.pryzma.shader.gl.blending.BlendMode;
 import net.pryzma.shader.gl.blending.BlendModeOverride;
@@ -47,7 +57,15 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL14C;
+import org.lwjgl.system.MemoryStack;
+import org.lwjgl.vulkan.VK12;
+import org.lwjgl.vulkan.VkBufferViewCreateInfo;
+import org.lwjgl.vulkan.VkCommandBuffer;
+import org.lwjgl.vulkan.VkDescriptorBufferInfo;
+import org.lwjgl.vulkan.VkDescriptorImageInfo;
+import org.lwjgl.vulkan.VkWriteDescriptorSet;
 
+import java.nio.LongBuffer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -84,6 +102,9 @@ public final class VulkanShaderProgram implements AutoCloseable {
 	private final VulkanUniformBuffer uniformBuffer;
 	private final List<VulkanSpvCompiler.ReflectedBinding> mergedBindings;
 	private final List<CompiledRenderPipeline.CreateInfo.Uniform> createInfoUniforms;
+	private final Map<String, Integer> ssboLogicalBindings;
+	private final Int2IntMap descriptorTypeOverrides;
+	private final boolean hasStorageBindings;
 	private final Map<String, Integer> vsInputLocations;
 	private final Map<Set<String>, CompiledVariant> specializedVariants = new HashMap<>();
 
@@ -188,8 +209,9 @@ public final class VulkanShaderProgram implements AutoCloseable {
 			}
 		}
 		VulkanGlslTransformer.TransformResult transformed = VulkanGlslTransformer.transform(
-			name, vertexGlsl, fragmentGlsl, availableAttrs
+			name, vertexGlsl, fragmentGlsl, availableAttrs, owner.getImageFormatQualifiers()
 		);
+		this.ssboLogicalBindings = transformed.ssboLogicalBindings();
 		try {
 			this.vertexStage = VulkanSpvCompiler.compile(name + ".vsh", transformed.vertexGlsl450(), ShaderType.VERTEX, transformed.boolUniformNames(), false);
 		} catch (com.mojang.renderpearl.util.ShaderCompileException e) {
@@ -231,16 +253,25 @@ public final class VulkanShaderProgram implements AutoCloseable {
 		this.mergedBindings.sort(Comparator.comparingInt(VulkanSpvCompiler.ReflectedBinding::binding));
 
 		boolean waterShadow = false;
+		Int2IntMap typeOverrides = new Int2IntOpenHashMap();
 		List<CompiledRenderPipeline.CreateInfo.Uniform> uniforms = new ArrayList<>(mergedBindings.size());
 		for (VulkanSpvCompiler.ReflectedBinding b : mergedBindings) {
 			if ("watershadow".equals(b.name())) {
 				waterShadow = true;
 			}
+			UniformType rpType = b.uniformType();
+			if (rpType == null) {
+				// Storage image or SSBO: pass placeholder UBO to RenderPearl and override descriptorType in MixinVulkanRenderPipeline
+				rpType = UniformType.UNIFORM_BUFFER;
+				typeOverrides.put(b.binding(), b.kind().vkDescriptorType);
+			}
 			uniforms.add(new CompiledRenderPipeline.CreateInfo.Uniform(
-				b.name(), -1, b.binding(), b.uniformType(), b.texelFormat()
+				b.name(), -1, b.binding(), rpType, b.texelFormat()
 			));
 		}
 		this.usesWaterShadow = waterShadow;
+		this.descriptorTypeOverrides = typeOverrides;
+		this.hasStorageBindings = !typeOverrides.isEmpty();
 		this.createInfoUniforms = List.copyOf(uniforms);
 
 		this.vsInputLocations = new HashMap<>();
@@ -267,6 +298,10 @@ public final class VulkanShaderProgram implements AutoCloseable {
 
 	public boolean isFullscreenPass() {
 		return fullscreenPass;
+	}
+
+	public boolean hasStorageBindings() {
+		return hasStorageBindings;
 	}
 
 	public boolean hasShadowSamplers() {
@@ -321,7 +356,7 @@ public final class VulkanShaderProgram implements AutoCloseable {
 			Set<String> attrKey = Set.copyOf(presentAttrs);
 			CompiledVariant variant = specializedVariants.computeIfAbsent(attrKey, attrs -> {
 				VulkanGlslTransformer.TransformResult tr = VulkanGlslTransformer.transform(
-					name + "_spec", rawVertexGlsl, rawFragmentGlsl, attrs
+					name + "_spec", rawVertexGlsl, rawFragmentGlsl, attrs, owner.getImageFormatQualifiers()
 				);
 				try {
 					VulkanSpvCompiler.CompiledStage v = VulkanSpvCompiler.compile(name + "_spec.vsh", tr.vertexGlsl450(), ShaderType.VERTEX, tr.boolUniformNames(), false);
@@ -391,7 +426,13 @@ public final class VulkanShaderProgram implements AutoCloseable {
 			targetSubpass
 		);
 
-		VulkanRenderPipeline compiled = VulkanRenderPipeline.compile(PrVk.device(), createInfo);
+		VulkanRenderPipeline compiled;
+		PrVk.setDescriptorTypeOverrides(hasStorageBindings ? descriptorTypeOverrides : null);
+		try {
+			compiled = VulkanRenderPipeline.compile(PrVk.device(), createInfo);
+		} finally {
+			PrVk.setDescriptorTypeOverrides(null);
+		}
 		VulkanRenderPipelineExt ext = (VulkanRenderPipelineExt) (Object) compiled;
 		ext.pryzma$setShaderProgram(this);
 		ext.pryzma$setWriteAlt(writeAlt);
@@ -437,7 +478,13 @@ public final class VulkanShaderProgram implements AutoCloseable {
 			targetSubpass
 		);
 
-		VulkanRenderPipeline compiled = VulkanRenderPipeline.compile(PrVk.device(), createInfo);
+		VulkanRenderPipeline compiled;
+		PrVk.setDescriptorTypeOverrides(hasStorageBindings ? descriptorTypeOverrides : null);
+		try {
+			compiled = VulkanRenderPipeline.compile(PrVk.device(), createInfo);
+		} finally {
+			PrVk.setDescriptorTypeOverrides(null);
+		}
 		VulkanRenderPipelineExt ext = (VulkanRenderPipelineExt) (Object) compiled;
 		ext.pryzma$setShaderProgram(this);
 		ext.pryzma$setWriteAlt(false);
@@ -560,16 +607,87 @@ public final class VulkanShaderProgram implements AutoCloseable {
 	}
 
 	/**
-	 * Populates all descriptor slots in {@code passUniforms} right before Vulkan descriptor set update.
+	 * Updates and binds descriptors directly when this graphics program includes STORAGE_IMAGE or STORAGE_BUFFER
+	 * bindings (e.g. Photon {@code shadow.vsh} voxelization into {@code uimage3D voxel_img}).
 	 */
-	public void prepareDescriptors(
+	public void pushDescriptorsWithStorage(
+		VulkanDevice device,
 		VulkanCommandEncoder encoder,
-		ReferenceList<Object> passUniforms,
+		VkCommandBuffer commandBuffer,
+		VulkanRenderPipeline vkPipeline,
 		@Nullable Map<String, Object> frontendUniforms,
 		ImmutableSet<Integer> colorFlipped,
 		ImmutableSet<Integer> shadowFlipped,
 		boolean writeAltForWorld
 	) {
+		GpuBufferSlice packUboSlice = updateAndUploadPackUniforms(encoder);
+		long descSet = owner.getStorageDescriptorPool().allocateSet(vkPipeline.descriptorSetLayout());
+		try (MemoryStack stack = MemoryStack.stackPush()) {
+			if (!mergedBindings.isEmpty()) {
+				VkWriteDescriptorSet.Buffer writes = VkWriteDescriptorSet.calloc(mergedBindings.size(), stack);
+				for (int i = 0; i < mergedBindings.size(); i++) {
+					VulkanSpvCompiler.ReflectedBinding b = mergedBindings.get(i);
+					VkWriteDescriptorSet w = writes.get(i).sType$Default();
+					w.dstSet(descSet);
+					w.dstBinding(b.binding());
+					w.dstArrayElement(0);
+					w.descriptorCount(1);
+					w.descriptorType(b.kind().vkDescriptorType);
+
+					switch (b.kind()) {
+						case UNIFORM_BUFFER -> {
+							GpuBufferSlice slice = (GpuBufferSlice) resolveUbo(b.name(), packUboSlice, frontendUniforms);
+							VkDescriptorBufferInfo.Buffer bi = VkDescriptorBufferInfo.calloc(1, stack);
+							bi.buffer(((VulkanGpuBuffer) slice.buffer()).vkBuffer()).offset(slice.offset()).range(slice.length());
+							w.pBufferInfo(bi);
+						}
+						case COMBINED_IMAGE_SAMPLER -> {
+							TextureViewAndSampler pair = resolveSampler(b, frontendUniforms, colorFlipped, shadowFlipped, writeAltForWorld);
+							VkDescriptorImageInfo.Buffer ii = VkDescriptorImageInfo.calloc(1, stack);
+							ii.sampler(((VulkanGpuSampler) pair.sampler()).vkSampler())
+								.imageView(((VulkanGpuTextureView) pair.view()).vkImageView())
+								.imageLayout(VK12.VK_IMAGE_LAYOUT_GENERAL);
+							w.pImageInfo(ii);
+						}
+						case TEXEL_BUFFER -> {
+							Object val = frontendUniforms != null ? frontendUniforms.get(stripIrisPrefix(b.name())) : null;
+							if (val == null && frontendUniforms != null) {
+								val = frontendUniforms.get(b.name());
+							}
+							GpuBufferSlice slice = val instanceof GpuBufferSlice g ? g : owner.getDummyTexelBufferSlice();
+							LongBuffer bvOut = stack.callocLong(1);
+							VkBufferViewCreateInfo bvInfo = VkBufferViewCreateInfo.calloc(stack).sType$Default();
+							bvInfo.buffer(((VulkanGpuBuffer) slice.buffer()).vkBuffer())
+								.offset(slice.offset())
+								.range(slice.length())
+								.format(VulkanConst.toVk(b.texelFormat() != null ? b.texelFormat() : GpuFormat.RGBA32_UINT));
+							VulkanUtils.crashIfFailure(device, VK12.vkCreateBufferView(device.vkDevice(), bvInfo, null, bvOut), "Failed to create VkBufferView");
+							long bvHandle = bvOut.get(0);
+							encoder.queueForDestroy(() -> VK12.vkDestroyBufferView(device.vkDevice(), bvHandle, null));
+							w.pTexelBufferView(bvOut);
+						}
+						case STORAGE_IMAGE -> {
+							long imgView = owner.resolveStorageImageView(b.name(), colorFlipped, shadowFlipped);
+							VkDescriptorImageInfo.Buffer ii = VkDescriptorImageInfo.calloc(1, stack);
+							ii.sampler(0L).imageView(imgView).imageLayout(VK12.VK_IMAGE_LAYOUT_GENERAL);
+							w.pImageInfo(ii);
+						}
+						case STORAGE_BUFFER -> {
+							int idx = ssboLogicalBindings.getOrDefault(b.name(), 0);
+							VulkanStorageBuffer ssbo = owner.getStorageBufferOrDummy(idx);
+							VkDescriptorBufferInfo.Buffer bi = VkDescriptorBufferInfo.calloc(1, stack);
+							bi.buffer(ssbo.vkBuffer()).offset(0L).range(ssbo.size());
+							w.pBufferInfo(bi);
+						}
+					}
+				}
+				VK12.vkUpdateDescriptorSets(device.vkDevice(), writes, null);
+			}
+			VK12.vkCmdBindDescriptorSets(commandBuffer, VK12.VK_PIPELINE_BIND_POINT_GRAPHICS, vkPipeline.pipelineLayout(), 0, stack.longs(descSet), null);
+		}
+	}
+
+	private GpuBufferSlice updateAndUploadPackUniforms(VulkanCommandEncoder encoder) {
 		CapturedRenderingState.INSTANCE.setCurrentAlphaTest(this.alphaTestRef);
 		uniformBuffer.update(owner.getFrameCounter(), owner.getTickCounter());
 
@@ -602,7 +720,21 @@ public final class VulkanShaderProgram implements AutoCloseable {
 			}
 		}
 
-		GpuBufferSlice packUboSlice = uniformBuffer.upload(encoder.transientMemory());
+		return uniformBuffer.upload(encoder.transientMemory());
+	}
+
+	/**
+	 * Populates all descriptor slots in {@code passUniforms} right before Vulkan descriptor set update.
+	 */
+	public void prepareDescriptors(
+		VulkanCommandEncoder encoder,
+		ReferenceList<Object> passUniforms,
+		@Nullable Map<String, Object> frontendUniforms,
+		ImmutableSet<Integer> colorFlipped,
+		ImmutableSet<Integer> shadowFlipped,
+		boolean writeAltForWorld
+	) {
+		GpuBufferSlice packUboSlice = updateAndUploadPackUniforms(encoder);
 
 		for (int i = 0; i < mergedBindings.size(); i++) {
 			VulkanSpvCompiler.ReflectedBinding b = mergedBindings.get(i);
@@ -675,6 +807,12 @@ public final class VulkanShaderProgram implements AutoCloseable {
 		String n = binding.name();
 		VulkanTextureHelper tex = owner.getTextures();
 
+		// 0. Custom storage images exposed as samplers (e.g. voxel_sampler, light_sampler_a/b, radiosity_indirect)
+		TextureViewAndSampler customImg = owner.getCustomImageSampler(n);
+		if (customImg != null) {
+			return customImg;
+		}
+
 		// 1. Custom textures override standard sampler names when declared for this stage
 		//    (stage overrides for colortexN deactivate once colortexN has been flipped in this stage,
 		//    matching ProgramSamplers.CustomTextureSamplerInterceptor)
@@ -723,11 +861,32 @@ public final class VulkanShaderProgram implements AutoCloseable {
 			case "glintTexture" -> {
 				return resolveGlintTexture(tex);
 			}
-			case "normals" -> {
-				return tex.flatNormalPixel;
-			}
-			case "specular" -> {
-				return tex.zeroSpecularPixel;
+			case "normals", "specular" -> {
+				boolean isNormal = "normals".equals(n);
+				if (!fullscreenPass) {
+					Object s0 = frontendUniforms != null ? frontendUniforms.get("Sampler0") : null;
+					if (s0 == null && frontendUniforms != null) {
+						s0 = frontendUniforms.get("u_BlockTex");
+					}
+					GpuTextureView albedoView = null;
+					com.mojang.renderpearl.api.textures.GpuSampler albedoSampler = owner.getSamplers().nearestClamp;
+					if (s0 instanceof TextureViewAndSampler pair) {
+						albedoView = pair.view();
+						albedoSampler = pair.sampler();
+					} else {
+						albedoView = VulkanWorldRenderingPipeline.getActiveAlbedoView();
+					}
+					if (albedoView != null) {
+						PBRTextureHolder holder = PBRTextureManager.INSTANCE.getOrLoadVulkanHolder(albedoView);
+						if (holder != null) {
+							TextureHandle handle = isNormal ? holder.normalTexture() : holder.specularTexture();
+							if (handle != null && handle.textureView() != null) {
+								return new TextureViewAndSampler(handle.textureView(), albedoSampler);
+							}
+						}
+					}
+				}
+				return isNormal ? tex.flatNormalPixel : tex.zeroSpecularPixel;
 			}
 			case "noisetex" -> {
 				return tex.noiseTexture;
@@ -841,6 +1000,10 @@ public final class VulkanShaderProgram implements AutoCloseable {
 	}
 
 	private static int parseColortexIndex(String name) {
+		return parseColortexIndexStatic(name);
+	}
+
+	static int parseColortexIndexStatic(String name) {
 		Integer legacy = LEGACY_COLORTEX.get(name);
 		if (legacy != null) {
 			return legacy;
