@@ -332,7 +332,17 @@ class VulkanGlslCompilerTest {
 			new StringPair("MC_SPECULAR_MAP", ""),
 			new StringPair("MC_RENDER_QUALITY", "1.0"),
 			new StringPair("MC_SHADOW_QUALITY", "1.0"),
-			new StringPair("MC_HAND_DEPTH", "0.125")
+			new StringPair("MC_HAND_DEPTH", "0.125"),
+			new StringPair("IRIS_FEATURE_CUSTOM_IMAGES", ""),
+			new StringPair("IRIS_FEATURE_COMPUTE_SHADERS", ""),
+			new StringPair("IRIS_FEATURE_SSBO", ""),
+			new StringPair("IRIS_FEATURE_SEPARATE_HARDWARE_SAMPLERS", ""),
+			new StringPair("IRIS_FEATURE_PER_BUFFER_BLENDING", ""),
+			new StringPair("IRIS_FEATURE_HIGHER_SHADOWCOLOR", ""),
+			new StringPair("IRIS_FEATURE_ENTITY_TRANSLUCENT", ""),
+			new StringPair("IRIS_FEATURE_REVERSED_CULLING", ""),
+			new StringPair("IRIS_FEATURE_BLOCK_EMISSION_ATTRIBUTE", ""),
+			new StringPair("IRIS_FEATURE_CAN_DISABLE_WEATHER", "")
 		);
 
 		String[] packNames = {"pryzma-test", "Nostalgia_v5.1.zip", "BSL_v10.1.8.zip", "ComplementaryUnbound_r5.10.zip", "photon_v1.4.zip"};
@@ -502,5 +512,191 @@ class VulkanGlslCompilerTest {
 			fail("Failed to compile " + failures.size() + " shaderpack programs (succeeded: " + totalCompiled + "):\n" + summary);
 		}
 		assertTrue(totalCompiled > 0, "Expected at least one real shaderpack program compiled");
+	}
+
+	@Test
+	void compilesComplementaryAndPhotonHeavyPresetsToValidVulkanSpirv() throws Exception {
+		Path packsDir = Path.of("run", "shaderpacks");
+		if (!Files.isDirectory(packsDir)) {
+			return;
+		}
+
+		ImmutableList<StringPair> defines = ImmutableList.of(
+			new StringPair("MC_VERSION", "12604"),
+			new StringPair("MC_MIPMAP_LEVEL", "4"),
+			new StringPair("IRIS_VERSION", "11000"),
+			new StringPair("MC_GL_VERSION", "460"),
+			new StringPair("MC_GLSL_VERSION", "450"),
+			new StringPair("MC_OS_WINDOWS", ""),
+			new StringPair("MC_GL_VENDOR_AMD", ""),
+			new StringPair("MC_GL_RENDERER_RADEON", ""),
+			new StringPair("IS_IRIS", ""),
+			new StringPair("IS_PRYZMA", ""),
+			new StringPair("PRYZMA_VERSION", "20101"),
+			new StringPair("MC_NORMAL_MAP", ""),
+			new StringPair("MC_SPECULAR_MAP", ""),
+			new StringPair("MC_RENDER_QUALITY", "1.0"),
+			new StringPair("MC_SHADOW_QUALITY", "1.0"),
+			new StringPair("MC_HAND_DEPTH", "0.125"),
+			new StringPair("IRIS_FEATURE_CUSTOM_IMAGES", ""),
+			new StringPair("IRIS_FEATURE_COMPUTE_SHADERS", ""),
+			new StringPair("IRIS_FEATURE_SSBO", ""),
+			new StringPair("IRIS_FEATURE_SEPARATE_HARDWARE_SAMPLERS", ""),
+			new StringPair("IRIS_FEATURE_PER_BUFFER_BLENDING", ""),
+			new StringPair("IRIS_FEATURE_HIGHER_SHADOWCOLOR", ""),
+			new StringPair("IRIS_FEATURE_ENTITY_TRANSLUCENT", ""),
+			new StringPair("IRIS_FEATURE_REVERSED_CULLING", ""),
+			new StringPair("IRIS_FEATURE_BLOCK_EMISSION_ATTRIBUTE", ""),
+			new StringPair("IRIS_FEATURE_CAN_DISABLE_WEATHER", "")
+		);
+
+		record PackPreset(String pack, String label, Map<String, String> opts) {}
+		List<PackPreset> presets = List.of(
+			new PackPreset("ComplementaryUnbound_r5.10.zip", "VERYHIGH", Map.of(
+				"COLORED_LIGHTING", "192", "DETAIL_QUALITY", "3", "RAIN_PUDDLES", "2"
+			)),
+			new PackPreset("ComplementaryUnbound_r5.10.zip", "ULTRA", Map.of(
+				"COLORED_LIGHTING", "256", "WORLD_SPACE_REFLECTIONS", "1", "ANISOTROPIC_FILTER", "8",
+				"DETAIL_QUALITY", "3", "CLOUD_QUALITY", "3", "RAIN_PUDDLES", "2"
+			)),
+			new PackPreset("ComplementaryUnbound_r5.10.zip", "COMPLEMENTARY", Map.of(
+				"SHADOW_QUALITY", "3", "LIGHTSHAFT_QUALI_DEFINE", "3",
+				"COLORED_LIGHTING", "512", "WORLD_SPACE_REFLECTIONS", "1", "ANISOTROPIC_FILTER", "8",
+				"DETAIL_QUALITY", "3", "CLOUD_QUALITY", "3", "RAIN_PUDDLES", "2"
+			)),
+			new PackPreset("photon_v1.4.zip", "ultra", Map.of(
+				"COLORED_LIGHTS", "true", "WATER_CAUSTICS", "true", "AIR_FOG_COLORED_LIGHT_SHAFTS", "true"
+			))
+		);
+
+		List<String> failures = new ArrayList<>();
+		int totalGfx = 0;
+		int totalCsh = 0;
+
+		for (PackPreset preset : presets) {
+			Path packPath = packsDir.resolve(preset.pack());
+			if (!Files.exists(packPath)) continue;
+
+			try (FileSystem zipFs = FileSystems.newFileSystem(packPath, getClass().getClassLoader())) {
+				ShaderPack pack = new ShaderPack(zipFs.getPath("shaders"), preset.opts(), defines, true);
+				ProgramSet ps = pack.getProgramSet(DimensionId.OVERWORLD);
+
+				Map<String, String> imageQualifiers = new java.util.HashMap<>();
+				for (ImageInformation info : pack.getExtendedCustomImages()) {
+					imageQualifiers.put(info.name(), VulkanGlslTransformer.glslImageFormatQualifier(info.internalTextureFormat()));
+				}
+				ps.getPackDirectives().getRenderTargetDirectives().getRenderTargetSettings().forEach((idx, st) -> {
+					if (st != null) {
+						imageQualifiers.put("colorimg" + idx, VulkanGlslTransformer.glslImageFormatQualifier(st.getInternalFormat()));
+					}
+				});
+
+				List<ProgramSource> gbufferPrograms = new ArrayList<>();
+				for (ProgramId id : ProgramId.values()) {
+					if (id == ProgramId.Final || id.name().startsWith("Dh")) continue;
+					ps.get(id).ifPresent(src -> {
+						if (src.isValid() && !src.getName().startsWith("dh_")
+							&& gbufferPrograms.stream().noneMatch(e -> e.getName().equals(src.getName()))) {
+							gbufferPrograms.add(src);
+						}
+					});
+				}
+				for (ProgramSource src : gbufferPrograms) {
+					if (!src.isValid() || src.getVertexSource().isEmpty() || src.getFragmentSource().isEmpty()) continue;
+					try {
+						boolean isTerrain = src.getName().contains("terrain") || src.getName().contains("water") || src.getName().equals("shadow");
+						ShaderAttributeInputs inputs = new ShaderAttributeInputs(true, true, true, true, true);
+						Map<PatchShaderType, String> patched = TransformPatcher.patchVanilla(
+							src.getName(), src.getVertexSource().get(), null, null, null, src.getFragmentSource().get(),
+							AlphaTests.ONE_TENTH_ALPHA, src.getName().contains("line"), src.getName().contains("clouds"), true,
+							isTerrain ? VanillaParameters.TerrainMode.SEPARATE : VanillaParameters.TerrainMode.NONE,
+							inputs, Object2ObjectMaps.emptyMap(), Set.of()
+						);
+						VulkanGlslTransformer.TransformResult tr = VulkanGlslTransformer.transform(
+							preset.pack() + "/" + preset.label() + "/" + src.getName(),
+							patched.get(PatchShaderType.VERTEX), patched.get(PatchShaderType.FRAGMENT), null, imageQualifiers
+						);
+						try (VulkanSpvCompiler.CompiledStage v = VulkanSpvCompiler.compile(src.getName() + ".vsh", tr.vertexGlsl450(), ShaderType.VERTEX, tr.boolUniformNames(), true);
+							 VulkanSpvCompiler.CompiledStage f = VulkanSpvCompiler.compile(src.getName() + ".fsh", tr.fragmentGlsl450(), ShaderType.FRAGMENT, tr.boolUniformNames(), true)) {
+							assertNotNull(v.module());
+							assertNotNull(f.module());
+							totalGfx++;
+						}
+					} catch (Throwable t) {
+						failures.add(preset.pack() + "[" + preset.label() + " gbuf " + src.getName() + "]: " + t.getMessage());
+					}
+				}
+
+				List<ProgramSource> compositePrograms = new ArrayList<>();
+				for (ProgramArrayId arrId : new ProgramArrayId[]{ProgramArrayId.Begin, ProgramArrayId.Prepare, ProgramArrayId.Deferred, ProgramArrayId.Composite, ProgramArrayId.ShadowComposite}) {
+					for (ProgramSource s : ps.getComposite(arrId)) {
+						if (s != null && s.isValid()) compositePrograms.add(s);
+					}
+				}
+				ps.get(ProgramId.Final).ifPresent(s -> { if (s.isValid()) compositePrograms.add(s); });
+				for (ProgramSource src : compositePrograms) {
+					if (src.getVertexSource().isEmpty() || src.getFragmentSource().isEmpty()) continue;
+					try {
+						Map<PatchShaderType, String> patched = TransformPatcher.patchComposite(
+							src.getName(), src.getVertexSource().get(), null, src.getFragmentSource().get(),
+							TextureStage.COMPOSITE_AND_FINAL, Object2ObjectMaps.emptyMap(), Set.of()
+						);
+						VulkanGlslTransformer.TransformResult tr = VulkanGlslTransformer.transform(
+							preset.pack() + "/" + preset.label() + "/" + src.getName(),
+							patched.get(PatchShaderType.VERTEX), patched.get(PatchShaderType.FRAGMENT), null, imageQualifiers
+						);
+						try (VulkanSpvCompiler.CompiledStage v = VulkanSpvCompiler.compile(src.getName() + ".vsh", tr.vertexGlsl450(), ShaderType.VERTEX, tr.boolUniformNames(), true);
+							 VulkanSpvCompiler.CompiledStage f = VulkanSpvCompiler.compile(src.getName() + ".fsh", tr.fragmentGlsl450(), ShaderType.FRAGMENT, tr.boolUniformNames(), true)) {
+							assertNotNull(v.module());
+							assertNotNull(f.module());
+							totalGfx++;
+						}
+					} catch (Throwable t) {
+						failures.add(preset.pack() + "[" + preset.label() + " comp " + src.getName() + "]: " + t.getMessage());
+					}
+				}
+
+				List<ComputeSource> computePrograms = new ArrayList<>();
+				for (ComputeSource cs : ps.getSetup()) {
+					if (cs != null && cs.isValid()) computePrograms.add(cs);
+				}
+				for (ComputeSource cs : ps.getShadowCompute()) {
+					if (cs != null && cs.isValid()) computePrograms.add(cs);
+				}
+				for (ProgramArrayId arrId : new ProgramArrayId[]{ProgramArrayId.Begin, ProgramArrayId.Prepare, ProgramArrayId.Deferred, ProgramArrayId.Composite, ProgramArrayId.ShadowComposite}) {
+					ComputeSource[][] grid = ps.getCompute(arrId);
+					if (grid == null) continue;
+					for (ComputeSource[] row : grid) {
+						if (row == null) continue;
+						for (ComputeSource cs : row) {
+							if (cs != null && cs.isValid()) computePrograms.add(cs);
+						}
+					}
+				}
+				for (ComputeSource cs : computePrograms) {
+					try {
+						String patched = TransformPatcher.patchCompute(
+							cs.getName(), cs.getSource().orElseThrow(), TextureStage.COMPOSITE_AND_FINAL, Object2ObjectMaps.emptyMap(), Set.of()
+						);
+						VulkanGlslTransformer.ComputeTransformResult tr = VulkanGlslTransformer.transformCompute(
+							preset.pack() + "/" + preset.label() + "/" + cs.getName(), patched, imageQualifiers
+						);
+						try (VulkanSpvCompiler.CompiledComputeStage compiled = VulkanSpvCompiler.compileCompute(cs.getName() + ".csh", tr.computeGlsl450(), tr.boolUniformNames())) {
+							assertTrue(compiled.localSizeX() >= 1);
+							totalCsh++;
+						}
+					} catch (Throwable t) {
+						failures.add(preset.pack() + "[" + preset.label() + " csh " + cs.getName() + "]: " + t.getMessage());
+					}
+				}
+			}
+		}
+
+		System.out.println("[VulkanGlslCompilerTest] Heavy presets compiled: " + totalGfx + " graphics + " + totalCsh + " compute (failures: " + failures.size() + ")");
+		if (!failures.isEmpty()) {
+			String summary = failures.stream().limit(15).collect(Collectors.joining("\n---\n"));
+			fail("Failed to compile " + failures.size() + " heavy-preset programs:\n" + summary);
+		}
+		assertTrue(totalCsh > 0, "Expected compute shaders from Complementary/Photon heavy presets");
 	}
 }
