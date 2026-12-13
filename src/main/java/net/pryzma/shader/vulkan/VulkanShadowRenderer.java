@@ -266,6 +266,7 @@ public final class VulkanShadowRenderer implements AutoCloseable {
 			ShadowRenderer.ACTIVE = false;
 		}
 
+		pipeline.dispatchShadowComputes(this.resolution);
 		if (shadowCompositeStage != null) {
 			shadowCompositeStage.renderAll();
 		}

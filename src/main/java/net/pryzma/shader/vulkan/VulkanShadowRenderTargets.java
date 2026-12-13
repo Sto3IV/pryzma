@@ -75,9 +75,14 @@ public final class VulkanShadowRenderTargets implements AutoCloseable {
 				| GpuTexture.USAGE_COPY_SRC
 				| GpuTexture.USAGE_COPY_DST;
 			GpuDevice device = RenderSystem.getDevice();
-			this.mainTexture = device.createTexture(() -> "pryzma_vk_shadowcolor" + index + "_main", usage, this.gpuFormat, resolution, resolution, 1, 1);
+			PrVk.requestStorageUsage(true);
+			try {
+				this.mainTexture = device.createTexture(() -> "pryzma_vk_shadowcolor" + index + "_main", usage, this.gpuFormat, resolution, resolution, 1, 1);
+				this.altTexture = device.createTexture(() -> "pryzma_vk_shadowcolor" + index + "_alt", usage, this.gpuFormat, resolution, resolution, 1, 1);
+			} finally {
+				PrVk.requestStorageUsage(false);
+			}
 			this.mainView = device.createTextureView(this.mainTexture);
-			this.altTexture = device.createTexture(() -> "pryzma_vk_shadowcolor" + index + "_alt", usage, this.gpuFormat, resolution, resolution, 1, 1);
 			this.altView = device.createTextureView(this.altTexture);
 			this.sampler = (this.isInteger || this.nearest) ? samplers.nearestClamp : samplers.linearClamp;
 		}

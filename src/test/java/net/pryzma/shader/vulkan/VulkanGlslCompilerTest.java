@@ -14,9 +14,11 @@ import net.pryzma.shader.pipeline.transform.PatchShaderType;
 import net.pryzma.shader.pipeline.transform.TransformPatcher;
 import net.pryzma.shader.pipeline.transform.parameter.VanillaParameters;
 import net.pryzma.shader.shaderpack.DimensionId;
+import net.pryzma.shader.shaderpack.ImageInformation;
 import net.pryzma.shader.shaderpack.ShaderPack;
 import net.pryzma.shader.shaderpack.loading.ProgramArrayId;
 import net.pryzma.shader.shaderpack.loading.ProgramId;
+import net.pryzma.shader.shaderpack.programs.ComputeSource;
 import net.pryzma.shader.shaderpack.programs.ProgramSet;
 import net.pryzma.shader.shaderpack.programs.ProgramSource;
 import net.pryzma.shader.shaderpack.texture.TextureStage;
@@ -242,6 +244,72 @@ class VulkanGlslCompilerTest {
 	}
 
 	@Test
+	void cachesCompiledSpirvOnDiskAndReusesOnHit() throws Exception {
+		Path tempDir = Files.createTempDirectory("pryzma-spv-cache-test");
+		VulkanSpirvCache.setOverrideCacheDir(tempDir);
+		VulkanSpirvCache.resetSessionStats();
+		try {
+			String vs = "#version 330 core\nin vec3 Position;\nvoid main() { gl_Position = vec4(Position, 1.0); }\n";
+			String fs = "#version 330 core\nuniform float frameTimeCounter;\nout vec4 outColor;\nvoid main() { outColor = vec4(frameTimeCounter, 0.0, 0.0, 1.0); }\n";
+			VulkanGlslTransformer.TransformResult tr = VulkanGlslTransformer.transform("cache_test", vs, fs, null);
+
+			try (VulkanSpvCompiler.CompiledStage first = VulkanSpvCompiler.compile("cache_test.fsh", tr.fragmentGlsl450(), ShaderType.FRAGMENT, tr.boolUniformNames(), true)) {
+				assertEquals(0, VulkanSpirvCache.getSessionHits());
+				assertEquals(1, VulkanSpirvCache.getSessionMisses());
+				assertNotNull(first.packUniformLayout().member("frameTimeCounter"));
+			}
+			try (VulkanSpvCompiler.CompiledStage second = VulkanSpvCompiler.compile("cache_test.fsh", tr.fragmentGlsl450(), ShaderType.FRAGMENT, tr.boolUniformNames(), true)) {
+				assertEquals(1, VulkanSpirvCache.getSessionHits(), "Second compile of identical GLSL must hit disk cache");
+				assertEquals(1, VulkanSpirvCache.getSessionMisses());
+				assertNotNull(second.packUniformLayout().member("frameTimeCounter"));
+			}
+		} finally {
+			VulkanSpirvCache.setOverrideCacheDir(null);
+			try (var s = Files.list(tempDir)) {
+				s.forEach(p -> { try { Files.deleteIfExists(p); } catch (Exception ignored) {} });
+			}
+			Files.deleteIfExists(tempDir);
+		}
+	}
+
+	@Test
+	void transformsAndCompilesComputeShaderWithImagesAndSsbo() throws Exception {
+		String csh = """
+			#version 430
+			layout(local_size_x = 16, local_size_y = 8, local_size_z = 1) in;
+			writeonly uniform image3D light_img_a;
+			uniform usampler3D voxel_sampler;
+			layout(std430, binding = 2) buffer CounterBuf {
+			    uint counts[];
+			};
+			uniform int frameCounter;
+			void main() {
+			    ivec3 p = ivec3(gl_GlobalInvocationID);
+			    uint v = texelFetch(voxel_sampler, p, 0).r;
+			    atomicAdd(counts[0], v + uint(frameCounter));
+			    imageStore(light_img_a, p, vec4(float(v), 0.0, 0.0, 1.0));
+			}
+			""";
+		VulkanGlslTransformer.ComputeTransformResult tr = VulkanGlslTransformer.transformCompute(
+			"test_compute", csh, Map.of("light_img_a", "rgba16f")
+		);
+		assertEquals(2, tr.ssboLogicalBindings().get("CounterBuf"));
+		assertTrue(tr.computeGlsl450().contains("rgba16f"), "Missing injected image format qualifier:\n" + tr.computeGlsl450());
+
+		try (VulkanSpvCompiler.CompiledComputeStage compiled = VulkanSpvCompiler.compileCompute("test_compute.csh", tr.computeGlsl450(), tr.boolUniformNames())) {
+			assertEquals(16, compiled.localSizeX());
+			assertEquals(8, compiled.localSizeY());
+			assertEquals(1, compiled.localSizeZ());
+			assertNotNull(compiled.packUniformLayout().member("frameCounter"));
+			Map<String, VulkanSpvCompiler.ReflectedBinding> byName = compiled.bindings().stream()
+				.collect(Collectors.toMap(VulkanSpvCompiler.ReflectedBinding::name, Function.identity()));
+			assertEquals(VulkanSpvCompiler.BindingKind.STORAGE_IMAGE, byName.get("light_img_a").kind());
+			assertEquals(VulkanSpvCompiler.BindingKind.COMBINED_IMAGE_SAMPLER, byName.get("voxel_sampler").kind());
+			assertEquals(VulkanSpvCompiler.BindingKind.STORAGE_BUFFER, byName.get("CounterBuf").kind());
+		}
+	}
+
+	@Test
 	void compilesRealShaderpacksToValidVulkanSpirv() throws Exception {
 		Path packsDir = Path.of("run", "shaderpacks");
 		if (!Files.isDirectory(packsDir)) {
@@ -267,9 +335,10 @@ class VulkanGlslCompilerTest {
 			new StringPair("MC_HAND_DEPTH", "0.125")
 		);
 
-		String[] packNames = {"pryzma-test", "Nostalgia_v5.1.zip", "BSL_v10.1.8.zip", "ComplementaryUnbound_r5.10.zip"};
+		String[] packNames = {"pryzma-test", "Nostalgia_v5.1.zip", "BSL_v10.1.8.zip", "ComplementaryUnbound_r5.10.zip", "photon_v1.4.zip"};
 		List<String> failures = new ArrayList<>();
 		int totalCompiled = 0;
+		int totalComputeCompiled = 0;
 
 		for (String packName : packNames) {
 			Path packPath = packsDir.resolve(packName);
@@ -287,6 +356,16 @@ class VulkanGlslCompilerTest {
 				}
 				ShaderPack pack = new ShaderPack(shadersRoot, Map.of(), defines, isZip);
 				ProgramSet ps = pack.getProgramSet(DimensionId.OVERWORLD);
+
+				Map<String, String> imageQualifiers = new java.util.HashMap<>();
+				for (ImageInformation info : pack.getExtendedCustomImages()) {
+					imageQualifiers.put(info.name(), VulkanGlslTransformer.glslImageFormatQualifier(info.internalTextureFormat()));
+				}
+				ps.getPackDirectives().getRenderTargetDirectives().getRenderTargetSettings().forEach((idx, st) -> {
+					if (st != null) {
+						imageQualifiers.put("colorimg" + idx, VulkanGlslTransformer.glslImageFormatQualifier(st.getInternalFormat()));
+					}
+				});
 
 				// Collect gbuffers + shadow (excluding Final and DH-specific programs which use patchDHTerrain)
 				List<ProgramSource> gbufferPrograms = new ArrayList<>();
@@ -323,7 +402,8 @@ class VulkanGlslCompilerTest {
 							packName + "/" + src.getName(),
 							patched.get(PatchShaderType.VERTEX),
 							patched.get(PatchShaderType.FRAGMENT),
-							null
+							null,
+							imageQualifiers
 						);
 						try (VulkanSpvCompiler.CompiledStage v = VulkanSpvCompiler.compile(src.getName() + ".vsh", tr.vertexGlsl450(), ShaderType.VERTEX, tr.boolUniformNames(), true);
 							 VulkanSpvCompiler.CompiledStage f = VulkanSpvCompiler.compile(src.getName() + ".fsh", tr.fragmentGlsl450(), ShaderType.FRAGMENT, tr.boolUniformNames(), true)) {
@@ -338,7 +418,7 @@ class VulkanGlslCompilerTest {
 
 				// Collect begin/prepare/deferred/composite/final
 				List<ProgramSource> compositePrograms = new ArrayList<>();
-				for (ProgramArrayId arrId : new ProgramArrayId[]{ProgramArrayId.Begin, ProgramArrayId.Prepare, ProgramArrayId.Deferred, ProgramArrayId.Composite}) {
+				for (ProgramArrayId arrId : new ProgramArrayId[]{ProgramArrayId.Begin, ProgramArrayId.Prepare, ProgramArrayId.Deferred, ProgramArrayId.Composite, ProgramArrayId.ShadowComposite}) {
 					for (ProgramSource s : ps.getComposite(arrId)) {
 						if (s != null && s.isValid()) compositePrograms.add(s);
 					}
@@ -361,7 +441,8 @@ class VulkanGlslCompilerTest {
 							packName + "/" + src.getName(),
 							patched.get(PatchShaderType.VERTEX),
 							patched.get(PatchShaderType.FRAGMENT),
-							null
+							null,
+							imageQualifiers
 						);
 						try (VulkanSpvCompiler.CompiledStage v = VulkanSpvCompiler.compile(src.getName() + ".vsh", tr.vertexGlsl450(), ShaderType.VERTEX, tr.boolUniformNames(), true);
 							 VulkanSpvCompiler.CompiledStage f = VulkanSpvCompiler.compile(src.getName() + ".fsh", tr.fragmentGlsl450(), ShaderType.FRAGMENT, tr.boolUniformNames(), true)) {
@@ -373,6 +454,41 @@ class VulkanGlslCompilerTest {
 						failures.add(packName + " [comp " + src.getName() + "]: " + t.getMessage());
 					}
 				}
+
+				// Collect & compile ALL compute shaders (setup, shadowCompute, begin/prepare/deferred/composite/shadowcomp computes)
+				List<ComputeSource> computePrograms = new ArrayList<>();
+				for (ComputeSource cs : ps.getSetup()) {
+					if (cs != null && cs.isValid()) computePrograms.add(cs);
+				}
+				for (ComputeSource cs : ps.getShadowCompute()) {
+					if (cs != null && cs.isValid()) computePrograms.add(cs);
+				}
+				for (ProgramArrayId arrId : new ProgramArrayId[]{ProgramArrayId.Begin, ProgramArrayId.Prepare, ProgramArrayId.Deferred, ProgramArrayId.Composite, ProgramArrayId.ShadowComposite}) {
+					ComputeSource[][] grid = ps.getCompute(arrId);
+					if (grid == null) continue;
+					for (ComputeSource[] row : grid) {
+						if (row == null) continue;
+						for (ComputeSource cs : row) {
+							if (cs != null && cs.isValid()) computePrograms.add(cs);
+						}
+					}
+				}
+				for (ComputeSource cs : computePrograms) {
+					try {
+						String patched = TransformPatcher.patchCompute(
+							cs.getName(), cs.getSource().orElseThrow(), TextureStage.COMPOSITE_AND_FINAL, Object2ObjectMaps.emptyMap(), Set.of()
+						);
+						VulkanGlslTransformer.ComputeTransformResult tr = VulkanGlslTransformer.transformCompute(
+							packName + "/" + cs.getName(), patched, imageQualifiers
+						);
+						try (VulkanSpvCompiler.CompiledComputeStage compiled = VulkanSpvCompiler.compileCompute(cs.getName() + ".csh", tr.computeGlsl450(), tr.boolUniformNames())) {
+							assertTrue(compiled.localSizeX() >= 1);
+							totalComputeCompiled++;
+						}
+					} catch (Throwable t) {
+						failures.add(packName + " [csh " + cs.getName() + "]: " + t.getMessage());
+					}
+				}
 			} finally {
 				if (zipFs != null) {
 					zipFs.close();
@@ -380,7 +496,7 @@ class VulkanGlslCompilerTest {
 			}
 		}
 
-		System.out.println("[VulkanGlslCompilerTest] Successfully compiled & validated " + totalCompiled + " real shaderpack programs to Vulkan 1.2 SPIR-V (failures: " + failures.size() + ")");
+		System.out.println("[VulkanGlslCompilerTest] Successfully compiled & validated " + totalCompiled + " graphics + " + totalComputeCompiled + " compute real shaderpack programs to Vulkan 1.2 SPIR-V (failures: " + failures.size() + ")");
 		if (!failures.isEmpty()) {
 			String summary = failures.stream().limit(15).collect(Collectors.joining("\n---\n"));
 			fail("Failed to compile " + failures.size() + " shaderpack programs (succeeded: " + totalCompiled + "):\n" + summary);

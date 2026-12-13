@@ -49,6 +49,7 @@ public final class VulkanTextureHelper implements AutoCloseable {
 	public final TextureViewAndSampler depthOneFallback;
 	public final TextureViewAndSampler depthOneCompareFallback;
 	public final TextureViewAndSampler noiseTexture;
+	private final VulkanGpuTexture proxyBackingTexture;
 
 	private final EnumMap<TextureStage, Object2ObjectMap<String, Supplier<TextureViewAndSampler>>> stageCustomTextures = new EnumMap<>(TextureStage.class);
 	private final Object2ObjectMap<String, Supplier<TextureViewAndSampler>> extendedCustomTextures = new Object2ObjectOpenHashMap<>();
@@ -64,6 +65,7 @@ public final class VulkanTextureHelper implements AutoCloseable {
 		this.samplers = samplers;
 
 		this.whitePixel = createSolidRgba("pryzma_vk_white", (byte) 255, (byte) 255, (byte) 255, (byte) 255, samplers.nearestClamp);
+		this.proxyBackingTexture = (VulkanGpuTexture) this.whitePixel.view().texture();
 		this.blackPixel = createSolidRgba("pryzma_vk_black", (byte) 0, (byte) 0, (byte) 0, (byte) 0, samplers.nearestClamp);
 		this.flatNormalPixel = createSolidRgba("pryzma_vk_flat_normal", (byte) 128, (byte) 128, (byte) 255, (byte) 255, samplers.nearestClamp);
 		this.zeroSpecularPixel = createSolidRgba("pryzma_vk_zero_spec", (byte) 0, (byte) 0, (byte) 0, (byte) 0, samplers.nearestClamp);
@@ -105,6 +107,10 @@ public final class VulkanTextureHelper implements AutoCloseable {
 				extendedCustomTextures.put(name, sup);
 			}
 		});
+	}
+
+	public VulkanGpuTexture getProxyBackingTexture() {
+		return proxyBackingTexture;
 	}
 
 	@Nullable
@@ -215,6 +221,23 @@ public final class VulkanTextureHelper implements AutoCloseable {
 				return uploadRaw2D(name, raw2D.getSizeX(), raw2D.getSizeY(), raw2D.getInternalFormat(), raw2D.getContent(), raw2D.getFilteringData());
 			} else if (data instanceof CustomTextureData.RawDataRect rawRect) {
 				return uploadRaw2D(name, rawRect.getSizeX(), rawRect.getSizeY(), rawRect.getInternalFormat(), rawRect.getContent(), rawRect.getFilteringData());
+			} else if (data instanceof CustomTextureData.RawData3D raw3D) {
+				VulkanStorageImage img3d = VulkanStorageImage.createRaw3D(
+					"pryzma_vk_raw3d_" + name,
+					raw3D.getSizeX(),
+					raw3D.getSizeY(),
+					raw3D.getSizeZ(),
+					raw3D.getInternalFormat(),
+					raw3D.getPixelFormat(),
+					raw3D.getPixelType(),
+					raw3D.getContent(),
+					proxyBackingTexture
+				);
+				ownedResources.add(img3d);
+				TextureFilteringData filtering = raw3D.getFilteringData();
+				GpuSampler sampler = samplers.get(!img3d.isInteger() && filtering.shouldBlur(), filtering.shouldClamp());
+				TextureViewAndSampler pair = img3d.asSampled(sampler);
+				return () -> pair;
 			} else if (data instanceof CustomTextureData.RawData1D raw1D) {
 				return uploadRaw2D(name, raw1D.getSizeX(), 1, raw1D.getInternalFormat(), raw1D.getContent(), raw1D.getFilteringData());
 			} else if (data instanceof CustomTextureData.ResourceData resourceData) {

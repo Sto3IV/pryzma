@@ -9,6 +9,7 @@ import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder;
 import com.mojang.renderpearl.backend.vulkan.VulkanGpuTexture;
 import com.mojang.renderpearl.util.TextureViewAndSampler;
 import net.pryzma.shader.gl.ShaderLimits;
@@ -18,10 +19,16 @@ import net.pryzma.shader.shaderpack.properties.PackRenderTargetDirectives;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector2i;
 import org.joml.Vector4f;
+import org.lwjgl.system.MemoryStack;
+import org.lwjgl.vulkan.VK12;
+import org.lwjgl.vulkan.VkCommandBuffer;
+import org.lwjgl.vulkan.VkImageBlit;
 
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Manages Vulkan {@code colortex0..15} (main + alt ping-pong pairs) and
@@ -33,6 +40,7 @@ public final class VulkanRenderTargets implements AutoCloseable {
 	private final VulkanSamplerPool samplers;
 	private final PackDirectives packDirectives;
 	private final Map<Integer, PackRenderTargetDirectives.RenderTargetSettings> settingsMap;
+	private final Set<Integer> mipmappedTargets = new HashSet<>();
 	private final TargetEntry[] targets = new TargetEntry[MAX_TARGETS];
 
 	private int width;
@@ -62,17 +70,24 @@ public final class VulkanRenderTargets implements AutoCloseable {
 		public final Vector4f explicitClearColor;
 		public final int width;
 		public final int height;
+		public final int mipLevels;
+		public final boolean linearBlitSupported;
 		public final GpuTexture mainTexture;
 		public final GpuTextureView mainView;
+		public final GpuTextureView mainAttachmentView;
 		public final GpuTexture altTexture;
 		public final GpuTextureView altView;
+		public final GpuTextureView altAttachmentView;
 		public final GpuSampler sampler;
+		private boolean mainMipmapValid;
+		private boolean altMipmapValid;
 
 		TargetEntry(
 			int index,
 			PackRenderTargetDirectives.RenderTargetSettings settings,
 			int width,
 			int height,
+			boolean wantMipmaps,
 			VulkanSamplerPool samplers
 		) {
 			this.index = index;
@@ -83,35 +98,73 @@ public final class VulkanRenderTargets implements AutoCloseable {
 			this.explicitClearColor = settings.getClearColor().orElse(null);
 			this.width = Math.max(1, width);
 			this.height = Math.max(1, height);
+			boolean canBlit = wantMipmaps && PrVk.supportsBlit(this.gpuFormat);
+			int maxDim = Math.max(this.width, this.height);
+			this.mipLevels = canBlit ? (32 - Integer.numberOfLeadingZeros(maxDim)) : 1;
+			this.linearBlitSupported = !this.isInteger && PrVk.supportsLinearFilter(this.gpuFormat);
 
 			int usage = GpuTexture.USAGE_RENDER_ATTACHMENT
 				| GpuTexture.USAGE_TEXTURE_BINDING
 				| GpuTexture.USAGE_COPY_SRC
 				| GpuTexture.USAGE_COPY_DST;
 			GpuDevice device = RenderSystem.getDevice();
-			this.mainTexture = device.createTexture(() -> "pryzma_vk_colortex" + index + "_main", usage, this.gpuFormat, this.width, this.height, 1, 1);
+			PrVk.requestStorageUsage(true);
+			try {
+				this.mainTexture = device.createTexture(() -> "pryzma_vk_colortex" + index + "_main", usage, this.gpuFormat, this.width, this.height, 1, this.mipLevels);
+				this.altTexture = device.createTexture(() -> "pryzma_vk_colortex" + index + "_alt", usage, this.gpuFormat, this.width, this.height, 1, this.mipLevels);
+			} finally {
+				PrVk.requestStorageUsage(false);
+			}
 			this.mainView = device.createTextureView(this.mainTexture);
-			this.altTexture = device.createTexture(() -> "pryzma_vk_colortex" + index + "_alt", usage, this.gpuFormat, this.width, this.height, 1, 1);
 			this.altView = device.createTextureView(this.altTexture);
-			this.sampler = this.isInteger ? samplers.nearestClamp : samplers.linearClamp;
+			if (this.mipLevels > 1) {
+				this.mainAttachmentView = device.createTextureView(this.mainTexture, 0, 1);
+				this.altAttachmentView = device.createTextureView(this.altTexture, 0, 1);
+				this.sampler = this.linearBlitSupported ? samplers.linearMipmapClamp : samplers.nearestMipmapClamp;
+			} else {
+				this.mainAttachmentView = this.mainView;
+				this.altAttachmentView = this.altView;
+				this.sampler = this.isInteger ? samplers.nearestClamp : samplers.linearClamp;
+			}
 		}
 
 		public GpuTexture texture(boolean alt) {
 			return alt ? altTexture : mainTexture;
 		}
 
+		/** Single-mip (level 0) view safe for VkFramebuffer color attachments and storage image binding. */
 		public GpuTextureView view(boolean alt) {
-			return alt ? altView : mainView;
+			return alt ? altAttachmentView : mainAttachmentView;
 		}
 
+		/** Full mip-chain view for shader sampling. */
 		public TextureViewAndSampler sampled(boolean alt) {
-			return new TextureViewAndSampler(view(alt), sampler);
+			return new TextureViewAndSampler(alt ? altView : mainView, sampler);
+		}
+
+		public void invalidateMipmap(boolean alt) {
+			if (alt) {
+				altMipmapValid = false;
+			} else {
+				mainMipmapValid = false;
+			}
+		}
+
+		public void invalidateBothMipmaps() {
+			mainMipmapValid = false;
+			altMipmapValid = false;
 		}
 
 		@Override
 		public void close() {
+			if (mainAttachmentView != mainView) {
+				mainAttachmentView.close();
+			}
 			mainView.close();
 			mainTexture.close();
+			if (altAttachmentView != altView) {
+				altAttachmentView.close();
+			}
 			altView.close();
 			altTexture.close();
 		}
@@ -131,10 +184,13 @@ public final class VulkanRenderTargets implements AutoCloseable {
 		}
 	}
 
-	public VulkanRenderTargets(RenderTarget main, PackDirectives packDirectives, VulkanSamplerPool samplers) {
+	public VulkanRenderTargets(RenderTarget main, PackDirectives packDirectives, VulkanSamplerPool samplers, Set<Integer> mipmappedTargets) {
 		this.samplers = samplers;
 		this.packDirectives = packDirectives;
 		this.settingsMap = packDirectives.getRenderTargetDirectives().getRenderTargetSettings();
+		if (mipmappedTargets != null) {
+			this.mipmappedTargets.addAll(mipmappedTargets);
+		}
 		this.width = Math.max(1, main.width);
 		this.height = Math.max(1, main.height);
 		attachMainDepth(main);
@@ -217,7 +273,82 @@ public final class VulkanRenderTargets implements AutoCloseable {
 			settings = new PackRenderTargetDirectives.RenderTargetSettings();
 		}
 		Vector2i dims = packDirectives.getTextureScaleOverride(index, this.width, this.height);
-		return new TargetEntry(index, settings, dims.x, dims.y, samplers);
+		return new TargetEntry(index, settings, dims.x, dims.y, mipmappedTargets.contains(index), samplers);
+	}
+
+	public void invalidateMipmap(int index, boolean alt) {
+		TargetEntry entry = get(index);
+		if (entry != null) {
+			entry.invalidateMipmap(alt);
+		}
+	}
+
+	public void invalidateAllMipmaps() {
+		for (int i = 0; i < MAX_TARGETS; i++) {
+			if (targets[i] != null) {
+				targets[i].invalidateBothMipmaps();
+			}
+		}
+	}
+
+	/**
+	 * Generates the full Vulkan mipmap chain ({@code 0 -> 1 -> ... -> mipLevels-1}) for {@code colortexN}
+	 * via {@code vkCmdBlitImage} in {@code VK_IMAGE_LAYOUT_GENERAL}, guarded by per-level memory barriers.
+	 * Must be called outside an active {@code VkRenderPass}.
+	 */
+	public void ensureMipmaps(int index, boolean alt) {
+		TargetEntry entry = get(index);
+		if (entry == null || entry.mipLevels <= 1) {
+			return;
+		}
+		if (alt ? entry.altMipmapValid : entry.mainMipmapValid) {
+			return;
+		}
+		if (alt) {
+			entry.altMipmapValid = true;
+		} else {
+			entry.mainMipmapValid = true;
+		}
+
+		VulkanCommandEncoder vkEncoder = PrVk.encoder();
+		if (vkEncoder == null) {
+			return;
+		}
+		long vkImage = ((VulkanGpuTexture) entry.texture(alt)).vkImage();
+		int filter = entry.linearBlitSupported ? VK12.VK_FILTER_LINEAR : VK12.VK_FILTER_NEAREST;
+
+		VkCommandBuffer cmd = vkEncoder.allocateAndBeginTransientCommandBuffer();
+		try (MemoryStack stack = MemoryStack.stackPush()) {
+			VulkanCommandEncoder.memoryBarrier(cmd, stack);
+			VkImageBlit.Buffer blit = VkImageBlit.calloc(1, stack);
+			int mipW = entry.width;
+			int mipH = entry.height;
+			for (int level = 1; level < entry.mipLevels; level++) {
+				int nextW = Math.max(1, mipW >> 1);
+				int nextH = Math.max(1, mipH >> 1);
+
+				VkImageBlit region = blit.get(0);
+				region.srcSubresource().aspectMask(VK12.VK_IMAGE_ASPECT_COLOR_BIT).mipLevel(level - 1).baseArrayLayer(0).layerCount(1);
+				region.srcOffsets(0).set(0, 0, 0);
+				region.srcOffsets(1).set(mipW, mipH, 1);
+				region.dstSubresource().aspectMask(VK12.VK_IMAGE_ASPECT_COLOR_BIT).mipLevel(level).baseArrayLayer(0).layerCount(1);
+				region.dstOffsets(0).set(0, 0, 0);
+				region.dstOffsets(1).set(nextW, nextH, 1);
+
+				VK12.vkCmdBlitImage(
+					cmd,
+					vkImage, VK12.VK_IMAGE_LAYOUT_GENERAL,
+					vkImage, VK12.VK_IMAGE_LAYOUT_GENERAL,
+					blit,
+					filter
+				);
+				VulkanCommandEncoder.memoryBarrier(cmd, stack);
+				mipW = nextW;
+				mipH = nextH;
+			}
+		}
+		VK12.vkEndCommandBuffer(cmd);
+		vkEncoder.execute(cmd);
 	}
 
 	public TargetEntry getOrCreate(int index) {
@@ -311,6 +442,7 @@ public final class VulkanRenderTargets implements AutoCloseable {
 			}
 			encoder.clearColorTexture(entry.mainTexture, color);
 			encoder.clearColorTexture(entry.altTexture, color);
+			entry.invalidateBothMipmaps();
 		}
 	}
 
