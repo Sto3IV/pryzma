@@ -18,7 +18,7 @@ import net.minecraft.world.level.levelgen.densityfunction.ScopedDensityBuffer;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunction.Axes;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunction.CompileContext;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunctions.HolderHolder;
-import net.minecraft.world.level.levelgen.densityfunction.op.InterpolatedFunction;
+import net.minecraft.world.level.levelgen.densityfunction.op.upscale.UpscaleFunction;
 import org.jspecify.annotations.Nullable;
 
 final class CornerCache {
@@ -84,7 +84,12 @@ final class CornerCache {
       public DensitySampler compileSampler(CompileContext context) {
          return new CornerCache.Sampler(
             this.input.compileSampler(context),
-            new InterpolatedFunction(this.input, this.cellSizeXz, this.cellSizeY).compileSampler(context),
+            new UpscaleFunction(
+               this.input,
+               new UpscaleFunction.Axis(UpscaleFunction.Mode.INTERPOLATE_LINEAR, this.cellSizeXz),
+               new UpscaleFunction.Axis(UpscaleFunction.Mode.INTERPOLATE_LINEAR, this.cellSizeY),
+               new UpscaleFunction.Axis(UpscaleFunction.Mode.INTERPOLATE_LINEAR, this.cellSizeXz)
+            ).compileSampler(context),
             this.cellSizeXz,
             this.cellSizeY,
             1.0F / this.cellSizeXz,
@@ -255,8 +260,12 @@ final class CornerCache {
             current = (DensityFunction)holder.function().value();
          }
 
-         if (current instanceof InterpolatedFunction interpolated) {
-            return new CornerCache.Cached(interpolated.input(), interpolated.cellSizeXz(), interpolated.cellSizeY(), this.count++);
+         if (current instanceof UpscaleFunction upscale
+            && upscale.x().mode() == UpscaleFunction.Mode.INTERPOLATE_LINEAR
+            && upscale.y().mode() == UpscaleFunction.Mode.INTERPOLATE_LINEAR
+            && upscale.z().mode() == UpscaleFunction.Mode.INTERPOLATE_LINEAR
+            && upscale.x().cellSize() == upscale.z().cellSize()) {
+            return new CornerCache.Cached(upscale.input(), upscale.x().cellSize(), upscale.y().cellSize(), this.count++);
          } else {
             DensityFunction rewritten = current.rewriteChildren(this);
             return rewritten == current ? function : rewritten;

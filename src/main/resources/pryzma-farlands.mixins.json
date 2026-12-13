@@ -4,10 +4,8 @@
   "package": "net.pryzma.farlands.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "BaseHeightMixin",
     "EffectiveDensityMixin",
     "MaterialRuleContextMixin",
-    "NoiseColumnInvoker",
     "NbtFilesMixin",
     "ServerChunkCacheMixin",
     "WorldFilesMixin"

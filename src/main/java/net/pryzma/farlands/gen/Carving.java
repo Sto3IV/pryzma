@@ -10,7 +10,7 @@ import net.minecraft.world.level.biome.BiomeGenerationSettings;
 import net.minecraft.world.level.chunk.CarverOutput;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
+import net.minecraft.world.level.levelgen.VerticalAnchor;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.level.levelgen.carver.WorldCarver;
 import org.jspecify.annotations.Nullable;
@@ -19,7 +19,7 @@ final class Carving {
    private static final int RANGE = 8;
    private static final int MAX_CACHED = 16384;
    private final ChunkGenerator generator;
-   private final WorldGenerationContext context;
+   private final VerticalAnchor.Context context;
    private final long seed;
    private final int minY;
    private final int maxY;
@@ -27,12 +27,12 @@ final class Carving {
    private final ConcurrentHashMap<Long, BiomeGenerationSettings> sources = new ConcurrentHashMap<>();
    private final boolean any;
 
-   Carving(ChunkGenerator generator, WorldGenerationContext context, long seed, Set<Holder<Biome>> biomes) {
+   Carving(ChunkGenerator generator, VerticalAnchor.Context context, long seed, Set<Holder<Biome>> biomes) {
       this.generator = generator;
       this.context = context;
       this.seed = seed;
-      this.minY = context.getMinGenY() + 1;
-      this.maxY = context.getMinGenY() + context.getGenDepth() - 1 - 7;
+      this.minY = context.minY() + 1;
+      this.maxY = context.maxY() - 7;
       boolean found = false;
 
       for (Holder<Biome> biome : biomes) {

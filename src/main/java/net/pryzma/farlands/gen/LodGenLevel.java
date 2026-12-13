@@ -388,7 +388,7 @@ final class LodGenLevel implements WorldGenLevel {
          return known;
       }
 
-      int height = this.world.generator.getBaseHeight(x, z, type, this.level, this.world.randomState);
+      int height = this.world.generator.getFirstFreeHeight(x, z, type, this.level, this.world.randomState);
       if (this.terrain.size() >= 4096) {
          this.terrain.clear();
       }
@@ -413,8 +413,9 @@ final class LodGenLevel implements WorldGenLevel {
       return this.biomeManager;
    }
 
-   public Holder<Biome> getUncachedNoiseBiome(int quartX, int quartY, int quartZ) {
-      return this.biomeManager.getNoiseBiomeAtQuart(quartX, quartY, quartZ);
+   @Override
+   public Holder<Biome> getUncachedBiome(int x, int y, int z) {
+      return this.biomeManager.getBiome(x, y, z);
    }
 
    public boolean isClientSide() {

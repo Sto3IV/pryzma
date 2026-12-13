@@ -4,12 +4,14 @@ import java.util.Arrays;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.BlockColumn;
+import net.minecraft.world.level.levelgen.NoiseColumn;
 import org.jspecify.annotations.Nullable;
 
 final class SurfaceColumn implements BlockColumn {
    private static final BlockState AIR = Blocks.AIR.defaultBlockState();
    private final int minY;
    private final @Nullable BlockState[] states;
+   private final NoiseColumn noiseView;
    private int low = Integer.MAX_VALUE;
    private int high = Integer.MIN_VALUE;
    private int top;
@@ -20,6 +22,50 @@ final class SurfaceColumn implements BlockColumn {
    SurfaceColumn(int minY, int height) {
       this.minY = minY;
       this.states = new BlockState[height];
+      this.noiseView = new NoiseColumn(minY, 0) {
+         @Override
+         public int maxBlockY() {
+            return SurfaceColumn.this.minY + SurfaceColumn.this.states.length - 1;
+         }
+
+         @Override
+         public int topBlockY() {
+            int highest = SurfaceColumn.this.top;
+            if (SurfaceColumn.this.fluid != Integer.MIN_VALUE) {
+               highest = Math.max(highest, SurfaceColumn.this.fluid);
+            }
+            if (SurfaceColumn.this.high >= SurfaceColumn.this.low) {
+               highest = Math.max(highest, SurfaceColumn.this.high + 1);
+            }
+            return highest - 1;
+         }
+
+         @Override
+         public @Nullable BlockState getBlock(int blockY) {
+            BlockState state = SurfaceColumn.this.getBlock(blockY);
+            if (state.isAir()) {
+               return NoiseColumn.AIR;
+            }
+            if (!state.getFluidState().isEmpty()) {
+               return state;
+            }
+            return NoiseColumn.SOLID;
+         }
+
+         @Override
+         public boolean isEmpty(int blockY) {
+            return SurfaceColumn.this.getBlock(blockY).isAir();
+         }
+
+         @Override
+         public void setSolid(int blockY) {
+            SurfaceColumn.this.setBlock(blockY, SurfaceColumn.this.solid);
+         }
+      };
+   }
+
+   NoiseColumn asNoiseColumn() {
+      return this.noiseView;
    }
 
    void reset(int top, int fluid, BlockState solid, BlockState liquid) {

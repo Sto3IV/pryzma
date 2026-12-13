@@ -81,12 +81,7 @@ public final class GenWorld {
    public static GenWorld remote(
       Level level, RegistryAccess registries, long seed, ChunkGenerator generator, boolean generateStructures, @Nullable StructureTemplateManager templates
    ) {
-      RandomState randomState;
-      if (generator instanceof NoiseBasedChunkGenerator noise) {
-         randomState = RandomState.create(registries.lookupOrThrow(Registries.NOISE), seed, (NoiseGeneratorSettings)noise.generatorSettings().value());
-      } else {
-         randomState = RandomState.create(registries.lookupOrThrow(Registries.NOISE), seed, false, Blocks.STONE.defaultBlockState(), 63, NoiseRouterData.none());
-      }
+      RandomState randomState = RandomState.createForGenerator(registries.lookupOrThrow(Registries.NOISE), seed, generator, level);
 
       ChunkGeneratorStructureState structureState = generator.createState(registries.lookupOrThrow(Registries.STRUCTURE_SET), randomState, seed);
       structureState.ensureStructuresGenerated();

@@ -9,16 +9,14 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Set;
-import java.util.function.Function;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.BlockPos.MutableBlockPos;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.chunk.BlockColumn;
+import net.minecraft.world.level.levelgen.NoiseColumn;
 import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
+import net.minecraft.world.level.levelgen.SurfaceExtensions;
 import net.minecraft.world.level.levelgen.densityfunction.DensitySamplerSet;
 import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
 import net.minecraft.world.level.levelgen.material.MaterialRuleContext;
@@ -29,8 +27,7 @@ final class MaterialAccess {
    private static final MethodHandle UPDATE_XZ;
    private static final MethodHandle UPDATE_Y;
    static final boolean AVAILABLE;
-   private static final MethodHandle ERODED_BADLANDS;
-   private static final MethodHandle FROZEN_OCEAN;
+   private static final MethodHandle SURFACE_EXTENSIONS;
    static final boolean EXTENSIONS;
    private static final MethodHandle SURFACE_DEPTH;
    private static final MethodHandle LAST_XZ;
@@ -58,19 +55,19 @@ final class MaterialAccess {
       }
    }
 
-   static void erodedBadlands(MaterialSystem system, BlockColumn column, int x, int z, int height, LevelHeightAccessor heights) {
+   static void erodedBadlands(MaterialSystem system, NoiseColumn column, int x, int z) {
       try {
-         ERODED_BADLANDS.invoke((MaterialSystem)system, (BlockColumn)column, (int)x, (int)z, (int)height, (LevelHeightAccessor)heights);
+         SurfaceExtensions ext = (SurfaceExtensions)SURFACE_EXTENSIONS.invokeExact((MaterialSystem)system);
+         ext.extendErodedBadlands(column, x, z);
       } catch (Throwable e) {
          throw new IllegalStateException(e);
       }
    }
 
-   static void frozenOcean(MaterialSystem system, MaterialRuleContext context, Biome biome, BlockColumn column, MutableBlockPos pos, int x, int z, int height) {
+   static void frozenOcean(MaterialSystem system, MaterialRuleContext context, Biome biome, BlockColumn column, int x, int z, int height) {
       try {
-         FROZEN_OCEAN.invoke(
-            (MaterialSystem)system, (int)context.getMinSurfaceLevel(), (Biome)biome, (BlockColumn)column, (MutableBlockPos)pos, (int)x, (int)z, (int)height
-         );
+         SurfaceExtensions ext = (SurfaceExtensions)SURFACE_EXTENSIONS.invokeExact((MaterialSystem)system);
+         ext.extendFrozenOcean(context.getMinSurfaceLevel(), biome, column, x, z, height);
       } catch (Throwable e) {
          throw new IllegalStateException(e);
       }
@@ -84,8 +81,7 @@ final class MaterialAccess {
       RandomState randomState,
       DensityVolume volume,
       DensitySamplerSet samplers,
-      Function<BlockPos, Holder<Biome>> biomes,
-      WorldGenerationContext context,
+      BiomeResolver biomes,
       Set<Holder<Biome>> possibleBiomes
    ) {
       try {
@@ -94,8 +90,7 @@ final class MaterialAccess {
             (RandomState)randomState,
             (DensityVolume)volume,
             (DensitySamplerSet)samplers,
-            (Function)biomes,
-            (WorldGenerationContext)context,
+            (BiomeResolver)biomes,
             (Set)possibleBiomes
          );
       } catch (Throwable e) {
@@ -128,7 +123,7 @@ final class MaterialAccess {
          Lookup lookup = MethodHandles.lookup();
          Constructor<MaterialRuleContext> constructor = MaterialRuleContext.class
             .getDeclaredConstructor(
-               MaterialSystem.class, RandomState.class, DensityVolume.class, DensitySamplerSet.class, Function.class, WorldGenerationContext.class, Set.class
+               MaterialSystem.class, RandomState.class, DensityVolume.class, DensitySamplerSet.class, BiomeResolver.class, Set.class
             );
          constructor.setAccessible(true);
          create = lookup.unreflectConstructor(constructor);
@@ -146,26 +141,17 @@ final class MaterialAccess {
       UPDATE_XZ = xz;
       UPDATE_Y = y;
       AVAILABLE = create != null && xz != null && y != null;
-      MethodHandle eroded = null;
-      MethodHandle frozen = null;
+      MethodHandle ext = null;
 
       try {
          Lookup lookup = MethodHandles.lookup();
-         Method erodedMethod = MaterialSystem.class
-            .getDeclaredMethod("erodedBadlandsExtension", BlockColumn.class, int.class, int.class, int.class, LevelHeightAccessor.class);
-         erodedMethod.setAccessible(true);
-         eroded = lookup.unreflect(erodedMethod);
-         Method frozenMethod = MaterialSystem.class
-            .getDeclaredMethod("frozenOceanExtension", int.class, Biome.class, BlockColumn.class, MutableBlockPos.class, int.class, int.class, int.class);
-         frozenMethod.setAccessible(true);
-         frozen = lookup.unreflect(frozenMethod);
+         ext = lookup.unreflectGetter(open(MaterialSystem.class.getDeclaredField("surfaceExtensions"), SurfaceExtensions.class));
       } catch (ReflectiveOperationException | RuntimeException e) {
          Farlands.LOG.warn("Icebergs and badlands pillars unavailable in distant terrain", e);
       }
 
-      ERODED_BADLANDS = eroded;
-      FROZEN_OCEAN = frozen;
-      EXTENSIONS = eroded != null && frozen != null;
+      SURFACE_EXTENSIONS = ext;
+      EXTENSIONS = ext != null;
       MethodHandle depth = null;
       MethodHandle stamp = null;
       MethodHandle level = null;

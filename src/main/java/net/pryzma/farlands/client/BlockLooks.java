@@ -26,7 +26,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.Property;
@@ -333,7 +333,7 @@ public final class BlockLooks {
       }
 
       if (!state.is(Blocks.DEEPSLATE) && !state.is(Blocks.COBBLED_DEEPSLATE)) {
-         if (state.getSoundType() == SoundType.METAL) {
+         if (state.getSounds().filter(BlockSoundSets.METAL::equals).isPresent()) {
             return 4;
          } else {
             return !state.is(BlockTags.BASE_STONE_OVERWORLD) && !state.is(BlockTags.MINEABLE_WITH_PICKAXE) ? 0 : 2;

@@ -7,9 +7,10 @@ import net.pryzma.farlands.lod.TileBuilder;
 import net.pryzma.farlands.work.Slots;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.NoiseColumn;
+import net.minecraft.world.level.levelgen.NoiseColumn;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
@@ -21,7 +22,7 @@ public final class BaseColumnTerrain implements TerrainSource {
    private final ChunkGenerator generator;
    private final RandomState randomState;
    private final BiomeIds biomeIds;
-   private final Slots<BiomeResolver> resolvers;
+   private final Slots<NoiseBiomeResolver> resolvers;
    private final Slots<TileBuilder> builders = new Slots<>(TileBuilder::new);
 
    public BaseColumnTerrain(GenWorld world, ChunkGenerator generator, BiomeIds biomeIds) {
@@ -35,7 +36,7 @@ public final class BaseColumnTerrain implements TerrainSource {
    @Override
    public @Nullable LodTile generate(int lodLevel, int tx, int tz) {
       TileBuilder b = this.builders.take();
-      BiomeResolver biomes = this.resolvers.take();
+      NoiseBiomeResolver biomes = this.resolvers.take();
 
       try {
          return this.generate(b, biomes, lodLevel, tx, tz);
@@ -51,7 +52,7 @@ public final class BaseColumnTerrain implements TerrainSource {
       this.resolvers.clear();
    }
 
-   private LodTile generate(TileBuilder b, BiomeResolver biomes, int lodLevel, int tx, int tz) {
+   private LodTile generate(TileBuilder b, NoiseBiomeResolver biomes, int lodLevel, int tx, int tz) {
       int step = 1 << lodLevel;
       int x0 = tx * 64 * step;
       int z0 = tz * 64 * step;
@@ -73,7 +74,7 @@ public final class BaseColumnTerrain implements TerrainSource {
 
             int y = this.level.getMaxY();
 
-            while (y >= minY && column.getBlock(y).isAir()) {
+            while (y >= minY && column.isEmpty(y)) {
                y--;
             }
 
@@ -84,7 +85,8 @@ public final class BaseColumnTerrain implements TerrainSource {
                int biomeId = this.biomeIds.id(biome);
 
                for (int taken = 0; y >= minY && taken < 12; taken++) {
-                  BlockState state = column.getBlock(y);
+                  BlockState raw = column.getBlock(y);
+                  BlockState state = raw == NoiseColumn.SOLID ? Blocks.STONE.defaultBlockState() : raw;
                   int id = BlockShapes.stored(state);
                   if (id != -1) {
                      b.add(Span.pack(y + 1, y, id, biomeId, 15, state.getLightEmission()));
@@ -94,7 +96,9 @@ public final class BaseColumnTerrain implements TerrainSource {
                }
 
                if (y >= minY) {
-                  int id = BlockShapes.stored(column.getBlock(y));
+                  BlockState raw = column.getBlock(y);
+                  BlockState state = raw == NoiseColumn.SOLID ? Blocks.STONE.defaultBlockState() : raw;
+                  int id = BlockShapes.stored(state);
                   if (id != -1) {
                      b.add(Span.pack(y + 1, minY, id, biomeId, 15, 0));
                   }
