@@ -1,7 +1,13 @@
 package net.pryzma.shader.pbr.texture;
 
 import net.pryzma.shader.gl.PrGl;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.TextureUtil;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import net.pryzma.shader.PryzmaShaders;
 import net.pryzma.shader.mixin.texture.SpriteContentsAnimatedTextureAccessor;
 import net.pryzma.shader.mixin.texture.SpriteContentsFrameInfoAccessor;
@@ -22,9 +28,12 @@ import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector4f;
+import org.lwjgl.system.MemoryUtil;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -43,6 +52,12 @@ public class PBRAtlasTexture implements TextureHandle, PBRDumpable, AutoCloseabl
 	protected int height;
 	protected int mipLevel;
 	protected int glId = -1;
+	@Nullable
+	protected GpuTexture gpuTexture;
+	@Nullable
+	protected GpuTextureView gpuTextureView;
+	@Nullable
+	protected GpuSampler gpuSampler;
 
 	public PBRAtlasTexture(TextureAtlas atlasTexture, PBRType type) {
 		this.atlasTexture = atlasTexture;
@@ -149,22 +164,27 @@ public class PBRAtlasTexture implements TextureHandle, PBRDumpable, AutoCloseabl
 	}
 
 	public void upload(int atlasWidth, int atlasHeight, int mipLevel) {
-		int glId = getId();
-		prepareImage(glId, mipLevel, atlasWidth, atlasHeight);
-		TextureManipulationUtil.fillWithColor(glId, mipLevel, type.getDefaultValue());
 		width = atlasWidth;
 		height = atlasHeight;
 		this.mipLevel = mipLevel;
 
-		for (PBRTextureAtlasSprite sprite : texturesByName.values()) {
-			try {
-				uploadSprite(sprite);
-			} catch (Throwable throwable) {
-				CrashReport crashReport = CrashReport.forThrowable(throwable, "Stitching texture atlas");
-				CrashReportCategory crashReportCategory = crashReport.addCategory("Texture being stitched together");
-				crashReportCategory.setDetail("Atlas path", id);
-				crashReportCategory.setDetail("Sprite", sprite);
-				throw new ReportedException(crashReport);
+		if (!PrGl.isOpenGlActive()) {
+			uploadRenderPearl(atlasWidth, atlasHeight, mipLevel);
+		} else {
+			int glId = getId();
+			prepareImage(glId, mipLevel, atlasWidth, atlasHeight);
+			TextureManipulationUtil.fillWithColor(glId, mipLevel, type.getDefaultValue());
+
+			for (PBRTextureAtlasSprite sprite : texturesByName.values()) {
+				try {
+					uploadSprite(sprite);
+				} catch (Throwable throwable) {
+					CrashReport crashReport = CrashReport.forThrowable(throwable, "Stitching texture atlas");
+					CrashReportCategory crashReportCategory = crashReport.addCategory("Texture being stitched together");
+					crashReportCategory.setDetail("Atlas path", id);
+					crashReportCategory.setDetail("Sprite", sprite);
+					throw new ReportedException(crashReport);
+				}
 			}
 		}
 
@@ -180,11 +200,91 @@ public class PBRAtlasTexture implements TextureHandle, PBRDumpable, AutoCloseabl
 		}
 	}
 
+	private void uploadRenderPearl(int atlasWidth, int atlasHeight, int mipLevel) {
+		closeRenderPearlResources();
+		GpuDevice device = RenderSystem.getDevice();
+		CommandEncoder encoder = device.createCommandEncoder();
+		int mipCount = Math.max(1, mipLevel + 1);
+		int usage = GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_DST;
+		this.gpuTexture = device.createTexture(id::toString, usage, GpuFormat.RGBA8_UNORM, atlasWidth, atlasHeight, 1, mipCount);
+		this.gpuTextureView = device.createTextureView(this.gpuTexture);
+		this.gpuSampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+
+		int def = type.getDefaultValue();
+		byte defR = (byte) ((def >>> 24) & 0xFF);
+		byte defG = (byte) ((def >>> 16) & 0xFF);
+		byte defB = (byte) ((def >>> 8) & 0xFF);
+		byte defA = (byte) (def & 0xFF);
+		int defRgbaLE = (defR & 0xFF) | ((defG & 0xFF) << 8) | ((defB & 0xFF) << 16) | ((defA & 0xFF) << 24);
+
+		for (int lvl = 0; lvl < mipCount; lvl++) {
+			int mipAtlasW = Math.max(1, atlasWidth >> lvl);
+			int mipAtlasH = Math.max(1, atlasHeight >> lvl);
+			int pixelCount = mipAtlasW * mipAtlasH;
+			ByteBuffer atlasBuf = MemoryUtil.memAlloc(pixelCount * 4);
+			try {
+				if (defRgbaLE == 0) {
+					MemoryUtil.memSet(atlasBuf, 0);
+				} else {
+					var intView = atlasBuf.order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer();
+					for (int i = 0; i < pixelCount; i++) {
+						intView.put(i, defRgbaLE);
+					}
+				}
+
+				for (PBRTextureAtlasSprite sprite : texturesByName.values()) {
+					SpriteContents contents = sprite.contents();
+					NativeImage[] byMip = contents.byMipLevel;
+					if (byMip == null || lvl >= byMip.length || byMip[lvl] == null) {
+						continue;
+					}
+					NativeImage img = byMip[lvl];
+					int w = Math.max(1, contents.width() >> lvl);
+					int h = Math.max(1, contents.height() >> lvl);
+					int dx = sprite.getX() >> lvl;
+					int dy = sprite.getY() >> lvl;
+					if (w > img.getWidth() || h > img.getHeight() || dx < 0 || dy < 0 || dx + w > mipAtlasW || dy + h > mipAtlasH) {
+						continue;
+					}
+					for (int y = 0; y < h; y++) {
+						int rowBase = ((dy + y) * mipAtlasW + dx) * 4;
+						for (int x = 0; x < w; x++) {
+							int argb = img.getPixel(x, y);
+							int dst = rowBase + x * 4;
+							atlasBuf.put(dst, (byte) ((argb >>> 16) & 0xFF));
+							atlasBuf.put(dst + 1, (byte) ((argb >>> 8) & 0xFF));
+							atlasBuf.put(dst + 2, (byte) (argb & 0xFF));
+							atlasBuf.put(dst + 3, (byte) ((argb >>> 24) & 0xFF));
+						}
+					}
+				}
+
+				atlasBuf.position(0).limit(pixelCount * 4);
+				encoder.writeToTexture(this.gpuTexture, atlasBuf, lvl, 0, 0, 0, mipAtlasW, mipAtlasH);
+			} finally {
+				MemoryUtil.memFree(atlasBuf);
+			}
+		}
+	}
+
+	private void closeRenderPearlResources() {
+		if (gpuTextureView != null) {
+			gpuTextureView.close();
+			gpuTextureView = null;
+		}
+		if (gpuTexture != null) {
+			gpuTexture.close();
+			gpuTexture = null;
+		}
+		gpuSampler = null;
+	}
+
 	public boolean tryUpload(int atlasWidth, int atlasHeight, int mipLevel) {
 		try {
 			upload(atlasWidth, atlasHeight, mipLevel);
 			return true;
 		} catch (Throwable t) {
+			PryzmaShaders.logger.error("[PBR] Failed to upload PBR atlas " + id, t);
 			return false;
 		}
 	}
@@ -204,6 +304,9 @@ public class PBRAtlasTexture implements TextureHandle, PBRDumpable, AutoCloseabl
 	}
 
 	public void cycleAnimationFrames() {
+		if (!PrGl.isOpenGlActive()) {
+			return;
+		}
 		bind();
 		for (SpriteContents.AnimationState ticker : animatedTextures) {
 			ticker.tick();
@@ -212,8 +315,11 @@ public class PBRAtlasTexture implements TextureHandle, PBRDumpable, AutoCloseabl
 
 	@Override
 	public void close() {
+		closeRenderPearlResources();
 		if (glId != -1) {
-			PrGl._deleteTexture(glId);
+			if (PrGl.isOpenGlActive()) {
+				PrGl._deleteTexture(glId);
+			}
 			glId = -1;
 		}
 		PBRAtlasHolder pbrHolder = ((TextureAtlasExtension) atlasTexture).getPBRHolder();
@@ -244,17 +350,17 @@ public class PBRAtlasTexture implements TextureHandle, PBRDumpable, AutoCloseabl
 	}
 
 	public GpuTexture getTexture() {
-		return null;
+		return gpuTexture;
 	}
 
 	@Override
 	public GpuTextureView textureView() {
-		return null;
+		return gpuTextureView;
 	}
 
 	@Override
 	public GpuSampler sampler() {
-		return null;
+		return gpuSampler;
 	}
 
 	@Override

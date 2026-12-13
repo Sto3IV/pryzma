@@ -13,13 +13,19 @@ import net.pryzma.shader.pbr.loader.PBRTextureLoader.PBRTextureConsumer;
 import net.pryzma.shader.pbr.loader.PBRTextureLoaderRegistry;
 import net.pryzma.shader.targets.backed.NativeImageBackedSingleColorTexture;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.client.renderer.texture.TextureResources;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.IdentityHashMap;
+import java.util.Map;
 
 public class PBRTextureManager {
 	public static final PBRTextureManager INSTANCE = new PBRTextureManager();
@@ -34,6 +40,9 @@ public class PBRTextureManager {
 	}
 
 	private final Int2ObjectMap<PBRTextureHolder> holders = new Int2ObjectOpenHashMap<>();
+	private final Map<GpuTexture, TextureAtlas> vulkanAtlases = new IdentityHashMap<>();
+	private final Map<TextureAtlas, PBRTextureHolder> vulkanAtlasHolders = new IdentityHashMap<>();
+	private final java.util.Set<TextureAtlas> pendingVulkanLoads = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 	private final PBRTextureConsumerImpl consumer = new PBRTextureConsumerImpl();
 
 	private NativeImageBackedSingleColorTexture defaultNormalTexture;
@@ -154,6 +163,83 @@ public class PBRTextureManager {
 		}
 	}
 
+	public void registerVulkanAtlas(GpuTexture texture, TextureAtlas atlas) {
+		if (texture == null || atlas == null) {
+			return;
+		}
+		unregisterVulkanAtlas(atlas);
+		vulkanAtlases.put(texture, atlas);
+	}
+
+	public void unregisterVulkanAtlas(TextureAtlas atlas) {
+		if (atlas == null) {
+			return;
+		}
+		vulkanAtlases.values().removeIf(a -> a == atlas);
+		pendingVulkanLoads.remove(atlas);
+		PBRTextureHolder old = vulkanAtlasHolders.remove(atlas);
+		if (old != null && old != defaultHolder) {
+			closeHolder(old);
+		}
+	}
+
+	/**
+	 * Returns the already-uploaded Vulkan LabPBR holder for {@code albedoView}, or queues the atlas
+	 * for safe upload outside an active RenderPass (flushed by {@link #flushPendingVulkanLoads()}).
+	 */
+	@Nullable
+	public PBRTextureHolder getOrLoadVulkanHolder(@Nullable GpuTextureView albedoView) {
+		if (albedoView == null || albedoView.texture() == null) {
+			return null;
+		}
+		TextureAtlas atlas = vulkanAtlases.get(albedoView.texture());
+		if (atlas == null) {
+			return null;
+		}
+		PBRTextureHolder cached = vulkanAtlasHolders.get(atlas);
+		if (cached != null) {
+			return cached == defaultHolder ? null : cached;
+		}
+		pendingVulkanLoads.add(atlas);
+		return null;
+	}
+
+	/**
+	 * Uploads any queued Vulkan PBR atlases outside an active RenderPass (called at frame start).
+	 */
+	@SuppressWarnings({"rawtypes", "unchecked"})
+	public void flushPendingVulkanLoads() {
+		if (pendingVulkanLoads.isEmpty()) {
+			return;
+		}
+		TextureAtlas[] toLoad = pendingVulkanLoads.toArray(new TextureAtlas[0]);
+		pendingVulkanLoads.clear();
+		for (TextureAtlas atlas : toLoad) {
+			if (vulkanAtlasHolders.containsKey(atlas)) {
+				continue;
+			}
+			PBRTextureLoader loader = PBRTextureLoaderRegistry.INSTANCE.getLoader(atlas.getClass());
+			if (loader == null) {
+				vulkanAtlasHolders.put(atlas, defaultHolder);
+				continue;
+			}
+			consumer.clear();
+			try {
+				loader.load(atlas, Minecraft.getInstance().getResourceManager(), consumer);
+				PBRTextureHolder loaded = consumer.toHolder();
+				vulkanAtlasHolders.put(atlas, loaded);
+				if (loaded != defaultHolder) {
+					boolean hasNorm = loaded.normalTexture() != defaultNormalTexture && loaded.normalTexture().textureView() != null;
+					boolean hasSpec = loaded.specularTexture() != defaultSpecularTexture && loaded.specularTexture().textureView() != null;
+					PryzmaShaders.logger.info("[Vulkan] Loaded LabPBR atlas for {} (normal={}, specular={})", atlas.location(), hasNorm, hasSpec);
+				}
+			} catch (Exception e) {
+				PryzmaShaders.logger.error("[Vulkan] Failed to load PBR atlas for " + atlas.location(), e);
+				vulkanAtlasHolders.put(atlas, defaultHolder);
+			}
+		}
+	}
+
 	public void clear() {
 		for (PBRTextureHolder holder : holders.values()) {
 			if (holder != defaultHolder) {
@@ -161,6 +247,13 @@ public class PBRTextureManager {
 			}
 		}
 		holders.clear();
+		pendingVulkanLoads.clear();
+		for (PBRTextureHolder holder : vulkanAtlasHolders.values()) {
+			if (holder != defaultHolder) {
+				closeHolder(holder);
+			}
+		}
+		vulkanAtlasHolders.clear();
 	}
 
 	public void close() {
