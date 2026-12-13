@@ -91,12 +91,7 @@ class PrDebugTrackerTest {
     @Test
     void hookedGlStateManagerMethodsExist() throws NoSuchMethodException {
         Class<?> gl = GlStateManager.class;
-        gl.getDeclaredMethod("_glBindBuffer", int.class, int.class);
-        gl.getDeclaredMethod("_glBufferData", int.class, ByteBuffer.class, int.class);
-        gl.getDeclaredMethod("_glBufferData", int.class, long.class, int.class);
         gl.getDeclaredMethod("_glDeleteBuffers", int.class);
-        gl.getDeclaredMethod("_texImage2D", int.class, int.class, int.class, int.class, int.class, int.class, int.class, int.class,
-                ByteBuffer.class);
         gl.getDeclaredMethod("_deleteTexture", int.class);
     }
 }

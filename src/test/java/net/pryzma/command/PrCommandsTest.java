@@ -12,7 +12,7 @@ class PrCommandsTest {
     @Test
     void testCommandRegistration() {
         CommandDispatcher<CommandSourceStack> dispatcher = new CommandDispatcher<>();
-        PrCommands.register(dispatcher);
+        PrCommands.register(dispatcher, src -> true);
 
         assertNotNull(dispatcher.getRoot().getChild("pryzma"));
         assertNotNull(dispatcher.getRoot().getChild("pryzma").getChild("pregen"));

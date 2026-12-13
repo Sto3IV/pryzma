@@ -7,19 +7,36 @@ import java.util.Random;
 
 import org.junit.jupiter.api.Test;
 
-import net.minecraft.world.attribute.GaussianSampler;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 class PrBiomeLatticeTest {
 
-    private static Vec3 vanillaSample(Vec3 pos, GaussianSampler.Sampler<Vec3> fetcher) {
-        double[] sum = new double[3];
-        GaussianSampler.sample(pos.add(0.5, 0.5, 0.5), fetcher, (w, c) -> {
-            sum[0] += w * c.x;
-            sum[1] += w * c.y;
-            sum[2] += w * c.z;
-        });
-        return new Vec3(sum[0] * 0.001953125, sum[1] * 0.001953125, sum[2] * 0.001953125);
+    private static final double[] GAUSSIAN_KERNEL = {0.0, 1.0, 4.0, 6.0, 4.0, 1.0, 0.0};
+
+    private static Vec3 vanillaSample(Vec3 pos, PrBiomeLattice.Vec3Sampler fetcher) {
+        int i = Mth.floor(pos.x());
+        int j = Mth.floor(pos.y());
+        int k = Mth.floor(pos.z());
+        double fx = pos.x() - i;
+        double fy = pos.y() - j;
+        double fz = pos.z() - k;
+        double sx = 0.0, sy = 0.0, sz = 0.0;
+        for (int x = 0; x < 6; x++) {
+            double wx = Mth.lerp(fx, GAUSSIAN_KERNEL[x + 1], GAUSSIAN_KERNEL[x]);
+            for (int y = 0; y < 6; y++) {
+                double wy = Mth.lerp(fy, GAUSSIAN_KERNEL[y + 1], GAUSSIAN_KERNEL[y]);
+                for (int z = 0; z < 6; z++) {
+                    double wz = Mth.lerp(fz, GAUSSIAN_KERNEL[z + 1], GAUSSIAN_KERNEL[z]);
+                    double w = wx * wy * wz;
+                    Vec3 c = fetcher.get(i - 2 + x, j - 2 + y, k - 2 + z);
+                    sx += w * c.x;
+                    sy += w * c.y;
+                    sz += w * c.z;
+                }
+            }
+        }
+        return new Vec3(sx * 0.001953125, sy * 0.001953125, sz * 0.001953125);
     }
 
     @Test
@@ -27,7 +44,7 @@ class PrBiomeLatticeTest {
         PrBiomeLattice lattice = new PrBiomeLattice();
         PrBiomeLattice.Source source = (qx, qy, qz) -> "Plains";
         Vec3 testColor = new Vec3(0.35, 0.65, 0.85);
-        GaussianSampler.Sampler<Vec3> fetcher = (x, y, z) -> testColor;
+        PrBiomeLattice.Vec3Sampler fetcher = (x, y, z) -> testColor;
 
         Random rng = new Random(42);
         for (int i = 0; i < 2000; i++) {
@@ -66,7 +83,7 @@ class PrBiomeLatticeTest {
             return biomes[hash];
         };
 
-        GaussianSampler.Sampler<Vec3> fetcher = (x, y, z) -> {
+        PrBiomeLattice.Vec3Sampler fetcher = (x, y, z) -> {
             int hash = Math.floorMod(x * 31 + y * 17 + z * 13, colors.length);
             return colors[hash];
         };
@@ -92,7 +109,7 @@ class PrBiomeLatticeTest {
         // Worst case: 216 distinct biomes
         PrBiomeLattice lattice = new PrBiomeLattice();
         PrBiomeLattice.Source source = (qx, qy, qz) -> "Biome_" + qx + "_" + qy + "_" + qz;
-        GaussianSampler.Sampler<Vec3> fetcher = (x, y, z) -> new Vec3((x & 0xFF) / 255.0, (y & 0xFF) / 255.0, (z & 0xFF) / 255.0);
+        PrBiomeLattice.Vec3Sampler fetcher = (x, y, z) -> new Vec3((x & 0xFF) / 255.0, (y & 0xFF) / 255.0, (z & 0xFF) / 255.0);
 
         Random rng = new Random(999);
         for (int i = 0; i < 1000; i++) {
@@ -114,7 +131,7 @@ class PrBiomeLatticeTest {
     void matchesOriginAndEpoch() {
         PrBiomeLattice lattice = new PrBiomeLattice();
         PrBiomeLattice.Source source = (qx, qy, qz) -> "Plains";
-        GaussianSampler.Sampler<Vec3> fetcher = (x, y, z) -> new Vec3(0.1, 0.2, 0.3);
+        PrBiomeLattice.Vec3Sampler fetcher = (x, y, z) -> new Vec3(0.1, 0.2, 0.3);
 
         Vec3 pos1 = new Vec3(10.2, 64.5, -20.1);
         lattice.sample(pos1, fetcher, "Owner", source, 5);
