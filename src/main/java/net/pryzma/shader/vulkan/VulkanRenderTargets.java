@@ -78,7 +78,8 @@ public final class VulkanRenderTargets implements AutoCloseable {
 		public final GpuTexture altTexture;
 		public final GpuTextureView altView;
 		public final GpuTextureView altAttachmentView;
-		public final GpuSampler sampler;
+		public final GpuSampler baseSampler;
+		public final GpuSampler mipmapSampler;
 		private boolean mainMipmapValid;
 		private boolean altMipmapValid;
 
@@ -117,14 +118,15 @@ public final class VulkanRenderTargets implements AutoCloseable {
 			}
 			this.mainView = device.createTextureView(this.mainTexture);
 			this.altView = device.createTextureView(this.altTexture);
+			this.baseSampler = this.isInteger ? samplers.nearestClamp : samplers.linearClamp;
 			if (this.mipLevels > 1) {
 				this.mainAttachmentView = device.createTextureView(this.mainTexture, 0, 1);
 				this.altAttachmentView = device.createTextureView(this.altTexture, 0, 1);
-				this.sampler = this.linearBlitSupported ? samplers.linearMipmapClamp : samplers.nearestMipmapClamp;
+				this.mipmapSampler = this.linearBlitSupported ? samplers.linearMipmapClamp : samplers.nearestMipmapClamp;
 			} else {
 				this.mainAttachmentView = this.mainView;
 				this.altAttachmentView = this.altView;
-				this.sampler = this.isInteger ? samplers.nearestClamp : samplers.linearClamp;
+				this.mipmapSampler = this.baseSampler;
 			}
 		}
 
@@ -137,9 +139,18 @@ public final class VulkanRenderTargets implements AutoCloseable {
 			return alt ? altAttachmentView : mainAttachmentView;
 		}
 
-		/** Full mip-chain view for shader sampling. */
+		/**
+		 * View + sampler for shader sampling. Only exposes the full mip chain and mipmap sampler
+		 * when mipmaps for this side ({@code main}/{@code alt}) have actually been generated via
+		 * {@link #ensureMipmaps}; otherwise clamps strictly to mip 0 (matching OpenGL's
+		 * {@code GL_LINEAR} default before {@code setupMipmapping}).
+		 */
 		public TextureViewAndSampler sampled(boolean alt) {
-			return new TextureViewAndSampler(alt ? altView : mainView, sampler);
+			boolean mipValid = mipLevels > 1 && (alt ? altMipmapValid : mainMipmapValid);
+			if (mipValid) {
+				return new TextureViewAndSampler(alt ? altView : mainView, mipmapSampler);
+			}
+			return new TextureViewAndSampler(alt ? altAttachmentView : mainAttachmentView, baseSampler);
 		}
 
 		public void invalidateMipmap(boolean alt) {
