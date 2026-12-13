@@ -813,6 +813,7 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 		if (shadowRenderer != null) {
 			shadowRenderer.renderShadows(worldRenderer, camera);
 		}
+		renderTargets.invalidateAllMipmaps();
 		prepareStage.renderAll();
 	}
 

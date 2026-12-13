@@ -389,6 +389,9 @@ public final class VulkanFullscreenRenderer implements AutoCloseable {
 			for (VulkanComputeProgram compute : pass.computes) {
 				compute.dispatch(compW, compH, cFlip, sFlip);
 			}
+			if (!pass.isShadowComp) {
+				owner.getRenderTargets().invalidateAllMipmaps();
+			}
 		}
 
 		if (pass.program == null) {
@@ -520,17 +523,21 @@ public final class VulkanFullscreenRenderer implements AutoCloseable {
 		}
 
 		// Swap persistent (non-cleared) flipped targets from alt back to main for next frame
+		VulkanRenderTargets rts = owner.getRenderTargets();
 		for (int targetIdx : finalFlipped) {
 			if (buffersToClear.contains(targetIdx)) {
 				continue;
 			}
-			VulkanRenderTargets.TargetEntry entry = owner.getRenderTargets().get(targetIdx);
+			VulkanRenderTargets.TargetEntry entry = rts.get(targetIdx);
 			if (entry != null) {
 				RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
 					entry.altTexture, entry.mainTexture, 0, 0, 0, 0, 0, entry.width, entry.height
 				);
 			}
 		}
+		// Reset mipmap validity at frame end (matches OpenGL FinalPassRenderer.resetRenderTarget)
+		// so next frame's passes never sample stale or unpopulated mip levels before ensureMipmaps().
+		rts.invalidateAllMipmaps();
 	}
 
 	@Override
