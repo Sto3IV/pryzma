@@ -480,20 +480,17 @@ public final class PrOptions {
                 PryzmaConfig.prInfiniteClouds = v;
                 net.pryzma.render.PrCloudRenderer.markDirty();
             });
-    public static final PrOption.Slider WEATHER_RADIUS = new PrOption.Slider("options.weatherRadius", 32, false,
-            () -> options().weatherRadius().get(),
+    public static final PrOption.Slider WEATHER_RADIUS = new PrOption.Slider("options.weatherRadius", 7, false,
+            () -> Math.clamp(options().weatherRadius().get(), 3, 10),
             v -> {
-                options().weatherRadius().set((int) v);
+                options().weatherRadius().set(Math.clamp((int) Math.round(v), 3, 10));
                 options().save();
             },
-            p -> (double) Math.round(p * 32),
-            v -> v / 32.0,
+            p -> (double) (3 + Math.round(p * 7)),
+            v -> (Math.clamp(v, 3.0, 10.0) - 3.0) / 7.0,
             v -> {
-                int blocks = (int) v;
+                int blocks = Math.clamp((int) Math.round(v), 3, 10);
                 Component caption = Component.translatable("options.weatherRadius");
-                if (blocks == 0) {
-                    return CommonComponents.optionStatus(caption, false);
-                }
                 boolean ru = Minecraft.getInstance().options.languageCode.startsWith("ru");
                 String unit = ru ? (blocks == 1 ? " блок" : (blocks >= 2 && blocks <= 4 ? " блока" : " блоков"))
                         : (blocks == 1 ? " Block" : " Blocks");
@@ -657,15 +654,13 @@ public final class PrOptions {
                 }
                 boolean fs = mc.options.fullscreen().get();
                 boolean ex = mc.options.exclusiveFullscreen().get();
-                // 0: Fullscreen (Exclusive), 1: Borderless, 2: Bordered
-                int current = !fs ? 2 : (ex ? 0 : 1);
+                // 0: Bordered, 1: Borderless, 2: Fullscreen (Exclusive)
+                int current = !fs ? 0 : (ex ? 2 : 1);
                 int next = Math.floorMod(current + dir, 3);
                 switch (next) {
-                    case 0 -> { // Fullscreen
-                        mc.options.fullscreen().set(true);
-                        mc.options.exclusiveFullscreen().set(true);
-                        mc.getWindow().setExclusiveFullscreen(true);
-                        mc.getWindow().setFullscreen(true);
+                    case 0 -> { // Bordered
+                        mc.options.fullscreen().set(false);
+                        mc.getWindow().setFullscreen(false);
                         mc.getWindow().updateFullscreenIfChanged();
                     }
                     case 1 -> { // Borderless
@@ -675,9 +670,11 @@ public final class PrOptions {
                         mc.getWindow().setFullscreen(true);
                         mc.getWindow().updateFullscreenIfChanged();
                     }
-                    case 2 -> { // Bordered
-                        mc.options.fullscreen().set(false);
-                        mc.getWindow().setFullscreen(false);
+                    case 2 -> { // Fullscreen (Exclusive)
+                        mc.options.fullscreen().set(true);
+                        mc.options.exclusiveFullscreen().set(true);
+                        mc.getWindow().setExclusiveFullscreen(true);
+                        mc.getWindow().setFullscreen(true);
                         mc.getWindow().updateFullscreenIfChanged();
                     }
                 }
@@ -700,8 +697,12 @@ public final class PrOptions {
                         : t <= 16 * AUTOSAVE_STEP ? "pr.options.save.12min" : "pr.options.save.24min");
             },
             dir -> {
-                int t = Math.max(PryzmaConfig.prAutoSaveTicks / AUTOSAVE_STEP * AUTOSAVE_STEP, AUTOSAVE_STEP) * 2;
-                PryzmaConfig.prAutoSaveTicks = t > 32 * AUTOSAVE_STEP ? AUTOSAVE_STEP : t;
+                int t = PryzmaConfig.prAutoSaveTicks;
+                PryzmaConfig.prAutoSaveTicks = t <= AUTOSAVE_STEP ? 2 * AUTOSAVE_STEP
+                        : t <= 2 * AUTOSAVE_STEP ? 4 * AUTOSAVE_STEP
+                        : t <= 4 * AUTOSAVE_STEP ? 8 * AUTOSAVE_STEP
+                        : t <= 8 * AUTOSAVE_STEP ? 16 * AUTOSAVE_STEP
+                        : t <= 16 * AUTOSAVE_STEP ? 32 * AUTOSAVE_STEP : AUTOSAVE_STEP;
             });
     public static final PrOption.Cycle SCREENSHOT_SIZE = cycle("pr.options.SCREENSHOT_SIZE",
             () -> PryzmaConfig.prScreenshotSize <= 1 ? byDefault() : PryzmaConfig.prScreenshotSize + "x",

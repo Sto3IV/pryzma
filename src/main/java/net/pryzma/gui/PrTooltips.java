@@ -145,7 +145,7 @@ final class PrTooltips {
     /** First visible widget under the point, in insertion order, as 1.x picked it. */
     static AbstractWidget widgetAt(List<AbstractWidget> widgets, double x, double y) {
         for (AbstractWidget w : widgets) {
-            if (w.visible && x >= w.getX() && y >= w.getY() && x < w.getX() + w.getWidth() && y < w.getY() + w.getHeight()) {
+            if (w.isVisible() && x >= w.getX() && y >= w.getY() && x < w.getX() + w.getWidth() && y < w.getY() + w.getHeight()) {
                 return w;
             }
         }

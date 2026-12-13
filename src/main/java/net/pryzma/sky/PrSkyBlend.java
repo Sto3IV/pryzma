@@ -9,10 +9,11 @@ import com.mojang.renderpearl.api.pipeline.BlendFactor;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 
 import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.RenderPassLayouts;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 
@@ -53,7 +54,7 @@ public enum PrSkyBlend {
     public static void registerPipelines(RegisterRenderPipelinesEvent event) {
         for (PrSkyBlend blend : values()) {
             ColorTargetState colorTarget = blend.blendFunction != null
-                    ? new ColorTargetState(Optional.of(blend.blendFunction), GpuFormat.RGBA8_UNORM, 15)
+                    ? new ColorTargetState(Optional.of(blend.blendFunction), 15)
                     : ColorTargetState.DEFAULT;
 
             RenderPipeline p = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
@@ -69,7 +70,7 @@ public enum PrSkyBlend {
                     .build();
 
             blend.pipeline = p;
-            event.registerPipeline(p);
+            event.registerStaticPipeline(p, RenderPassLayouts.COLOR_DEPTH, RenderPassLayouts.COLOR_ONLY);
         }
     }
 

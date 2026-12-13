@@ -70,7 +70,7 @@ abstract class LightmapMixin {
         if (done) {
             CapturedRenderingState.INSTANCE.setDarknessLightFactor(darkPulse);
             CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-            encoder.writeToTexture(this.texture, this.prLightPixels);
+            this.prLightPixels.writeToGpuTexture(encoder, this.texture);
             ci.cancel();
         }
     }

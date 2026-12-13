@@ -63,6 +63,7 @@
     "QuickInfoCountersMixin",
     "RedStoneWireBlockMixin",
     "RenderTypeEntityTextureMixin",
+    "SectionBufferBuilderAccessor",
     "SectionCompilerRegionMixin",
     "SmoothWorldMixin",
     "SpriteContentsAnimatedTextureAccessor",

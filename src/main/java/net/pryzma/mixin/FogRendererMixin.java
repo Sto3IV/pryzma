@@ -19,7 +19,7 @@ public abstract class FogRendererMixin {
     @Inject(method = "computeFogColor", at = @At("TAIL"))
     private void prCustomFogColor(Camera camera, float partialTicks, ClientLevel level, int renderDistanceChunks,
             float bossColorModifier, Vector4f fogColor, CallbackInfo ci) {
-        FogType fluid = camera.getFluidInCamera();
+        FogType fluid = camera.getFogType();
         Vec3 pos = camera.position();
         if (fluid == FogType.WATER) {
             Vec3 color = PryzmaColormaps.underwaterColor(level, pos.x, pos.y, pos.z);

@@ -35,6 +35,58 @@ public final class PrDebugOverlay {
 
     /** DebugScreenOverlay.getGameInformation, the left column. */
     public static void left(List<String> lines) {
+        patchLeftLines(lines);
+        insertAfterCounts(lines, FarlandsClient.peek() != null ? FarlandsClient.peek().debugLine() : null);
+    }
+
+    /** Applies Pryzma F3 edits across MC 26.4 sectioned DebugColumn groups without duplicating summary lines. */
+    public static void applyColumns(List<List<String>> leftGroups, List<List<String>> rightGroups) {
+        List<String> farlandsTarget = null;
+        for (List<String> lines : leftGroups) {
+            if (lines.isEmpty()) {
+                continue;
+            }
+            patchLeftLines(lines);
+            if (farlandsTarget == null && (find(lines, "P: ") >= 0 || find(lines, "E: ") >= 0)) {
+                farlandsTarget = lines;
+            }
+        }
+        String farlandsLine = FarlandsClient.peek() != null ? FarlandsClient.peek().debugLine() : null;
+        if (farlandsLine != null) {
+            if (farlandsTarget == null) {
+                for (List<String> lines : leftGroups) {
+                    if (!lines.isEmpty()) {
+                        farlandsTarget = lines;
+                        break;
+                    }
+                }
+            }
+            if (farlandsTarget != null && find(farlandsTarget, "Farlands: ") < 0) {
+                insertAfterCounts(farlandsTarget, farlandsLine);
+            }
+        }
+
+        List<String> memoryTarget = null;
+        for (List<String> lines : rightGroups) {
+            if (!lines.isEmpty() && find(lines, "Allocated: ") >= 0) {
+                memoryTarget = lines;
+                break;
+            }
+        }
+        if (memoryTarget == null) {
+            for (List<String> lines : rightGroups) {
+                if (!lines.isEmpty()) {
+                    memoryTarget = lines;
+                    break;
+                }
+            }
+        }
+        if (memoryTarget != null) {
+            right(memoryTarget);
+        }
+    }
+
+    private static void patchLeftLines(List<String> lines) {
         Minecraft mc = Minecraft.getInstance();
         int i = find(lines, "Minecraft ");
         if (i >= 0) {
@@ -56,7 +108,6 @@ public final class PrDebugOverlay {
             int total = states != null ? states.size() : 0;
             lines.set(i, lines.get(i) + animations(PryzmaConfig.prSmartAnimations, net.pryzma.render.PrAnimations.countRunning(states), total));
         }
-        insertAfterCounts(lines, FarlandsClient.peek() != null ? FarlandsClient.peek().debugLine() : null);
     }
 
     /** Places {@code line} under the particle line (else the entity line, else at the end); nothing when it is null. */

@@ -43,7 +43,7 @@ final class PrFunctions {
             case TODEG -> (PrExpr.F) () -> PrExprParser.toDeg(a.eval());
             case MIN -> minMax(args, true);
             case MAX -> minMax(args, false);
-            case CLAMP -> (PrExpr.F) () -> Mth.clamp(a.eval(), b.eval(), c.eval());
+            case CLAMP -> (PrExpr.F) () -> Math.clamp(a.eval(), b.eval(), c.eval());
             case ABS -> (PrExpr.F) () -> Math.abs(a.eval());
             case FLOOR -> (PrExpr.F) () -> (float) Mth.floor(a.eval());
             case CEIL -> (PrExpr.F) () -> (float) Mth.ceil(a.eval());

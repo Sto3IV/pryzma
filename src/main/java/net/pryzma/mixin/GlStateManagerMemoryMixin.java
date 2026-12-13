@@ -19,37 +19,13 @@ import net.pryzma.perf.PrDebugTracker;
  */
 @Mixin(GlStateManager.class)
 abstract class GlStateManagerMemoryMixin {
-    @Inject(method = "_glBindBuffer(II)V", at = @At("HEAD"))
-    private static void prBindBuffer(int target, int buffer, CallbackInfo ci) {
-        PrDebugTracker.onBindBuffer(target, buffer);
-    }
-
-    @Inject(method = "_glBufferData(ILjava/nio/ByteBuffer;I)V", at = @At("HEAD"))
-    private static void prBufferData(int target, ByteBuffer data, int usage, CallbackInfo ci) {
-        PrDebugTracker.onBufferData(target, data.remaining());
-    }
-
-    @Inject(method = "_glBufferData(IJI)V", at = @At("HEAD"))
-    private static void prBufferStorage(int target, long size, int usage, CallbackInfo ci) {
-        PrDebugTracker.onBufferData(target, size);
-    }
-
     @Inject(method = "_glDeleteBuffers(I)V", at = @At("HEAD"))
     private static void prDeleteBuffer(int buffer, CallbackInfo ci) {
         PrDebugTracker.onBufferDeleted(buffer);
     }
 
-    /** Texture storage is allocated rarely, so the bound texture is read back instead of tracking every bind. */
-    @Inject(method = "_texImage2D(IIIIIIIILjava/nio/ByteBuffer;)V", at = @At("HEAD"))
-    private static void prTexImage(int target, int level, int internalFormat, int width, int height, int border,
-            int format, int type, ByteBuffer pixels, CallbackInfo ci) {
-        if (target == GL11.GL_TEXTURE_2D) {
-            PrDebugTracker.onTexImage(GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D), level, internalFormat, width, height);
-        }
-    }
-
     @Inject(method = "_deleteTexture(I)V", at = @At("HEAD"))
-    private static void prDeleteTexture(int texture, CallbackInfo ci) {
+    private void prDeleteTexture(int texture, CallbackInfo ci) {
         PrDebugTracker.onTextureDeleted(texture);
     }
 }

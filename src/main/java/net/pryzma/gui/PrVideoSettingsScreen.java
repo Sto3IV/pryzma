@@ -16,6 +16,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.neoforged.fml.ModList;
 import net.pryzma.Pryzma;
+import net.pryzma.shader.gl.PrGl;
 import net.pryzma.shader.gui.screen.ShaderPackScreen;
 
 /**
@@ -59,7 +60,13 @@ public final class PrVideoSettingsScreen extends PrScreen {
         int y = cellY(12);
         int left = width / 2 - 155;
         int right = left + 160;
-        addRenderableWidget(new PrButton(231, left, y, 150, Component.translatable("pr.options.shaders"), b -> openShaders()));
+        PrButton shadersBtn = new PrButton(231, left, y, 150, Component.translatable("pr.options.shaders"), b -> openShaders());
+        if (!PrGl.isOpenGlActive()) {
+            shadersBtn.active = false;
+            shadersBtn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+                Component.literal("Shaders require OpenGL. Switch Graphics API to OpenGL in Other... and restart.")));
+        }
+        addRenderableWidget(shadersBtn);
         addRenderableWidget(new PrButton(202, right, y, 150, Component.translatable("pr.options.quality"),
                 b -> open(PrSettingsScreen.Page.QUALITY)));
         y += 21;
@@ -112,8 +119,8 @@ public final class PrVideoSettingsScreen extends PrScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
         String version = "Pryzma " + ModList.get().getModContainerById(Pryzma.MODID)
                 .map(c -> c.getModInfo().getVersion().toString()).orElse("2.3.0");
         g.text(font, version, 2, height - 10, VERSION_COLOR);

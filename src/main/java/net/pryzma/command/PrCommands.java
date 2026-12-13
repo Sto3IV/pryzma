@@ -3,14 +3,19 @@ package net.pryzma.command;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.ArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+import java.util.function.Predicate;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.PermissionProviderCheck;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -20,6 +25,12 @@ import net.pryzma.world.PrPregenTask;
  * Command dispatcher for {@code /pryzma}.
  */
 public final class PrCommands {
+    private static final SuggestionProvider<CommandSourceStack> MODE_SUGGESTIONS = SuggestionProviders.serverOnly((server, ctx, builder) -> {
+        builder.suggest("full");
+        builder.suggest("lod");
+        return builder.buildFuture();
+    });
+
     private PrCommands() {
     }
 
@@ -28,34 +39,30 @@ public final class PrCommands {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        register(dispatcher, new PermissionProviderCheck<>(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)));
+    }
+
+    static void register(CommandDispatcher<CommandSourceStack> dispatcher, Predicate<CommandSourceStack> requirement) {
         LiteralArgumentBuilder<CommandSourceStack> root = literal("pryzma")
-                .requires(source -> source.getServer().isSingleplayer() || source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER));
+                .requires(requirement);
 
         // Subcommand: pregen
         root.then(literal("pregen")
                 // /pryzma pregen <radius> [mode]
-                .then(argument("radius", IntegerArgumentType.integer(1, 256))
-                        .then(argument("mode", StringArgumentType.word())
-                                .suggests((ctx, builder) -> {
-                                    builder.suggest("full");
-                                    builder.suggest("lod");
-                                    return builder.buildFuture();
-                                })
-                                .executes(ctx -> startPregen(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "radius"),
-                                        StringArgumentType.getString(ctx, "mode"))))
-                        .executes(ctx -> startPregen(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "radius"), "full")))
+                .then(argument("radius", IntegerArgument.integer(1, 256))
+                        .then(argument("mode", StringArgument.word())
+                                .suggests(MODE_SUGGESTIONS)
+                                .executes(ctx -> startPregen(ctx.getSource(), IntegerArgument.getInteger(ctx, "radius"),
+                                        StringArgument.getString(ctx, "mode"))))
+                        .executes(ctx -> startPregen(ctx.getSource(), IntegerArgument.getInteger(ctx, "radius"), "full")))
                 // /pryzma pregen start <radius> [mode]
                 .then(literal("start")
-                        .then(argument("radius", IntegerArgumentType.integer(1, 256))
-                                .then(argument("mode", StringArgumentType.word())
-                                        .suggests((ctx, builder) -> {
-                                            builder.suggest("full");
-                                            builder.suggest("lod");
-                                            return builder.buildFuture();
-                                        })
-                                        .executes(ctx -> startPregen(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "radius"),
-                                                StringArgumentType.getString(ctx, "mode"))))
-                                .executes(ctx -> startPregen(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "radius"), "full"))))
+                        .then(argument("radius", IntegerArgument.integer(1, 256))
+                                .then(argument("mode", StringArgument.word())
+                                        .suggests(MODE_SUGGESTIONS)
+                                        .executes(ctx -> startPregen(ctx.getSource(), IntegerArgument.getInteger(ctx, "radius"),
+                                                StringArgument.getString(ctx, "mode"))))
+                                .executes(ctx -> startPregen(ctx.getSource(), IntegerArgument.getInteger(ctx, "radius"), "full"))))
                 // /pryzma pregen stop
                 .then(literal("stop")
                         .executes(ctx -> stopPregen(ctx.getSource())))

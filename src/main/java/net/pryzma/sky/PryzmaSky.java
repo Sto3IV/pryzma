@@ -27,9 +27,9 @@ import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.SimpleTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.client.renderer.texture.TextureProvider2d;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
@@ -105,7 +105,8 @@ public final class PryzmaSky {
         }
         REGISTERED.clear();
         for (Identifier physical : wanted) {
-            textures.registerAndLoad(physical, new SimpleTexture(physical));
+            textures.registerProvider(physical, TextureProvider2d.INSTANCE);
+            textures.getTexture(physical);
             REGISTERED.add(physical);
         }
         data = d;
@@ -187,7 +188,7 @@ public final class PryzmaSky {
             if (textureLoc == null) {
                 continue;
             }
-            AbstractTexture texture = textureManager.getTexture(textureLoc);
+            TextureHandle texture = textureManager.getTexture(textureLoc);
             if (texture == null) {
                 continue;
             }
@@ -211,10 +212,10 @@ public final class PryzmaSky {
                     .writeTransform(new Matrix4f(modelViewStack), color);
 
             renderPass.pushDebugGroup(() -> "Pryzma custom sky: " + layer.texture);
-            renderPass.setPipeline(RenderSystem.getCompiledPipeline(layer.blend.pipeline()));
+            renderPass.setPipeline(RenderSystem.getCompiledPipeline(layer.blend.pipeline(), renderPass.activeSubpass()));
             RenderSystem.bindDefaultUniforms(renderPass);
             renderPass.setUniform("DynamicTransforms", dynamicTransforms);
-            renderPass.setUniform("Sampler0", texture.getTextureView(), texture.getSampler());
+            renderPass.setUniform("Sampler0", texture.textureView(), texture.sampler());
             renderPass.setVertexBuffer(0, vertexBuffer.slice());
             renderPass.setIndexBuffer(indexBuffer, autoIndices.type());
             renderPass.drawIndexed(36, 1, 0, 0, 0);

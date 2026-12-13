@@ -1,25 +1,25 @@
 package net.pryzma;
 
+import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterHudLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
-import net.neoforged.neoforge.client.event.RegisterSpriteSourcesEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
 import net.pryzma.command.PrCommands;
 import net.pryzma.world.PrPregenTask;
 import net.pryzma.core.PrReloadListener;
@@ -54,10 +54,10 @@ public final class PryzmaClient {
     static void register(IEventBus modBus, IEventBus gameBus) {
         modBus.addListener(AddClientReloadListenersEvent.class,
                 event -> event.addListener(Identifier.fromNamespaceAndPath("pryzma", "reload_listener"), new PrReloadListener()));
-        modBus.addListener(RegisterSpriteSourcesEvent.class, event -> {
-            event.register(PrCtmSpriteSource.ID, PrCtmSpriteSource.CODEC);
-            event.register(PrCitSpriteSource.ID, PrCitSpriteSource.CODEC);
-        });
+        modBus.addListener(RegisterEvent.class, event -> event.register(ClientRegistries.SPRITE_SOURCE_TYPE, helper -> {
+            helper.register(PrCtmSpriteSource.ID, PrCtmSpriteSource.CODEC);
+            helper.register(PrCitSpriteSource.ID, PrCitSpriteSource.CODEC);
+        }));
         modBus.addListener(RegisterRenderPipelinesEvent.class, PrSkyBlend::registerPipelines);
         modBus.addListener(ModelEvent.ModifyBakingResult.class, PryzmaCtm::onModifyBakingResult);
         modBus.addListener(ModelEvent.ModifyBakingResult.class, PrSmartLeaves::onModifyBakingResult);
@@ -73,7 +73,7 @@ public final class PryzmaClient {
             ShaderForgeHelpers.KEYLIST.forEach(event::register);
             ShaderForgeHelpers.KEYLIST.clear();
         });
-        modBus.addListener(RegisterGuiLayersEvent.class, event -> event.registerAboveAll(
+        modBus.addListener(RegisterHudLayersEvent.class, event -> event.registerAboveAll(
                 Identifier.fromNamespaceAndPath(Pryzma.MODID, "quick_info"), PrQuickInfo::render));
         gameBus.addListener(ViewportEvent.ComputeFov.class, PrZoom::onComputeFov);
         gameBus.addListener(ScreenEvent.Opening.class, PryzmaClient::onScreenOpening);
