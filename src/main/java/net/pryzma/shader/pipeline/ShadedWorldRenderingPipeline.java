@@ -811,7 +811,7 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 		net.pryzma.shader.layer.GbufferPrograms.runPhaseChangeNotifier();
 		if (!net.pryzma.shader.shadows.ShadowRenderingState.areShadowsCurrentlyBeingRendered()) {
 			net.pryzma.farlands.client.FarlandsClient client = net.pryzma.farlands.client.FarlandsClient.peek();
-			if (client != null) {
+			if (client != null && !client.isGbufferFallbackMode()) {
 				if (phase == WorldRenderingPhase.TERRAIN_SOLID) {
 					client.irisPhase(1);
 				} else if (phase == WorldRenderingPhase.TERRAIN_TRANSLUCENT) {
@@ -1347,6 +1347,10 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 	/** The program the pack provides for {@code id}, through the pack's fallback chain. */
 	public Optional<ProgramSource> resolveProgram(ProgramId id) {
 		return resolver.resolve(id);
+	}
+
+	public net.pryzma.shader.shaderpack.IdMap getIdMap() {
+		return pack.getIdMap();
 	}
 
 	/** Points the normals and specular samplers at the neutral maps of an untextured surface. */

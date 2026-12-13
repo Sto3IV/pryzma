@@ -52,6 +52,8 @@ public class BlendModeStorage {
 			originalBlend = new BlendMode(blendState.srcRgb, blendState.dstRgb, blendState.srcAlpha, blendState.dstAlpha);
 		}
 
+		blendLocked = false;
+
 		if (override == null) {
 			ShaderRenderSystem.disableBufferBlend(index);
 		} else {

@@ -166,6 +166,9 @@ public class TransformPatcher {
 								case VANILLA:
 									VanillaCoreTransformer.transform(transformer, tree, root, (VanillaParameters) parameters);
 									break;
+								case DH_TERRAIN:
+									DHTerrainTransformer.transform(transformer, tree, root, parameters);
+									break;
 								default:
 									throw new UnsupportedOperationException("Unknown patch type: " + parameters.patch);
 							}
@@ -341,8 +344,17 @@ public class TransformPatcher {
 	public static Map<PatchShaderType, String> patchDHTerrain(
 		String name, String vertex, String tessControl, String tessEval, String geometry, String fragment,
 		Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap, Set<String> textureOverrides) {
+		boolean hasInterStage = geometry != null || tessControl != null || tessEval != null;
 		return transform(name, vertex, geometry, tessControl, tessEval, fragment,
-			new DHParameters(Patch.DH_TERRAIN, textureMap, textureOverrides));
+			new DHParameters(Patch.DH_TERRAIN, textureMap, textureOverrides, false, hasInterStage));
+	}
+
+	public static Map<PatchShaderType, String> patchGbufferLod(
+		String name, String vertex, String tessControl, String tessEval, String geometry, String fragment,
+		Object2ObjectMap<Tri<String, TextureType, TextureStage>, String> textureMap, Set<String> textureOverrides) {
+		boolean hasInterStage = geometry != null || tessControl != null || tessEval != null;
+		return transform(name, vertex, geometry, tessControl, tessEval, fragment,
+			new DHParameters(Patch.DH_TERRAIN, textureMap, textureOverrides, true, hasInterStage));
 	}
 
 	public static Map<PatchShaderType, String> patchDHGeneric(

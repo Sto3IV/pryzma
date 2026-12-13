@@ -6,6 +6,9 @@ import net.pryzma.farlands.FarlandsSettings;
 import net.pryzma.PryzmaConfig;
 import net.pryzma.farlands.client.iris.IrisLodPath;
 import net.pryzma.farlands.client.iris.IrisState;
+import net.pryzma.farlands.client.iris.VulkanLodPath;
+import net.pryzma.shader.api.v0.ShaderApi;
+import net.pryzma.shader.gl.PrGl;
 import net.pryzma.farlands.gen.BaseColumnTerrain;
 import net.pryzma.farlands.gen.BiomeIds;
 import net.pryzma.farlands.gen.GenWorld;
@@ -132,7 +135,7 @@ public final class FarlandsClient {
       }
 
       try {
-         return new IrisLodPath();
+         return PrGl.isOpenGlActive() ? new IrisLodPath() : new VulkanLodPath();
       } catch (LinkageError | RuntimeException e) {
          Farlands.LOG.warn("Shader pack support unavailable", e);
          return null;
@@ -647,24 +650,45 @@ public final class FarlandsClient {
          }
 
          if (this.renderer.shaderMode() && this.shaderPath != null) {
+            IrisState.gbufferFallback = this.shaderPath.isGbufferFallback();
             this.shaderPath.frame(this.shaderNear, IrisState.far);
+         } else {
+            IrisState.gbufferFallback = false;
          }
 
          this.prepared = true;
       } else {
          IrisState.enabled = false;
+         IrisState.gbufferFallback = false;
       }
    }
 
    public void render(RenderPass pass) {
-      if (this.prepared && FarlandsSettings.enabled && !this.renderer.shaderMode()) {
+      if (this.prepared && FarlandsSettings.enabled && !this.renderer.shaderMode() && !isShaderPackActive()) {
          this.renderer.render(pass, !Minecraft.getInstance().gameRenderer.useImprovedTransparency());
       }
    }
 
    public void renderFluid(RenderPass pass) {
-      if (this.prepared && FarlandsSettings.enabled) {
+      if (this.prepared && FarlandsSettings.enabled && !this.renderer.shaderMode() && !isShaderPackActive()) {
          this.renderer.renderFluid(pass);
+      }
+   }
+
+   public boolean hasShaderDistantWork() {
+      return this.prepared && FarlandsSettings.enabled && this.renderer.shaderMode();
+   }
+
+   public boolean isGbufferFallbackMode() {
+      return this.prepared && FarlandsSettings.enabled && this.renderer.shaderMode()
+         && this.shaderPath != null && this.shaderPath.isGbufferFallback();
+   }
+
+   private static boolean isShaderPackActive() {
+      try {
+         return ShaderApi.getInstance().isShaderPackInUse();
+      } catch (LinkageError | RuntimeException e) {
+         return false;
       }
    }
 

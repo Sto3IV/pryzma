@@ -214,8 +214,8 @@ public abstract class MixinVulkanRenderPass implements VulkanRenderPassExt {
 		VulkanShaderProgram program = ext.pryzma$getShaderProgram();
 
 		if (program != null) {
-			if (program.isFullscreenPass()) {
-				// Fullscreen passes already opened the exact target VkRenderPass
+			if (program.isFullscreenPass() || program.isDhPass()) {
+				// Fullscreen and DH passes already opened the exact target VkRenderPass
 				return;
 			}
 			boolean isShadow = program.isShadowPass();

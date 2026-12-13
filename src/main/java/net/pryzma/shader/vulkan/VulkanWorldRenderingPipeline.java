@@ -568,6 +568,52 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 		return !destroyed && isRenderingWorld && isMainBound;
 	}
 
+	public boolean isDestroyed() {
+		return destroyed;
+	}
+
+	public Optional<ProgramSource> getDHTerrainShader() {
+		return resolver.resolve(ProgramId.DhTerrain);
+	}
+
+	public Optional<ProgramSource> getDHWaterShader() {
+		return resolver.resolve(ProgramId.DhWater);
+	}
+
+	public Optional<ProgramSource> resolveProgram(ProgramId id) {
+		return resolver.resolve(id);
+	}
+
+	public CustomUniforms getCustomUniforms() {
+		return customUniforms;
+	}
+
+	public ImmutableSet<Integer> getFlippedAfterPrepare() {
+		return flippedAfterPrepare;
+	}
+
+	public ImmutableSet<Integer> getFlippedAfterTranslucent() {
+		return flippedAfterTranslucent;
+	}
+
+	public boolean hasDistantSolidWork() {
+		if (destroyed) {
+			return false;
+		}
+		net.pryzma.farlands.client.FarlandsClient client = net.pryzma.farlands.client.FarlandsClient.peek();
+		return client != null && client.hasShaderDistantWork() && !client.isGbufferFallbackMode();
+	}
+
+	public void renderDistantSolid() {
+		if (destroyed) {
+			return;
+		}
+		net.pryzma.farlands.client.FarlandsClient client = net.pryzma.farlands.client.FarlandsClient.peek();
+		if (client != null) {
+			client.irisPhase(1);
+		}
+	}
+
 	public boolean skipAllRendering() {
 		return skipAllRendering;
 	}
@@ -835,6 +881,10 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 		renderTargets.invalidateAllMipmaps();
 		renderTargets.copyPreTranslucentDepth();
 		deferredStage.renderAll();
+		net.pryzma.farlands.client.FarlandsClient client = net.pryzma.farlands.client.FarlandsClient.peek();
+		if (client != null && !client.isGbufferFallbackMode()) {
+			client.irisPhase(2);
+		}
 	}
 
 	@Override

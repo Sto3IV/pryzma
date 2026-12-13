@@ -48,6 +48,7 @@ public final class VulkanTextureHelper implements AutoCloseable {
 	public final TextureViewAndSampler zeroSpecularPixel;
 	public final TextureViewAndSampler depthOneFallback;
 	public final TextureViewAndSampler depthOneCompareFallback;
+	public final TextureViewAndSampler depthZeroFallback;
 	public final TextureViewAndSampler noiseTexture;
 	private final VulkanGpuTexture proxyBackingTexture;
 
@@ -82,6 +83,19 @@ public final class VulkanTextureHelper implements AutoCloseable {
 		ownedResources.add(depthTex);
 		this.depthOneFallback = new TextureViewAndSampler(depthView, samplers.nearestClamp);
 		this.depthOneCompareFallback = new TextureViewAndSampler(depthView, samplers.shadowCompareNearest);
+
+		// Reverse-Z depth fallback: cleared to 0.0 so DepthTransformer's (1.0 - texture(...)) reads 1.0 (far plane / sky)
+		GpuTexture depthZeroTex = RenderSystem.getDevice().createTexture(
+			() -> "pryzma_vk_depth_zero_fallback",
+			GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_DST,
+			GpuFormat.D32_FLOAT,
+			1, 1, 1, 1
+		);
+		RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(depthZeroTex, 0.0);
+		VulkanDepthOnlyView depthZeroView = new VulkanDepthOnlyView(PrVk.device(), (VulkanGpuTexture) depthZeroTex);
+		ownedResources.add(depthZeroView);
+		ownedResources.add(depthZeroTex);
+		this.depthZeroFallback = new TextureViewAndSampler(depthZeroView, samplers.nearestClamp);
 
 		if (customNoiseTextureData != null) {
 			Supplier<TextureViewAndSampler> noiseSup = createCustomTexture("noisetex", customNoiseTextureData);
