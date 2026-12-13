@@ -48,6 +48,10 @@ final class IrisLodProgram {
    private final int microOffset;
    private final int worldYOffset;
    private final int clipDistance;
+   private final int lodClip;
+   private final int lodInvViewport;
+   private final int lodWaterEntityId;
+   private final int lodLavaEntityId;
 
    private IrisLodProgram(String name, boolean translucent, ProgramSource source, Map<PatchShaderType, String> code, ShadedWorldRenderingPipeline pipeline) {
       GL20C.glBindAttribLocation(this.id, 0, "vPosition");
@@ -103,6 +107,7 @@ final class IrisLodProgram {
       CommonUniforms.addDynamicUniforms(uniformBuilder, FogMode.PER_VERTEX);
       this.customUniforms.assignTo(uniformBuilder);
       BuiltinReplacementUniforms.addBuiltinReplacementUniforms(uniformBuilder);
+      net.pryzma.shader.uniforms.VanillaUniforms.addVanillaUniforms(uniformBuilder);
       pipeline.addGbufferOrShadowSamplers(
          samplerBuilder, imageBuilder, () -> translucent ? pipeline.getFlippedAfterTranslucent() : pipeline.getFlippedAfterPrepare(), false, false, true, false
       );
@@ -119,24 +124,43 @@ final class IrisLodProgram {
       this.microOffset = GL20C.glGetUniformLocation(this.id, "mircoOffset");
       this.worldYOffset = GL20C.glGetUniformLocation(this.id, "worldYOffset");
       this.clipDistance = GL20C.glGetUniformLocation(this.id, "clipDistance");
+      this.lodClip = GL20C.glGetUniformLocation(this.id, "pryzma_LodClip");
+      this.lodInvViewport = GL20C.glGetUniformLocation(this.id, "pryzma_LodInvViewport");
+      this.lodWaterEntityId = GL20C.glGetUniformLocation(this.id, "pryzma_LodWaterEntityId");
+      this.lodLavaEntityId = GL20C.glGetUniformLocation(this.id, "pryzma_LodLavaEntityId");
    }
 
    static IrisLodProgram create(String name, boolean translucent, ProgramSource source, ShadedWorldRenderingPipeline pipeline) {
-      Map<PatchShaderType, String> code = TransformPatcher.patchDHTerrain(
-         name,
-         (String)source.getVertexSource().orElseThrow(),
-         (String)source.getTessControlSource().orElse(null),
-         (String)source.getTessEvalSource().orElse(null),
-         (String)source.getGeometrySource().orElse(null),
-         (String)source.getFragmentSource().orElseThrow(),
-         pipeline.getTextureMap(),
-         pipeline.getTextureOverrides(TextureStage.GBUFFERS_AND_SHADOW)
-      );
+      return create(name, translucent, source, pipeline, false);
+   }
+
+   static IrisLodProgram create(String name, boolean translucent, ProgramSource source, ShadedWorldRenderingPipeline pipeline, boolean gbufferFallback) {
+      Map<PatchShaderType, String> code = gbufferFallback
+         ? TransformPatcher.patchGbufferLod(
+            name,
+            (String)source.getVertexSource().orElseThrow(),
+            (String)source.getTessControlSource().orElse(null),
+            (String)source.getTessEvalSource().orElse(null),
+            (String)source.getGeometrySource().orElse(null),
+            (String)source.getFragmentSource().orElseThrow(),
+            pipeline.getTextureMap(),
+            pipeline.getTextureOverrides(TextureStage.GBUFFERS_AND_SHADOW)
+         )
+         : TransformPatcher.patchDHTerrain(
+            name,
+            (String)source.getVertexSource().orElseThrow(),
+            (String)source.getTessControlSource().orElse(null),
+            (String)source.getTessEvalSource().orElse(null),
+            (String)source.getGeometrySource().orElse(null),
+            (String)source.getFragmentSource().orElseThrow(),
+            pipeline.getTextureMap(),
+            pipeline.getTextureOverrides(TextureStage.GBUFFERS_AND_SHADOW)
+         );
       return new IrisLodProgram(name, translucent, source, code, pipeline);
    }
 
    void bind() {
-      GL20C.glUseProgram(this.id);
+      com.mojang.renderpearl.backend.opengl.GlStateManager._glUseProgram(this.id);
       if (this.blend != null) {
          this.blend.apply();
       }
@@ -147,13 +171,13 @@ final class IrisLodProgram {
    }
 
    void unbind() {
-      GL20C.glUseProgram(0);
+      com.mojang.renderpearl.backend.opengl.GlStateManager._glUseProgram(0);
       ProgramUniforms.clearActiveUniforms();
       ProgramSamplers.clearActiveSamplers();
       BlendModeOverride.restore();
    }
 
-   void fill(Matrix4fc projection, Matrix4fc modelView, float nearPlane) {
+   void fill(Matrix4fc projection, Matrix4fc modelView, float nearPlane, float lodClipDist, int waterEntityId, int lavaEntityId, int vpWidth, int vpHeight) {
       matrix(this.modelView, modelView);
       matrix(this.modelViewInverse, modelView.invert(new Matrix4f()));
       matrix(this.projection, projection);
@@ -193,6 +217,22 @@ final class IrisLodProgram {
 
       if (this.clipDistance != -1) {
          GL20C.glUniform1f(this.clipDistance, nearPlane);
+      }
+
+      if (this.lodClip != -1) {
+         GL20C.glUniform1f(this.lodClip, lodClipDist);
+      }
+
+      if (this.lodInvViewport != -1) {
+         GL20C.glUniform2f(this.lodInvViewport, 1.0F / Math.max(1, vpWidth), 1.0F / Math.max(1, vpHeight));
+      }
+
+      if (this.lodWaterEntityId != -1) {
+         GL20C.glUniform1i(this.lodWaterEntityId, waterEntityId);
+      }
+
+      if (this.lodLavaEntityId != -1) {
+         GL20C.glUniform1i(this.lodLavaEntityId, lavaEntityId);
       }
 
       this.samplers.update();

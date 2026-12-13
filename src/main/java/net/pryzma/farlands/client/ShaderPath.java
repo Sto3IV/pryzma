@@ -5,6 +5,10 @@ import java.nio.ByteBuffer;
 public interface ShaderPath {
    boolean active();
 
+   default boolean isGbufferFallback() {
+      return false;
+   }
+
    void enabledChanged(boolean var1);
 
    void frame(float var1, float var2);
