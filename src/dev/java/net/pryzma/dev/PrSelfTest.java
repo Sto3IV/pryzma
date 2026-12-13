@@ -343,6 +343,44 @@ public final class PrSelfTest {
                     throw new IllegalStateException("shader pack " + arg + " did not load");
                 }
             }
+            case "shaderprofile" -> {
+                var packOpt = PryzmaShaders.getCurrentPack();
+                if (packOpt.isEmpty()) {
+                    throw new IllegalStateException("no shader pack loaded for shaderprofile " + arg);
+                }
+                final net.pryzma.shader.shaderpack.option.Profile[] found = new net.pryzma.shader.shaderpack.option.Profile[1];
+                packOpt.get().getMenuContainer().getProfiles().forEach((name, prof) -> {
+                    if (name.equalsIgnoreCase(arg)) {
+                        found[0] = prof;
+                    }
+                });
+                if (found[0] == null) {
+                    throw new IllegalArgumentException("shader profile not found: " + arg);
+                }
+                PryzmaShaders.queueDefaultShaderPackOptionValues();
+                PryzmaShaders.queueShaderPackOptionsFromProfile(found[0]);
+                PryzmaShaders.reload();
+                if (!PryzmaShaders.isPackInUseQuick()) {
+                    throw new IllegalStateException("shader pack failed to load with profile " + arg);
+                }
+                LOG.info("PRYZMA-SELFTEST shaderprofile applied: {} -> {}", arg, PryzmaShaders.getCurrentPack().map(p -> p.getProfileInfo()).orElse("none"));
+            }
+            case "shaderopt" -> {
+                PryzmaShaders.getShaderPackOptionQueue().put(a[1], a[2]);
+                PryzmaShaders.reload();
+                if (!PryzmaShaders.isPackInUseQuick()) {
+                    throw new IllegalStateException("shader pack failed to load with opt " + a[1] + "=" + a[2]);
+                }
+                LOG.info("PRYZMA-SELFTEST shaderopt applied: {}={} -> {}", a[1], a[2], PryzmaShaders.getCurrentPack().map(p -> p.getProfileInfo()).orElse("none"));
+            }
+            case "shaderreset" -> {
+                PryzmaShaders.resetShaderPackOptionsOnNextReload();
+                PryzmaShaders.reload();
+                if (!PryzmaShaders.isPackInUseQuick()) {
+                    throw new IllegalStateException("shader pack failed to load after reset");
+                }
+                LOG.info("PRYZMA-SELFTEST shaderreset applied -> {}", PryzmaShaders.getCurrentPack().map(p -> p.getProfileInfo()).orElse("none"));
+            }
             case "farlands" -> LOG.info("PRYZMA-SELFTEST farlands {}", FarlandsClient.peek() != null ? FarlandsClient.peek().debugLine() : "Farlands: null");
             case "shaderinfo" -> {
                 List<String> lines = new ArrayList<>();
