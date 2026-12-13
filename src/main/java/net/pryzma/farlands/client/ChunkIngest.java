@@ -88,7 +88,7 @@ public final class ChunkIngest {
          LevelChunkSection section = sections[s];
          if (section != null) {
             for (int q = 0; q < 64; q++) {
-               ids[(s - lowest) * 64 + q] = biomes.id(section.getNoiseBiome(q & 3, q >> 4, q >> 2 & 3));
+               ids[(s - lowest) * 64 + q] = biomes.id(section.getBiome((q & 3) << 2, (q >> 4) << 2, (q >> 2 & 3) << 2));
             }
          }
       }

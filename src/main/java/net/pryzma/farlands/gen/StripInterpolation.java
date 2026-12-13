@@ -3,7 +3,7 @@ package net.pryzma.farlands.gen;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
 import net.minecraft.world.level.levelgen.densityfunction.DfRewriteRule;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunctions.HolderHolder;
-import net.minecraft.world.level.levelgen.densityfunction.op.InterpolatedFunction;
+import net.minecraft.world.level.levelgen.densityfunction.op.upscale.UpscaleFunction;
 
 final class StripInterpolation implements DfRewriteRule {
    int cellXz;
@@ -19,9 +19,9 @@ final class StripInterpolation implements DfRewriteRule {
          current = (DensityFunction)holder.function().value();
       }
 
-      if (current instanceof InterpolatedFunction interpolated) {
-         this.record(interpolated.cellSizeXz(), interpolated.cellSizeY());
-         return this.rewrite(interpolated.input());
+      if (current instanceof UpscaleFunction upscale) {
+         this.record(Math.max(upscale.x().cellSize(), upscale.z().cellSize()), upscale.y().cellSize());
+         return this.rewrite(upscale.input());
       } else {
          return current.rewriteChildren(this);
       }

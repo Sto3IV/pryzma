@@ -16,7 +16,7 @@ import com.mojang.renderpearl.api.device.DeviceInfo;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.AddressMode;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
@@ -47,9 +47,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.DynamicGpuData;
 import net.minecraft.client.renderer.MappableRingBuffer;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.RenderPassLayouts;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.culling.Frustum;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
@@ -346,7 +348,10 @@ public final class LodRenderer {
             this.waterLayer = layer;
          }
 
-         boolean vanilla = layer && this.pipelineModified;
+         // In MC 26.4 vanilla ChunkSectionLayer.TRANSLUCENT uses vertex-pulling TerrainVertexBuffer
+         // (16-byte uvec4 texel buffer), incompatible with legacy 28-byte VBO vanillaWater quads.
+         // Always render Farlands water through FarlandsPipelines.WATER / WATER_MULTIDRAW.
+         boolean vanilla = false;
          if (vanilla != this.vanillaWater) {
             this.vanillaWaterFlag.set(vanilla);
             this.clearMeshes();
@@ -1308,8 +1313,8 @@ public final class LodRenderer {
 
    private void writeInfo(Matrix4fc view, int vanillaChunks, Vec3 camera) {
       this.infoRing.rotate();
-      AbstractTexture atlas = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
-      int mips = atlas.getTexture().getMipLevels();
+      TextureHandle atlas = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+      int mips = atlas.textureView().texture().getMipLevels();
       MappedView view2 = this.infoRing.currentBuffer().map(false, true);
 
       try {
@@ -1400,7 +1405,7 @@ public final class LodRenderer {
 
          int count = this.waterDraws.size();
          if (count != 0) {
-            GpuTexture atlas = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTexture();
+            GpuTexture atlas = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).textureView().texture();
             this.waterTerrain = RenderSystem.getDynamicUniforms().writeTerrainTransform(view, atlas.getWidth(0), atlas.getHeight(0));
             boolean batch = !this.vanillaWater && batchSupported(device);
             boolean singles = !batch;
@@ -1632,12 +1637,12 @@ public final class LodRenderer {
       }
    }
 
-   private void bindWater(RenderPass pass, Minecraft mc, AbstractTexture atlas, AutoStorageIndexBuffer indices, RenderPipeline pipeline) {
+   private void bindWater(RenderPass pass, Minecraft mc, TextureHandle atlas, AutoStorageIndexBuffer indices, RenderPipeline pipeline) {
       RenderSystem.bindDefaultUniforms(pass);
-      pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+      pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
       pass.setUniform("FarlandsInfo", this.infoRing.currentBuffer());
       pass.setUniform("TerrainUniform", this.waterTerrain);
-      pass.setUniform("Sampler0", atlas.getTextureView(), this.atlasSampler);
+      pass.setUniform("Sampler0", atlas.textureView(), this.atlasSampler);
       pass.setUniform("Sampler2", mc.gameRenderer.lightmap(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
       pass.setUniform("FarlandsWaterSprites", this.waterSpriteBuffer);
       pass.setIndexBuffer(indices.getBuffer(), indices.type());
@@ -1688,14 +1693,14 @@ public final class LodRenderer {
    private void renderWater(RenderPass pass) {
       if (!this.shaderMode && !this.waterDraws.isEmpty() && this.world != null && this.waterTerrain != null) {
          Minecraft mc = Minecraft.getInstance();
-         AbstractTexture atlas = mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+         TextureHandle atlas = mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
          AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
          pass.pushDebugGroup(() -> "Farlands water");
          if (this.vanillaWater) {
             RenderSystem.bindDefaultUniforms(pass);
-            pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.TRANSLUCENT_TERRAIN));
+            pass.setPipeline(RenderSystem.getCompiledPipeline(ChunkSectionLayer.TRANSLUCENT.pipeline(false, false, false, false, null, false), pass.activeSubpass()));
             pass.setUniform("TerrainUniform", this.waterTerrain);
-            pass.setUniform("Sampler0", atlas.getTextureView(), this.atlasSampler);
+            pass.setUniform("Sampler0", atlas.textureView(), this.atlasSampler);
             pass.setUniform("Sampler2", mc.gameRenderer.lightmap(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             pass.setIndexBuffer(indices.getBuffer(), indices.type());
 
@@ -1765,13 +1770,13 @@ public final class LodRenderer {
       }
 
       this.pipelineSeen = false;
-      this.plainTranslucent = RenderSystem.getCompiledPipelineNullable(RenderPipelines.TRANSLUCENT_TERRAIN);
+      this.plainTranslucent = RenderSystem.getCompiledPipelineNullable(ChunkSectionLayer.TRANSLUCENT.pipeline(false, false, false, false, null, false), RenderPassLayouts.COLOR_DEPTH.subpass(0));
    }
 
    private void observePipelines() {
       CompiledRenderPipeline plain = this.plainTranslucent;
       if (plain != null) {
-         CompiledRenderPipeline now = RenderSystem.getCompiledPipelineNullable(RenderPipelines.TRANSLUCENT_TERRAIN);
+         CompiledRenderPipeline now = RenderSystem.getCompiledPipelineNullable(ChunkSectionLayer.TRANSLUCENT.pipeline(false, false, false, false, null, false), RenderPassLayouts.COLOR_DEPTH.subpass(0));
          this.pipelineObserved = now != null && now != plain;
          this.pipelineSeen = true;
       }
@@ -1785,10 +1790,10 @@ public final class LodRenderer {
          this.lateFluid = false;
          if (!this.shaderMode && !this.clipped.isEmpty() && this.world != null) {
             Minecraft mc = Minecraft.getInstance();
-            AbstractTexture atlas = mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+            TextureHandle atlas = mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
             pass.pushDebugGroup(() -> "Farlands fluid");
             RenderSystem.bindDefaultUniforms(pass);
-            pass.setPipeline(RenderSystem.getCompiledPipeline(FarlandsPipelines.FLUID_CLIP));
+            pass.setPipeline(RenderSystem.getCompiledPipeline(FarlandsPipelines.FLUID_CLIP, pass.activeSubpass()));
             this.bind(pass, mc, atlas, RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS), true);
             this.drawList(pass, this.clipped, 1);
             this.drawList(pass, this.clipped, 2);
@@ -1801,18 +1806,18 @@ public final class LodRenderer {
       this.lateFluid = late;
       if (!this.shaderMode && (!this.draws.isEmpty() || !this.clipped.isEmpty()) && this.world != null) {
          Minecraft mc = Minecraft.getInstance();
-         AbstractTexture atlas = mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+         TextureHandle atlas = mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
          pass.pushDebugGroup(() -> "Farlands");
          RenderSystem.bindDefaultUniforms(pass);
          AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
          if (!this.draws.isEmpty()) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(FarlandsPipelines.TERRAIN));
+            pass.setPipeline(RenderSystem.getCompiledPipeline(FarlandsPipelines.TERRAIN, pass.activeSubpass()));
             this.bind(pass, mc, atlas, indices, false);
             this.drawList(pass, this.draws, 0);
          }
 
          if (!this.clipped.isEmpty()) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(FarlandsPipelines.TERRAIN_CLIP));
+            pass.setPipeline(RenderSystem.getCompiledPipeline(FarlandsPipelines.TERRAIN_CLIP, pass.activeSubpass()));
             this.bind(pass, mc, atlas, indices, true);
             this.drawList(pass, this.clipped, 0);
          }
@@ -1821,13 +1826,13 @@ public final class LodRenderer {
 
          for (int part = 1; part <= 2; part++) {
             if (!this.draws.isEmpty()) {
-               pass.setPipeline(RenderSystem.getCompiledPipeline(FarlandsPipelines.FLUID));
+               pass.setPipeline(RenderSystem.getCompiledPipeline(FarlandsPipelines.FLUID, pass.activeSubpass()));
                this.bind(pass, mc, atlas, indices, false);
                this.drawList(pass, this.draws, part);
             }
 
             if (!this.clipped.isEmpty() && !late) {
-               pass.setPipeline(RenderSystem.getCompiledPipeline(FarlandsPipelines.FLUID_CLIP));
+               pass.setPipeline(RenderSystem.getCompiledPipeline(FarlandsPipelines.FLUID_CLIP, pass.activeSubpass()));
                this.bind(pass, mc, atlas, indices, true);
                this.drawList(pass, this.clipped, part);
             }
@@ -1837,9 +1842,9 @@ public final class LodRenderer {
       }
    }
 
-   private void bind(RenderPass pass, Minecraft mc, AbstractTexture atlas, AutoStorageIndexBuffer indices, boolean clip) {
+   private void bind(RenderPass pass, Minecraft mc, TextureHandle atlas, AutoStorageIndexBuffer indices, boolean clip) {
       RenderSystem.bindDefaultUniforms(pass);
-      pass.setUniform("Sampler0", atlas.getTextureView(), this.atlasSampler);
+      pass.setUniform("Sampler0", atlas.textureView(), this.atlasSampler);
       pass.setUniform("Sampler2", mc.gameRenderer.lightmap(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
       pass.setUniform("FarlandsInfo", this.infoRing.currentBuffer());
       pass.setUniform("FarlandsTiles", this.tileRing.currentBuffer());
@@ -2078,7 +2083,7 @@ public final class LodRenderer {
       }
    }
 
-   private void drawCompact(RenderPass pass, Minecraft mc, AbstractTexture atlas, AutoStorageIndexBuffer indices) {
+   private void drawCompact(RenderPass pass, Minecraft mc, TextureHandle atlas, AutoStorageIndexBuffer indices) {
       if (!this.compactArenas.isEmpty() && this.compactInstances != null && this.compactCommands != null) {
          int max = RenderSystem.getDevice().getDeviceInfo().limits().maxDrawIndirectDrawCount();
          int bound = -1;
@@ -2086,9 +2091,9 @@ public final class LodRenderer {
          for (int i = 0; i < this.compactArenas.size(); i++) {
             int clip = i >= this.compactSplit ? 1 : 0;
             if (bound != clip) {
-               pass.setPipeline(RenderSystem.getCompiledPipeline(clip == 1 ? FarlandsPipelines.TERRAIN_COMPACT_CLIP : FarlandsPipelines.TERRAIN_COMPACT));
+               pass.setPipeline(RenderSystem.getCompiledPipeline(clip == 1 ? FarlandsPipelines.TERRAIN_COMPACT_CLIP : FarlandsPipelines.TERRAIN_COMPACT, pass.activeSubpass()));
                RenderSystem.bindDefaultUniforms(pass);
-               pass.setUniform("Sampler0", atlas.getTextureView(), this.atlasSampler);
+               pass.setUniform("Sampler0", atlas.textureView(), this.atlasSampler);
                pass.setUniform("Sampler2", mc.gameRenderer.lightmap(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
                pass.setUniform("FarlandsInfo", this.infoRing.currentBuffer());
                pass.setUniform("FarlandsSprites", this.spriteBuffer);

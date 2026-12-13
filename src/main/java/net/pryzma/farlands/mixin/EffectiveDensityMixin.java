@@ -10,11 +10,12 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 @Mixin(value = NoiseBasedChunkGenerator.class, priority = 2000)
 public abstract class EffectiveDensityMixin {
    @ModifyArg(
-      method = "doFill",
+      method = "createNoiseChunk",
       at = @At(
          value = "INVOKE",
-         target = "Lnet/minecraft/world/level/levelgen/densityfunction/DensitySamplerSet;get(Lnet/minecraft/world/level/levelgen/densityfunction/DensityFunction;)Lnet/minecraft/world/level/levelgen/densityfunction/DensitySampler$Bound;"
+         target = "Lnet/minecraft/world/level/levelgen/NoiseChunk;<init>(Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/levelgen/densityfunction/DensityVolume;Lnet/minecraft/util/context/ContextMap;Lnet/minecraft/world/level/levelgen/densityfunction/DensityFunction;Lnet/minecraft/world/level/levelgen/Aquifer$Config;Lnet/minecraft/world/level/levelgen/Aquifer$FluidPicker;)V"
       ),
+      index = 3,
       require = 0
    )
    private DensityFunction prFarlands$effectiveDensity(DensityFunction density) {

@@ -1,5 +1,7 @@
 package net.pryzma.farlands.neoforge;
 
+import net.minecraft.client.core.registries.ClientRegistries;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.fog.environment.AtmosphericFogEnvironment;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -11,10 +13,10 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.PrepareRenderBuffersEvent;
 import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
-import net.neoforged.neoforge.client.event.RegisterSpriteSourcesEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.TextureAtlasStitchedEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -90,18 +92,18 @@ public final class FarlandsEvents {
     }
 
     private static void onPipelines(RegisterRenderPipelinesEvent event) {
-        event.registerPipeline(FarlandsPipelines.TERRAIN);
-        event.registerPipeline(FarlandsPipelines.TERRAIN_CLIP);
-        event.registerPipeline(FarlandsPipelines.FLUID);
-        event.registerPipeline(FarlandsPipelines.FLUID_CLIP);
-        event.registerPipeline(FarlandsPipelines.WATER);
-        event.registerPipeline(FarlandsPipelines.WATER_MULTIDRAW);
-        event.registerPipeline(FarlandsPipelines.TERRAIN_COMPACT);
-        event.registerPipeline(FarlandsPipelines.TERRAIN_COMPACT_CLIP);
+        event.registerStaticPipeline(FarlandsPipelines.TERRAIN, RenderPassLayouts.COLOR_DEPTH);
+        event.registerStaticPipeline(FarlandsPipelines.TERRAIN_CLIP, RenderPassLayouts.COLOR_DEPTH);
+        event.registerStaticPipeline(FarlandsPipelines.FLUID, RenderPassLayouts.COLOR_DEPTH);
+        event.registerStaticPipeline(FarlandsPipelines.FLUID_CLIP, RenderPassLayouts.COLOR_DEPTH);
+        event.registerStaticPipeline(FarlandsPipelines.WATER, RenderPassLayouts.COLOR_DEPTH);
+        event.registerStaticPipeline(FarlandsPipelines.WATER_MULTIDRAW, RenderPassLayouts.COLOR_DEPTH);
+        event.registerStaticPipeline(FarlandsPipelines.TERRAIN_COMPACT, RenderPassLayouts.COLOR_DEPTH);
+        event.registerStaticPipeline(FarlandsPipelines.TERRAIN_COMPACT_CLIP, RenderPassLayouts.COLOR_DEPTH);
     }
 
-    private static void onSpriteSources(RegisterSpriteSourcesEvent event) {
-        event.register(TiledWaterSource.TYPE, TiledWaterSource.CODEC);
+    private static void onSpriteSources(RegisterEvent event) {
+        event.register(ClientRegistries.SPRITE_SOURCE_TYPE, helper -> helper.register(TiledWaterSource.TYPE, TiledWaterSource.CODEC));
     }
 
     private static void onAtlas(TextureAtlasStitchedEvent event) {

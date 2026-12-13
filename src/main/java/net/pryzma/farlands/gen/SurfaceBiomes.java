@@ -4,7 +4,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.context.ContextMap;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.levelgen.Beardifier;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
 public final class SurfaceBiomes {
    private final DensityBufferPool pool = new DensityBufferPool(16);
    private final Bound estimate;
-   private final BiomeResolver resolver;
+   private final NoiseBiomeResolver resolver;
    private final int minQuart;
    private final int maxQuart;
 

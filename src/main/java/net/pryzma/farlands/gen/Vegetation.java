@@ -63,7 +63,6 @@ import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
 import net.minecraft.world.level.levelgen.RandomSupport;
 import net.minecraft.world.level.levelgen.VerticalAnchor;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
 import net.minecraft.world.level.levelgen.GenerationStep.Decoration;
@@ -112,7 +111,7 @@ public final class Vegetation {
    private final BlockState defaultBlock;
    private final Map<PlacedFeature, AtomicInteger> failures = new ConcurrentHashMap<>();
    private final Map<PlacedFeature, Vegetation.FeatureInfo> infos = new ConcurrentHashMap<>();
-   private final WorldGenerationContext heightContext;
+   private final VerticalAnchor.Context heightContext;
    private final Slots<LodGenLevel> levels;
    private final Slots<BlockState[]> windows = new Slots<>(() -> new BlockState[96]);
    private final Map<Long, List<Vegetation.StartRecipe>> structureStarts = new ConcurrentHashMap<>();
@@ -157,12 +156,12 @@ public final class Vegetation {
       this.sourceBiomes = generator.getBiomeSource().possibleBiomes();
       this.defaultBlock = defaultBlock;
       this.levels = new Slots<>(() -> new LodGenLevel(world, defaultBlock));
-      this.heightContext = new WorldGenerationContext(generator, world.level);
+      this.heightContext = VerticalAnchor.Context.from(generator, world.level);
       this.structuresByStep = world.registries
          .lookupOrThrow(Registries.STRUCTURE)
          .stream()
          .collect(Collectors.groupingBy(structure -> structure.step().ordinal()));
-      this.pieceContext = world.templates == null ? null : new StructurePieceSerializationContext(Empty.INSTANCE, world.registries, world.templates);
+      this.pieceContext = world.templates == null ? null : new StructurePieceSerializationContext(world.registries, world.templates);
    }
 
    private static boolean concurrentTemplates() {
@@ -960,8 +959,8 @@ public final class Vegetation {
             return null;
          }
 
-         StructureStart start = StructureStart.loadStaticStart(context, tag.copy(), this.world.seed);
-         return start != null && start.isValid() ? start : null;
+         StructureStart start = StructureStart.load(context, tag.copy(), this.world.seed, recipe.structure);
+         return start != null && !start.getPieces().isEmpty() ? start : null;
       } catch (Throwable e) {
          rethrowFatal(e);
          return null;
@@ -1067,16 +1066,15 @@ public final class Vegetation {
             this.world.templates,
             state.getLevelSeed(),
             new ChunkPos(cx, cz),
-            0,
             this.world.level,
             structure.biomes()::contains
          )
       );
-      if (start.isValid() && !start.getPieces().isEmpty()) {
+      if (start != null && !start.getPieces().isEmpty()) {
          START_SHARED.putIfAbsent(structure.getClass(), sharedState(start));
       }
 
-      return start.isValid() ? start : null;
+      return start != null && !start.getPieces().isEmpty() ? start : null;
    }
 
    private LodTile bake(LodGenLevel gen, LodTile tile, int originX, int originZ, int step, boolean[] touched) {
@@ -1272,11 +1270,13 @@ public final class Vegetation {
    }
 
    private static final class StartRecipe {
+      final Structure structure;
       final BoundingBox box;
       private @Nullable StructureStart origin;
       private @Nullable CompoundTag tag;
 
       StartRecipe(StructureStart origin) {
+         this.structure = origin.getStructure();
          this.origin = origin;
          this.box = origin.getBoundingBox();
       }

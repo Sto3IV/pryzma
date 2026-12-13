@@ -9,7 +9,7 @@ import net.minecraft.world.level.levelgen.densityfunction.DfRewriteRule;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunctions.HolderHolder;
 import net.minecraft.world.level.levelgen.densityfunction.generator.NoiseFunction;
 import net.minecraft.world.level.levelgen.densityfunction.op.BinaryFunction;
-import net.minecraft.world.level.levelgen.densityfunction.op.InterpolatedFunction;
+import net.minecraft.world.level.levelgen.densityfunction.op.upscale.UpscaleFunction;
 import net.minecraft.world.level.levelgen.densityfunction.op.RangeChoiceFunction;
 import net.minecraft.world.level.levelgen.densityfunction.op.SplineFunction;
 import net.minecraft.world.level.levelgen.densityfunction.op.BinaryFunction.Type;
@@ -52,7 +52,7 @@ final class StripCaves implements DfRewriteRule {
 
    public DensityFunction rewrite(DensityFunction function) {
       DensityFunction current = unwrap(function);
-      if (this.outside && current instanceof InterpolatedFunction) {
+      if (this.outside && current instanceof UpscaleFunction) {
          return function;
       }
 

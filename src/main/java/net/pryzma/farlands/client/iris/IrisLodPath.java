@@ -1,6 +1,6 @@
 package net.pryzma.farlands.client.iris;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import net.pryzma.shader.gl.PrGl;
 import net.pryzma.farlands.Farlands;
 import net.pryzma.farlands.client.ShaderPath;
 import java.nio.ByteBuffer;
@@ -274,29 +274,29 @@ public final class IrisLodPath implements ShaderPath {
       GlFramebuffer target = fluid ? this.fluidTarget : this.solidTarget;
       target.addDepthAttachmentBypass(this.depth.getTextureId());
       target.bind();
-      GlStateManager._viewport(0, 0, this.width, this.height);
-      GlStateManager._enableDepthTest();
-      GlStateManager._depthFunc(reverse ? 518 : 515);
-      GlStateManager._depthMask(true);
+      PrGl._viewport(0, 0, this.width, this.height);
+      PrGl._enableDepthTest();
+      PrGl._depthFunc(reverse ? 518 : 515);
+      PrGl._depthMask(true);
 
       for (int i = 0; i < 8; i++) {
-         GlStateManager._colorMask(i, 15);
+         PrGl._colorMask(i, 15);
          if (fluid) {
-            GlStateManager._enableBlend(i);
+            PrGl._enableBlend(i);
          } else {
-            GlStateManager._disableBlend(i);
+            PrGl._disableBlend(i);
          }
       }
 
       if (fluid) {
-         GlStateManager._blendFuncSeparate(770, 771, 1, 771);
+         PrGl._blendFuncSeparate(770, 771, 1, 771);
       }
 
       if (!fluid) {
          GL30C.glClearBufferfv(6145, 0, DEPTH_CLEAR_ZERO);
-         GlStateManager._enableCull();
+         PrGl._enableCull();
       } else {
-         GlStateManager._disableCull();
+         PrGl._disableCull();
       }
 
       IrisLodProgram program = fluid ? this.fluidProgram : this.solidProgram;
@@ -309,8 +309,8 @@ public final class IrisLodPath implements ShaderPath {
       if (quads > 0) {
          IrisLodProgram program = fluid ? this.fluidProgram : this.solidProgram;
          program.modelOffset(x, y, z);
-         GlStateManager._glBindVertexArray(vao);
-         GlStateManager._glBindBuffer(34963, this.indexBuffer);
+         PrGl._glBindVertexArray(vao);
+         PrGl._glBindBuffer(34963, this.indexBuffer);
          GL32C.glDrawElementsBaseVertex(4, quads * 6, 5125, 0L, firstQuad * 4);
       }
    }
@@ -319,7 +319,7 @@ public final class IrisLodPath implements ShaderPath {
    public void end(boolean fluid) {
       IrisLodProgram program = fluid ? this.fluidProgram : this.solidProgram;
       program.unbind();
-      GlStateManager._glBindVertexArray(0);
+      PrGl._glBindVertexArray(0);
       if (!fluid && this.depth != null && this.depthNoTranslucent != null) {
          GL43C.glCopyImageSubData(
             this.depth.getTextureId(), 3553, 0, 0, 0, 0, this.depthNoTranslucent.getTextureId(), 3553, 0, 0, 0, 0, this.width, this.height, 1
@@ -327,8 +327,8 @@ public final class IrisLodPath implements ShaderPath {
       }
 
       this.restoreState();
-      GlStateManager._glBindFramebuffer(36009, this.previousDraw);
-      GlStateManager._glBindFramebuffer(36008, this.previousRead);
+      PrGl._glBindFramebuffer(36009, this.previousDraw);
+      PrGl._glBindFramebuffer(36008, this.previousRead);
    }
 
    @Override
@@ -340,17 +340,17 @@ public final class IrisLodPath implements ShaderPath {
          boolean mask = GL11C.glGetBoolean(2930);
          this.solidTarget.addDepthAttachmentBypass(this.depth.getTextureId());
          this.solidTarget.bind();
-         GlStateManager._depthMask(true);
+         PrGl._depthMask(true);
          GL30C.glClearBufferfv(6145, 0, DEPTH_CLEAR_ZERO);
-         GlStateManager._depthMask(mask);
+         PrGl._depthMask(mask);
          if (this.depthNoTranslucent != null) {
             GL43C.glCopyImageSubData(
                this.depth.getTextureId(), 3553, 0, 0, 0, 0, this.depthNoTranslucent.getTextureId(), 3553, 0, 0, 0, 0, this.width, this.height, 1
             );
          }
 
-         GlStateManager._glBindFramebuffer(36009, draw);
-         GlStateManager._glBindFramebuffer(36008, read);
+         PrGl._glBindFramebuffer(36009, draw);
+         PrGl._glBindFramebuffer(36008, read);
       }
    }
 
@@ -398,38 +398,38 @@ public final class IrisLodPath implements ShaderPath {
    }
 
    private void restoreState() {
-      GlStateManager._glUseProgram(this.savedProgram);
-      GlStateManager._glBindVertexArray(this.savedVao);
-      GlStateManager._glBindBuffer(34962, this.savedArrayBuffer);
-      GlStateManager._viewport(this.savedViewport[0], this.savedViewport[1], this.savedViewport[2], this.savedViewport[3]);
+      PrGl._glUseProgram(this.savedProgram);
+      PrGl._glBindVertexArray(this.savedVao);
+      PrGl._glBindBuffer(34962, this.savedArrayBuffer);
+      PrGl._viewport(this.savedViewport[0], this.savedViewport[1], this.savedViewport[2], this.savedViewport[3]);
       if (this.savedDepthTest) {
-         GlStateManager._enableDepthTest();
+         PrGl._enableDepthTest();
       } else {
-         GlStateManager._disableDepthTest();
+         PrGl._disableDepthTest();
       }
 
-      GlStateManager._depthFunc(this.savedDepthFunc);
-      GlStateManager._depthMask(this.savedDepthMask);
+      PrGl._depthFunc(this.savedDepthFunc);
+      PrGl._depthMask(this.savedDepthMask);
       if (this.savedCull) {
-         GlStateManager._enableCull();
+         PrGl._enableCull();
       } else {
-         GlStateManager._disableCull();
+         PrGl._disableCull();
       }
 
-      GlStateManager._blendFuncSeparate(this.savedBlendFunc[0], this.savedBlendFunc[1], this.savedBlendFunc[2], this.savedBlendFunc[3]);
+      PrGl._blendFuncSeparate(this.savedBlendFunc[0], this.savedBlendFunc[1], this.savedBlendFunc[2], this.savedBlendFunc[3]);
 
       for (int i = 0; i < 8; i++) {
          if (this.savedBlend[i]) {
-            GlStateManager._enableBlend(i);
+            PrGl._enableBlend(i);
          } else {
-            GlStateManager._disableBlend(i);
+            PrGl._disableBlend(i);
          }
 
          int mask = (this.savedColorMask[i][0] ? 1 : 0)
             | (this.savedColorMask[i][1] ? 2 : 0)
             | (this.savedColorMask[i][2] ? 4 : 0)
             | (this.savedColorMask[i][3] ? 8 : 0);
-         GlStateManager._colorMask(i, mask);
+         PrGl._colorMask(i, mask);
       }
    }
 

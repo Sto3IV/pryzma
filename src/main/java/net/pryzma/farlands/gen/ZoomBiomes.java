@@ -5,17 +5,17 @@ import net.minecraft.core.Holder;
 import net.minecraft.util.LinearCongruentialGenerator;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
-import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 
 final class ZoomBiomes extends BiomeManager {
    private static final int BITS = 9;
    private static final int SLOTS = 512;
-   private final BiomeResolver resolver;
+   private final NoiseBiomeResolver resolver;
    private final long seed;
    private final long[] keys = new long[512];
    private final double[] fiddles = new double[12288];
 
-   ZoomBiomes(BiomeResolver resolver, long seed) {
+   ZoomBiomes(NoiseBiomeResolver resolver, long seed) {
       super(resolver, seed);
       this.resolver = resolver;
       this.seed = seed;

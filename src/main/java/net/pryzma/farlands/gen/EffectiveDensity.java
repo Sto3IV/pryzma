@@ -1,15 +1,7 @@
 package net.pryzma.farlands.gen;
 
 import net.pryzma.farlands.Farlands;
-import net.pryzma.farlands.mixin.NoiseColumnInvoker;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.chunk.ProtoChunk;
-import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
-import net.minecraft.world.level.levelgen.NoiseChunk;
-import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
-import net.minecraft.world.level.levelgen.NoiseSettings;
-import net.minecraft.world.level.levelgen.blending.Blender;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
 
 public final class EffectiveDensity {
@@ -30,30 +22,7 @@ public final class EffectiveDensity {
       CAPTURE.set(slot);
 
       try {
-         ProtoChunk chunk = new ProtoChunk(new ChunkPos(0, 0), UpgradeData.EMPTY, world.level, world.palettes, null);
-         NoiseSettings noise = ((NoiseGeneratorSettings)generator.generatorSettings().value())
-            .noiseSettings()
-            .clampToHeightAccessor(chunk.getHeightAccessorForGeneration());
-         NoiseColumnInvoker invoker = (NoiseColumnInvoker)generator;
-         NoiseChunk noiseChunk = invoker.prFarlands$createNoiseChunk(chunk, world.structures, Blender.empty(), world.randomState, noise);
-
-         try {
-            invoker.prFarlands$doFill(noiseChunk, chunk);
-         } catch (Throwable var16) {
-            if (noiseChunk != null) {
-               try {
-                  noiseChunk.close();
-               } catch (Throwable var15) {
-                  var16.addSuppressed(var15);
-               }
-            }
-
-            throw var16;
-         }
-
-         if (noiseChunk != null) {
-            noiseChunk.close();
-         }
+         generator.getBaseColumn(0, 0, world.level, world.randomState);
       } catch (RuntimeException | LinkageError e) {
          Farlands.LOG.warn("Generator density capture failed", e);
          return fallback;

@@ -76,7 +76,7 @@ final class LevelStub {
       GenWorld world;
 
       private ServerStub() {
-         super(null, null, null, null, Optional.empty(), Proxy.NO_PROXY, null, null, null, false, null);
+         super(null, null, null, null, Optional.empty(), Proxy.NO_PROXY, null, null, null, false, null, 0L);
       }
 
       public StructureTemplateManager getStructureTemplateManager() {
@@ -158,7 +158,7 @@ final class LevelStub {
       LevelStub.ServerStub server;
 
       private WorldLevel() {
-         super(null, null, null, null, null, null, false, 0L, null, false);
+         super(null, null, null, null, null, null, null, false);
       }
 
       public long getSeed() {

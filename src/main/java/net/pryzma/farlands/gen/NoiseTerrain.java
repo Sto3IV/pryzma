@@ -48,6 +48,7 @@ import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.biome.Climate.ParameterList;
 import net.minecraft.world.level.biome.Climate.Sampler;
 import net.minecraft.world.level.biome.Climate.TargetPoint;
@@ -60,7 +61,7 @@ import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 import net.minecraft.world.level.levelgen.NoiseSettings;
 import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
+import net.minecraft.world.level.levelgen.VerticalAnchor;
 import net.minecraft.world.level.levelgen.densityfunction.DensityBufferPool;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
 import net.minecraft.world.level.levelgen.densityfunction.DensitySamplerSet;
@@ -69,7 +70,7 @@ import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.densityfunction.ScopedDensityBuffer;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunctions.HolderHolder;
 import net.minecraft.world.level.levelgen.densityfunction.DensitySampler.Bound;
-import net.minecraft.world.level.levelgen.densityfunction.op.InterpolatedFunction;
+import net.minecraft.world.level.levelgen.densityfunction.op.upscale.UpscaleFunction;
 import net.minecraft.world.level.levelgen.material.MaterialRuleContext;
 import net.minecraft.world.level.levelgen.material.rule.MaterialRule;
 import net.minecraft.world.level.levelgen.material.rule.RuleEvaluator;
@@ -119,7 +120,7 @@ public final class NoiseTerrain implements TerrainSource {
    private final BlockState defaultBlock;
    private final BlockState defaultFluid;
    private final MaterialRule materialRule;
-   private final WorldGenerationContext generationContext;
+   private final VerticalAnchor.Context generationContext;
    private final Set<Holder<Biome>> possibleBiomes;
    private final long zoomSeed;
    private final BiomeIds biomeIds;
@@ -159,7 +160,7 @@ public final class NoiseTerrain implements TerrainSource {
       this.minY = noise.minY();
       this.maxY = noise.minY() + noise.height();
       this.seaLevel = settings.seaLevel();
-      this.defaultBlock = settings.defaultBlock();
+      this.defaultBlock = Blocks.STONE.defaultBlockState();
       this.defaultFluid = settings.defaultFluid();
       this.materialRule = (MaterialRule)settings.materialRule().value();
       this.exactDensity = EffectiveDensity.of(generator, world, settings.noiseRouter().finalDensity());
@@ -174,7 +175,7 @@ public final class NoiseTerrain implements TerrainSource {
       this.surfaceEstimate = new StripInterpolation().rewrite(settings.noiseRouter().chunkSurfaceLevel());
       Interval surfaceRange = this.surfaceEstimate.range();
       this.surfaceKnown = !surfaceRange.isNaI() && surfaceRange.max() > surfaceRange.min();
-      this.generationContext = new WorldGenerationContext(generator, world.level);
+      this.generationContext = VerticalAnchor.Context.from(generator, world.level);
       this.possibleBiomes = this.biomeSource.possibleBiomes();
       Carving carving = new Carving(generator, this.generationContext, world.seed, this.possibleBiomes);
       this.carving = carving.active() ? carving : null;
@@ -186,16 +187,16 @@ public final class NoiseTerrain implements TerrainSource {
          && flat(router.continents())
          && flat(router.erosion())
          && flat(router.ridges());
-      DensityFunction surfaceLevel = this.randomState.surfaceSystem().preliminarySurfaceFunction();
+      DensityFunction surfaceLevel = this.randomState.materialSystem().preliminarySurfaceFunction();
 
       while (surfaceLevel instanceof HolderHolder) {
          HolderHolder holder = (HolderHolder)surfaceLevel;
          surfaceLevel = (DensityFunction)holder.function().value();
       }
 
-      if (MaterialAccess.PRESET && surfaceLevel instanceof InterpolatedFunction interpolated && interpolated.cellSizeXz() > 0 && interpolated.cellSizeY() > 0) {
-         this.minSurfaceInput = interpolated.input();
-         this.minSurfaceCell = interpolated.cellSizeXz();
+      if (MaterialAccess.PRESET && surfaceLevel instanceof UpscaleFunction upscale && upscale.x().cellSize() > 0 && upscale.x().cellSize() == upscale.z().cellSize() && upscale.y().cellSize() > 0) {
+         this.minSurfaceInput = upscale.input();
+         this.minSurfaceCell = upscale.x().cellSize();
       } else {
          this.minSurfaceInput = null;
          this.minSurfaceCell = 0;
@@ -1503,9 +1504,9 @@ public final class NoiseTerrain implements TerrainSource {
    private boolean fillColumns(NoiseTerrain.Worker w, int x0, int z0, int step, int level, boolean snowCover) {
       boolean degraded = false;
       boolean exactBiomes = step == 1;
-      Function<BlockPos, Holder<Biome>> biomeGetter = exactBiomes
-         ? w.biomeManager::getBiome
-         : posx -> w.cachedBiomes.getNoiseBiome(posx.getX() >> 2, posx.getY() >> 2, posx.getZ() >> 2);
+      BiomeResolver biomeGetter = exactBiomes
+         ? w.biomeManager
+         : (bx, by, bz) -> w.cachedBiomes.getNoiseBiome(bx >> 2, by >> 2, bz >> 2);
       MaterialRuleContext context = null;
       RuleEvaluator rule = null;
       if (MaterialAccess.AVAILABLE) {
@@ -1514,7 +1515,7 @@ public final class NoiseTerrain implements TerrainSource {
                ? this.materialVolume(w, x0, z0, step)
                : (w.minSurfaceReady ? new DensityVolume(1, 1, 1, x0, 0, z0) : new DensityVolume(66, 1, 66, x0, 0, z0, 1, 1, 1));
             context = MaterialAccess.create(
-               this.randomState.surfaceSystem(), this.randomState, volume, w.samplers, biomeGetter, this.generationContext, this.possibleBiomes
+               this.randomState.materialSystem(), this.randomState, volume, w.samplers, biomeGetter, this.possibleBiomes
             );
             rule = this.materialRule.compile(context);
          } catch (RuntimeException e) {
@@ -1542,7 +1543,7 @@ public final class NoiseTerrain implements TerrainSource {
                int bx = x0 + (cx + 1) * step;
                int bz = z0 + (cz + 1) * step;
                boolean border = cx < 0 || cz < 0 || cx >= 64 || cz >= 64;
-               Holder<Biome> biome = biomeGetter.apply(pos.set(bx, Math.max(w.top[i], w.fluidTop[i]) - 1, bz));
+               Holder<Biome> biome = biomeGetter.getBiome(bx, Math.max(w.top[i], w.fluidTop[i]) - 1, bz);
                int biomeId = this.biomeIds.id(biome);
                int fluid = w.fluidTop[i];
                boolean cold = !((Biome)biome.value()).warmEnoughToRain(pos.set(bx, Math.max(w.top[i], fluid), bz), this.seaLevel);
@@ -1567,14 +1568,14 @@ public final class NoiseTerrain implements TerrainSource {
                   try {
                      if (fluid == Integer.MIN_VALUE && biome.is(Biomes.ERODED_BADLANDS)) {
                         w.surfaceColumn.reset(top, fluid, this.defaultBlock, this.defaultFluid);
-                        MaterialAccess.erodedBadlands(this.randomState.surfaceSystem(), w.surfaceColumn, bx, bz, top, this.heights);
+                        MaterialAccess.erodedBadlands(this.randomState.materialSystem(), w.surfaceColumn.asNoiseColumn(), bx, bz);
                         if (w.surfaceColumn.changed()) {
                            top = Math.max(top, w.surfaceColumn.high() + 1);
                         }
                      } else if (fluid != Integer.MIN_VALUE && (biome.is(Biomes.FROZEN_OCEAN) || biome.is(Biomes.DEEP_FROZEN_OCEAN))) {
                         w.surfaceColumn.reset(top, fluid, this.defaultBlock, this.defaultFluid);
                         MaterialAccess.frozenOcean(
-                           this.randomState.surfaceSystem(), context, (Biome)biome.value(), w.surfaceColumn, pos, bx, bz, Math.max(top, fluid)
+                           this.randomState.materialSystem(), context, (Biome)biome.value(), w.surfaceColumn, bx, bz, Math.max(top, fluid)
                         );
                         iceberg = w.surfaceColumn.changed();
                      }
@@ -1622,7 +1623,7 @@ public final class NoiseTerrain implements TerrainSource {
                      int runBottom = w.runs[(i * 8 + r) * 2 + 1];
                      int above = r == 0 ? w.bottom[i] : w.runs[(i * 8 + r - 1) * 2 + 1];
                      int gapWater = this.gapFluid(b, runTop, above, biomeId, fluidId);
-                     int runBiome = this.biomeIds.id(biomeGetter.apply(pos.set(bx, runTop - 1, bz)));
+                     int runBiome = this.biomeIds.id(biomeGetter.getBiome(bx, runTop - 1, bz));
                      if (this.materialRun(b, context, rule, bx, bz, runTop, runTop, runBottom, fullDepth, gapWater, runBiome, groundSky, false, snowId)) {
                         degraded = true;
                      }
@@ -1865,14 +1866,14 @@ public final class NoiseTerrain implements TerrainSource {
       final Sampler climate = NoiseTerrain.this.randomState.createClimateSampler(this.context);
       final long[] climateKeys = NoiseTerrain.filled(new long[4096]);
       final float[] climateValues = new float[20480];
-      final BiomeResolver sourceBiomes = NoiseTerrain.this.climateColumns ? this::columnBiome : NoiseTerrain.this.biomeSource.createResolver(this.climate);
-      final BiomeResolver localBiomes = NoiseTerrain.this.biomeTies != null && !NoiseTerrain.this.climateColumns ? (qx, qy, qz) -> {
+      final NoiseBiomeResolver sourceBiomes = NoiseTerrain.this.climateColumns ? this::columnBiome : NoiseTerrain.this.biomeSource.createResolver(this.climate);
+      final NoiseBiomeResolver localBiomes = NoiseTerrain.this.biomeTies != null && !NoiseTerrain.this.climateColumns ? (qx, qy, qz) -> {
          NoiseTerrain.this.biomeTies.remove();
          return this.sourceBiomes.getNoiseBiome(qx, qy, qz);
       } : this.sourceBiomes;
       final Long2ObjectOpenHashMap<Object> tieCandidates = new Long2ObjectOpenHashMap();
       @Nullable BiomeGrid grid;
-      final BiomeResolver rawBiomes = (qx, qy, qz) -> {
+      final NoiseBiomeResolver rawBiomes = (qx, qy, qz) -> {
          Holder<Biome> local = this.localBiomes.getNoiseBiome(qx, qy, qz);
          BiomeGrid current = this.grid;
          if (current == null) {
@@ -1893,7 +1894,7 @@ public final class NoiseTerrain implements TerrainSource {
             }
          }
       };
-      final BiomeResolver cachedBiomes = (qx, qy, qz) -> {
+      final NoiseBiomeResolver cachedBiomes = (qx, qy, qz) -> {
          long key = BlockPos.asLong(qx, qy, qz);
          NoiseTerrain.BiomeTable shared = NoiseTerrain.this.sharedBiomes;
          if (shared != null) {
