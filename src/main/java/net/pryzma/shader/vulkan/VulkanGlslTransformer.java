@@ -17,6 +17,8 @@ import io.github.douira.glsl_transformer.ast.node.external_declaration.Declarati
 import io.github.douira.glsl_transformer.ast.node.external_declaration.ExtensionDirective;
 import io.github.douira.glsl_transformer.ast.node.external_declaration.ExternalDeclaration;
 import io.github.douira.glsl_transformer.ast.node.external_declaration.FunctionDefinition;
+import io.github.douira.glsl_transformer.ast.node.statement.CompoundStatement;
+import io.github.douira.glsl_transformer.ast.node.statement.loop.ForLoopStatement;
 import io.github.douira.glsl_transformer.ast.node.type.qualifier.InterpolationQualifier;
 import io.github.douira.glsl_transformer.ast.node.type.qualifier.LayoutQualifier;
 import io.github.douira.glsl_transformer.ast.node.type.qualifier.LayoutQualifierPart;
@@ -43,11 +45,14 @@ import io.github.douira.glsl_transformer.ast.transform.ASTInjectionPoint;
 import io.github.douira.glsl_transformer.ast.transform.ASTParser;
 import io.github.douira.glsl_transformer.ast.transform.EnumASTTransformer;
 import io.github.douira.glsl_transformer.ast.transform.JobParameters;
+import io.github.douira.glsl_transformer.ast.traversal.ASTListenerVisitor;
 import io.github.douira.glsl_transformer.util.Type;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -454,43 +459,73 @@ public final class VulkanGlslTransformer {
 		Root root = tree.getRoot();
 		Set<String> uniformNames = bareUniforms.keySet();
 
-		// Precompute per-function shadowed local variable & parameter names
-		Map<FunctionDefinition, Set<String>> shadowedByFn = new HashMap<>();
-		for (ExternalDeclaration ed : tree.getChildren()) {
-			if (ed instanceof FunctionDefinition fn) {
-				Set<String> locals = new HashSet<>();
+		// Walk the AST in exact lexical order with block-scoped shadowing so that:
+		// - references BEFORE a local declaration of the same name still resolve to the uniform
+		// - references INSIDE the local's own initializer (e.g. BSL deferred1.fsh: `float moonPhase = f(moonPhase);`)
+		//   still resolve to the uniform
+		// - references AFTER the declaration within its enclosing block resolve to the local variable
+		List<ReferenceExpression> refsToRewrite = new ArrayList<>();
+		Deque<Set<String>> scopes = new ArrayDeque<>();
+		scopes.push(new HashSet<>()); // global scope
+
+		new ASTListenerVisitor<Void>() {
+			@Override
+			public void enterFunctionDefinition(FunctionDefinition fn) {
+				Set<String> fnScope = new HashSet<>();
 				for (FunctionParameter param : fn.getFunctionPrototype().getChildren()) {
 					if (param.getName() != null) {
-						locals.add(param.getName().getName());
+						fnScope.add(param.getName().getName());
 					}
 				}
-				// Collect local variable declarations inside this function body
-				for (TypeAndInitDeclaration localDecl : root.nodeIndex.get(TypeAndInitDeclaration.class)) {
-					if (localDecl.getAncestor(FunctionDefinition.class) == fn) {
-						for (DeclarationMember dm : localDecl.getMembers()) {
-							locals.add(dm.getName().getName());
-						}
+				scopes.push(fnScope);
+			}
+
+			@Override
+			public void exitFunctionDefinition(FunctionDefinition fn) {
+				scopes.pop();
+			}
+
+			@Override
+			public void enterCompoundStatement(CompoundStatement node) {
+				scopes.push(new HashSet<>());
+			}
+
+			@Override
+			public void exitCompoundStatement(CompoundStatement node) {
+				scopes.pop();
+			}
+
+			@Override
+			public void enterForLoopStatement(ForLoopStatement node) {
+				scopes.push(new HashSet<>());
+			}
+
+			@Override
+			public void exitForLoopStatement(ForLoopStatement node) {
+				scopes.pop();
+			}
+
+			@Override
+			public void exitDeclarationMember(DeclarationMember dm) {
+				if (scopes.size() > 1 && dm.getName() != null) {
+					scopes.peek().add(dm.getName().getName());
+				}
+			}
+
+			@Override
+			public void enterReferenceExpression(ReferenceExpression ref) {
+				String name = ref.getIdentifier().getName();
+				if (!uniformNames.contains(name)) {
+					return;
+				}
+				for (Set<String> scope : scopes) {
+					if (scope.contains(name)) {
+						return;
 					}
 				}
-				shadowedByFn.put(fn, locals);
+				refsToRewrite.add(ref);
 			}
-		}
-
-		// Collect all ReferenceExpressions to bare uniforms BEFORE injecting the UBO
-		List<ReferenceExpression> refsToRewrite = new ArrayList<>();
-		for (ReferenceExpression ref : root.nodeIndex.get(ReferenceExpression.class)) {
-			String name = ref.getIdentifier().getName();
-			if (!uniformNames.contains(name)) continue;
-
-			FunctionDefinition enclosingFn = ref.getAncestor(FunctionDefinition.class);
-			if (enclosingFn != null) {
-				Set<String> locals = shadowedByFn.get(enclosingFn);
-				if (locals != null && locals.contains(name)) {
-					continue;
-				}
-			}
-			refsToRewrite.add(ref);
-		}
+		}.startVisit(tree);
 
 		// Rewrite references
 		for (ReferenceExpression ref : refsToRewrite) {

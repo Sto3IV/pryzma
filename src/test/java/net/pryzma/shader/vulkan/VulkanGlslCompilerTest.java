@@ -49,6 +49,46 @@ import static org.junit.jupiter.api.Assertions.*;
 class VulkanGlslCompilerTest {
 
 	@Test
+	void preservesUniformReferenceBeforeLocalShadowingDeclaration() throws Exception {
+		String vs = """
+			#version 330 core
+			in vec3 Position;
+			void main() {
+			    gl_Position = vec4(Position, 1.0);
+			}
+			""";
+		String fs = """
+			#version 330 core
+			uniform int moonPhase;
+			uniform float frameTimeCounter;
+			out vec4 outColor;
+			void main() {
+			    vec2 vals[8] = vec2[8](
+			        vec2(0.1, 0.2), vec2(0.2, 0.3), vec2(0.3, 0.4), vec2(0.4, 0.5),
+			        vec2(0.5, 0.6), vec2(0.6, 0.7), vec2(0.7, 0.8), vec2(0.8, 0.9)
+			    );
+			    // Uses uniform moonPhase BEFORE shadowing local and INSIDE the local's initializer (BSL deferred1.fsh pattern)
+			    vec2 before = vals[moonPhase];
+			    float after;
+			    {
+			        float moonPhase = smoothstep(vals[moonPhase].x, vals[moonPhase].y, frameTimeCounter);
+			        after = moonPhase;
+			    }
+			    // Outer scope after inner block must resolve to uniform moonPhase again
+			    float outerAgain = float(moonPhase) * 0.1;
+			    outColor = vec4(before, after, outerAgain);
+			}
+			""";
+		VulkanGlslTransformer.TransformResult tr = VulkanGlslTransformer.transform("test_lexical_shadow", vs, fs, null);
+		try (VulkanSpvCompiler.CompiledStage vsSpv = VulkanSpvCompiler.compile("lexical.vsh", tr.vertexGlsl450(), ShaderType.VERTEX, tr.boolUniformNames(), true);
+			 VulkanSpvCompiler.CompiledStage fsSpv = VulkanSpvCompiler.compile("lexical.fsh", tr.fragmentGlsl450(), ShaderType.FRAGMENT, tr.boolUniformNames(), true)) {
+			assertNotNull(vsSpv.module());
+			assertNotNull(fsSpv.module());
+			assertNotNull(fsSpv.packUniformLayout().member("moonPhase"));
+		}
+	}
+
+	@Test
 	void promotesAllThreeChannelFormatsToFourChannel() {
 		for (InternalTextureFormat fmt : InternalTextureFormat.values()) {
 			GpuFormat gpu = VulkanFormatMapper.mapStatic(fmt);
@@ -566,6 +606,9 @@ class VulkanGlslCompilerTest {
 			)),
 			new PackPreset("photon_v1.4.zip", "ultra", Map.of(
 				"COLORED_LIGHTS", "true", "WATER_CAUSTICS", "true", "AIR_FOG_COLORED_LIGHT_SHAFTS", "true"
+			)),
+			new PackPreset("BSL_v10.1.8.zip", "HIGH+MCBL", Map.of(
+				"MULTICOLORED_BLOCKLIGHT", "true"
 			))
 		);
 
