@@ -108,9 +108,11 @@ public class PryzmaShaders {
 			return;
 		}
 
-		PBRTextureManager.INSTANCE.init();
+		if (net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+			PBRTextureManager.INSTANCE.init();
+		}
 
-		// Only load the shader pack when we can access OpenGL
+		// Load the shader pack on OpenGL or Vulkan
 		loadShaderpack();
 	}
 
@@ -118,9 +120,14 @@ public class PryzmaShaders {
 		setDebug(shaderConfig.areDebugOptionsEnabled());
 	}
 
+	public static void onVulkanBackendInit() {
+		logger.info("Graphics backend 'Vulkan' is active; initializing native Vulkan SPIR-V shader pipeline.");
+		onRenderSystemInit();
+	}
+
 	public static void onNonOpenGlBackend(String backendName) {
-		logger.warn("Graphics backend '{}' is active; PryzmaShaders requires OpenGL. "
-			+ "Switch Graphics API to OpenGL in Video Settings -> Other and restart to enable shaderpacks.", backendName);
+		logger.warn("Graphics backend '{}' is active; PryzmaShaders requires OpenGL or Vulkan. "
+			+ "Switch Graphics API in Video Settings -> Other and restart to enable shaderpacks.", backendName);
 		setShadersDisabled();
 	}
 
@@ -148,9 +155,9 @@ public class PryzmaShaders {
 		}
 
 		if (reloadKeybind.consumeClick()) {
-			if (!net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+			if (!net.pryzma.shader.vulkan.PrVk.isShadersBackendSupported()) {
 				if (minecraft.player != null) {
-					minecraft.player.sendSystemMessage(Component.literal("Pryzma Shaders require OpenGL. Switch Graphics API to OpenGL in Video Settings -> Other and restart.").withStyle(ChatFormatting.YELLOW));
+					minecraft.player.sendSystemMessage(Component.literal("Pryzma Shaders require OpenGL or Vulkan.").withStyle(ChatFormatting.YELLOW));
 				}
 				return;
 			}
@@ -169,9 +176,9 @@ public class PryzmaShaders {
 				}
 			}
 		} else if (toggleShadersKeybind.consumeClick()) {
-			if (!net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+			if (!net.pryzma.shader.vulkan.PrVk.isShadersBackendSupported()) {
 				if (minecraft.player != null) {
-					minecraft.player.sendSystemMessage(Component.literal("Pryzma Shaders require OpenGL. Switch Graphics API to OpenGL in Video Settings -> Other and restart.").withStyle(ChatFormatting.YELLOW));
+					minecraft.player.sendSystemMessage(Component.literal("Pryzma Shaders require OpenGL or Vulkan.").withStyle(ChatFormatting.YELLOW));
 				}
 				return;
 			}
@@ -187,9 +194,9 @@ public class PryzmaShaders {
 				fallback = true;
 			}
 		} else if (shaderpackScreenKeybind.consumeClick()) {
-			if (!net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+			if (!net.pryzma.shader.vulkan.PrVk.isShadersBackendSupported()) {
 				if (minecraft.player != null) {
-					minecraft.player.sendSystemMessage(Component.literal("Pryzma Shaders require OpenGL. Switch Graphics API to OpenGL in Video Settings -> Other and restart.").withStyle(ChatFormatting.YELLOW));
+					minecraft.player.sendSystemMessage(Component.literal("Pryzma Shaders require OpenGL or Vulkan.").withStyle(ChatFormatting.YELLOW));
 				}
 				return;
 			}
@@ -216,7 +223,7 @@ public class PryzmaShaders {
 	}
 
 	public static void loadShaderpack() {
-		if (!net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+		if (!net.pryzma.shader.vulkan.PrVk.isShadersBackendSupported()) {
 			setShadersDisabled();
 			return;
 		}
@@ -647,11 +654,16 @@ public class PryzmaShaders {
 
 		// We use DeferredWorldRenderingPipeline on 1.16, and NewWorldRendering pipeline on 1.17 when rendering shaders.
 		try {
+			if (net.pryzma.shader.vulkan.PrVk.isVulkanActive()) {
+				return new net.pryzma.shader.vulkan.VulkanWorldRenderingPipeline(programs);
+			}
 			return new ShadedWorldRenderingPipeline(programs);
 		} catch (Exception e) {
 			handleException(e);
 
-			ShaderStorageBufferHolder.forceDeleteBuffers();
+			if (net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+				ShaderStorageBufferHolder.forceDeleteBuffers();
+			}
 			logger.error("Failed to create shader rendering pipeline, disabling shaders!", e);
 			// TODO: This should be reverted if a dimension change causes shaders to compile again
 			fallback = true;
@@ -760,7 +772,8 @@ public class PryzmaShaders {
 	}
 
 	public static boolean isPackInUseQuick() {
-		return getPipelineManager().getPipelineNullable() instanceof ShadedWorldRenderingPipeline;
+		WorldRenderingPipeline p = getPipelineManager().getPipelineNullable();
+		return p instanceof ShadedWorldRenderingPipeline || p instanceof net.pryzma.shader.vulkan.VulkanWorldRenderingPipeline;
 	}
 
 	public static void loadShaderpackWhenPossible() {

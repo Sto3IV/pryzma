@@ -123,7 +123,7 @@ public class MixinLevelRenderer {
 			ci.cancel();
 			return;
 		}
-		if (!net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+		if (!net.pryzma.shader.vulkan.PrVk.isShadersBackendSupported()) {
 			pipeline = null;
 			return;
 		}
@@ -147,10 +147,12 @@ public class MixinLevelRenderer {
 			this.overrideFrustum = null;
 		}
 
-		ShaderRenderSystem.backupAndDisableCullingState(pipeline.shouldDisableOcclusionCulling());
+		if (net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+			ShaderRenderSystem.backupAndDisableCullingState(pipeline.shouldDisableOcclusionCulling());
 
-		if (PryzmaShaders.shouldActivateWireframe() && Minecraft.getInstance().isLocalServer()) {
-			ShaderRenderSystem.setPolygonMode(GL43C.GL_LINE);
+			if (PryzmaShaders.shouldActivateWireframe() && Minecraft.getInstance().isLocalServer()) {
+				ShaderRenderSystem.setPolygonMode(GL43C.GL_LINE);
+			}
 		}
 
 		pipeline.beginLevelRendering();
@@ -201,7 +203,7 @@ public class MixinLevelRenderer {
 			if (pryzma$terrainSampler != null) {
 				pryzma$terrainSampler.close();
 			}
-			int maxAniso = vanillaSampler instanceof GlSampler glSampler ? glSampler.getMaxAnisotropy() : 1;
+			int maxAniso = vanillaSampler != null ? vanillaSampler.getMaxAnisotropy() : 1;
 			FilterMode minMode = PryzmaConfig.prMipmapType >= 2 ? FilterMode.LINEAR : FilterMode.NEAREST;
 			pryzma$terrainSampler = RenderSystem.getDevice().createSampler(
 				AddressMode.CLAMP_TO_EDGE,

@@ -25,7 +25,7 @@ import java.io.IOException;
 public class MixinMinecraft_Images {
 	@Inject(method = "<init>", at = @At("TAIL"))
 	private void pryzma$setupImages(GameConfig arg, CallbackInfo ci) {
-		if (!net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+		if (!net.pryzma.shader.vulkan.PrVk.isShadersBackendSupported()) {
 			return;
 		}
 		if (!ShaderPlatformHelpers.getInstance().isModLoaded("fabric-resource-loader-v0")) {
