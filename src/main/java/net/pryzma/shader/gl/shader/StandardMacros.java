@@ -44,7 +44,9 @@ public class StandardMacros {
 		ArrayList<StringPair> standardDefines = new ArrayList<>();
 
 		define(standardDefines, "MC_VERSION", getMcVersion());
-		define(standardDefines, "MC_MIPMAP_LEVEL", String.valueOf(Minecraft.getInstance().options.mipmapLevels().get()));
+		Minecraft mc = Minecraft.getInstance();
+		int mipLevels = (mc != null && mc.options != null) ? mc.options.mipmapLevels().get() : 4;
+		define(standardDefines, "MC_MIPMAP_LEVEL", String.valueOf(mipLevels));
 		define(standardDefines, "IRIS_VERSION", getFormattedVersion());
 		define(standardDefines, "MC_GL_VERSION", getGlVersion(GL20C.GL_VERSION));
 		define(standardDefines, "MC_GLSL_VERSION", getGlVersion(GL20C.GL_SHADING_LANGUAGE_VERSION));
@@ -71,7 +73,7 @@ public class StandardMacros {
 			define(standardDefines, "IS_MONOCLE");
 		}
 
-		if (PryzmaShaders.getShaderConfig().shouldAllowUnknownShaders()) {
+		if (PryzmaShaders.getShaderConfig() != null && PryzmaShaders.getShaderConfig().shouldAllowUnknownShaders()) {
 			define(standardDefines, "ALLOWS_UNKNOWN_SHADERS");
 		}
 
@@ -154,11 +156,11 @@ public class StandardMacros {
 	public static String getFormattedVersion() {
 		String rawVersion = PryzmaShaders.getVersion();
 		if (rawVersion == null) {
-			throw new IllegalArgumentException("Could not get current PryzmaShaders version!");
+			return "10814";
 		}
 		Matcher matcher = SEMVER_PATTERN.matcher(rawVersion);
 		if (!matcher.matches()) {
-			throw new IllegalArgumentException("Could not parse semantic PryzmaShaders version from \"" + rawVersion + "\"");
+			return "10814";
 		}
 		String major = matcher.group("major");
 		String minor = matcher.group("minor");
@@ -213,6 +215,9 @@ public class StandardMacros {
 	 * @see <a href="https://github.com/sp614x/optifine/blob/9c6a5b5326558ccc57c6490b66b3be3b2dc8cbef/OptiFineDoc/doc/shaders.txt#L705-L707">Optifine Doc for GLSL Version</a>
 	 */
 	public static String getGlVersion(int name) {
+		if (!isOpenGlSafe()) {
+			return name == GL20C.GL_SHADING_LANGUAGE_VERSION ? "450" : "460";
+		}
 		String info = PrGl._getString(name);
 
 		Matcher matcher = SEMVER_PATTERN.matcher(Objects.requireNonNull(info));
@@ -275,8 +280,40 @@ public class StandardMacros {
 	 * @return the graphics card prefixed with "MC_GL_VENDOR_"
 	 * @see <a href="https://github.com/sp614x/optifine/blob/9c6a5b5326558ccc57c6490b66b3be3b2dc8cbef/OptiFineDoc/doc/shaders.txt#L716-L723">Optifine Doc</a>
 	 */
+	private static boolean isOpenGlSafe() {
+		try {
+			return PrGl.isOpenGlActive();
+		} catch (Throwable ignored) {
+			return false;
+		}
+	}
+
+	private static String getDeviceVendorOrEmpty() {
+		try {
+			var dev = com.mojang.blaze3d.systems.RenderSystem.getDevice();
+			if (dev != null && dev.getDeviceInfo() != null && dev.getDeviceInfo().vendorName() != null) {
+				return dev.getDeviceInfo().vendorName().toLowerCase(Locale.ROOT);
+			}
+		} catch (Throwable ignored) {
+		}
+		return "";
+	}
+
+	private static String getDeviceRendererOrEmpty() {
+		try {
+			var dev = com.mojang.blaze3d.systems.RenderSystem.getDevice();
+			if (dev != null && dev.getDeviceInfo() != null && dev.getDeviceInfo().name() != null) {
+				return dev.getDeviceInfo().name().toLowerCase(Locale.ROOT);
+			}
+		} catch (Throwable ignored) {
+		}
+		return "";
+	}
+
 	public static String getVendor() {
-		String vendor = Objects.requireNonNull(PrGl._getString(GL11.GL_VENDOR)).toLowerCase(Locale.ROOT);
+		String vendor = isOpenGlSafe()
+			? Objects.requireNonNull(PrGl._getString(GL11.GL_VENDOR)).toLowerCase(Locale.ROOT)
+			: getDeviceVendorOrEmpty();
 		if (vendor.startsWith("ati")) {
 			return "MC_GL_VENDOR_ATI";
 		} else if (vendor.startsWith("intel")) {
@@ -298,24 +335,20 @@ public class StandardMacros {
 	 * @see <a href="https://github.com/sp614x/optifine/blob/9c6a5b5326558ccc57c6490b66b3be3b2dc8cbef/OptiFineDoc/doc/shaders.txt#L725-L733">Optifine Doc</a>
 	 */
 	public static String getRenderer() {
-		String renderer = Objects.requireNonNull(PrGl._getString(GL11.GL_RENDERER)).toLowerCase(Locale.ROOT);
-		if (renderer.startsWith("amd")) {
+		String renderer = isOpenGlSafe()
+			? Objects.requireNonNull(PrGl._getString(GL11.GL_RENDERER)).toLowerCase(Locale.ROOT)
+			: getDeviceRendererOrEmpty();
+		if (renderer.contains("amd") || renderer.contains("radeon")) {
 			return "MC_GL_RENDERER_RADEON";
 		} else if (renderer.startsWith("ati")) {
 			return "MC_GL_RENDERER_RADEON";
-		} else if (renderer.startsWith("radeon")) {
-			return "MC_GL_RENDERER_RADEON";
 		} else if (renderer.startsWith("gallium")) {
 			return "MC_GL_RENDERER_GALLIUM";
-		} else if (renderer.startsWith("intel")) {
+		} else if (renderer.contains("intel")) {
 			return "MC_GL_RENDERER_INTEL";
-		} else if (renderer.startsWith("geforce")) {
+		} else if (renderer.contains("geforce") || renderer.contains("nvidia")) {
 			return "MC_GL_RENDERER_GEFORCE";
-		} else if (renderer.startsWith("nvidia")) {
-			return "MC_GL_RENDERER_GEFORCE";
-		} else if (renderer.startsWith("quadro")) {
-			return "MC_GL_RENDERER_QUADRO";
-		} else if (renderer.startsWith("nvs")) {
+		} else if (renderer.startsWith("quadro") || renderer.startsWith("nvs")) {
 			return "MC_GL_RENDERER_QUADRO";
 		} else if (renderer.startsWith("mesa")) {
 			return "MC_GL_RENDERER_MESA";
@@ -333,6 +366,17 @@ public class StandardMacros {
 	 * @see <a href="https://github.com/sp614x/optifine/blob/9c6a5b5326558ccc57c6490b66b3be3b2dc8cbef/OptiFineDoc/doc/shaders.txt#L735-L738">Optifine Doc</a>
 	 */
 	public static Set<String> getGlExtensions() {
+		if (!isOpenGlSafe()) {
+			return Set.of(
+				"MC_GL_ARB_shader_texture_lod",
+				"MC_GL_ARB_explicit_attrib_location",
+				"MC_GL_ARB_texture_gather",
+				"MC_GL_ARB_gpu_shader5",
+				"MC_GL_ARB_shading_language_420pack",
+				"MC_GL_ARB_shader_bit_encoding",
+				"MC_GL_ARB_derivative_control"
+			);
+		}
 		// In OpenGL Core, we must use a new way of retrieving extensions.
 		int numExtensions = GL30C.glGetInteger(GL30C.GL_NUM_EXTENSIONS);
 

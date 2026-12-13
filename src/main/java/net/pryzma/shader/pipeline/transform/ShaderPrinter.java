@@ -55,7 +55,7 @@ public class ShaderPrinter {
 	public static class ProgramPrintBuilder {
 		// copy the debug flag if for some reason the debug flag changes during the
 		// lifetime of this builder object
-		private final boolean isActive = PryzmaShaders.getShaderConfig().areDebugOptionsEnabled();
+		private final boolean isActive = PryzmaShaders.getShaderConfig() != null && PryzmaShaders.getShaderConfig().areDebugOptionsEnabled();
 
 		// the prefix is created at instantiation time so that all sources attached to
 		// this builder use the same counter prefix

@@ -27,24 +27,39 @@ public class ShaderForgeHelpers implements ShaderPlatformHelpers {
 
 	@Override
 	public boolean isModLoaded(String modId) {
-		return FMLLoader.getCurrent().getLoadingModList().getModFileById(modId) != null;
+		try {
+			var loader = FMLLoader.getCurrent();
+			return loader != null && loader.getLoadingModList() != null && loader.getLoadingModList().getModFileById(modId) != null;
+		} catch (IllegalStateException ignored) {
+			return false;
+		}
 	}
 
 	boolean HAS_CAMO = isModLoaded("cable_facades");
 
 	@Override
 	public String getVersion() {
-		var list = FMLLoader.getCurrent().getLoadingModList();
-		var modFile = list != null ? list.getModFileById(Pryzma.MODID) : null;
-		String ver = (modFile != null && !modFile.getMods().isEmpty())
+		try {
+			var loader = FMLLoader.getCurrent();
+			var list = loader != null ? loader.getLoadingModList() : null;
+			var modFile = list != null ? list.getModFileById(Pryzma.MODID) : null;
+			String ver = (modFile != null && !modFile.getMods().isEmpty())
 				? modFile.getMods().get(0).getVersion().toString()
 				: "2.3.0";
-		return ver + " (PryzmaShaders " + IRIS_BASE_VERSION + ")";
+			return ver + " (PryzmaShaders " + IRIS_BASE_VERSION + ")";
+		} catch (IllegalStateException ignored) {
+			return "2.3.0 (PryzmaShaders " + IRIS_BASE_VERSION + ")";
+		}
 	}
 
 	@Override
 	public boolean isDevelopmentEnvironment() {
-		return !FMLLoader.getCurrent().isProduction();
+		try {
+			var loader = FMLLoader.getCurrent();
+			return loader != null && !loader.isProduction();
+		} catch (IllegalStateException ignored) {
+			return true;
+		}
 	}
 
 	@Override
