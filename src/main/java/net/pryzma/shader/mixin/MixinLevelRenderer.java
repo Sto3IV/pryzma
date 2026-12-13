@@ -146,7 +146,7 @@ public class MixinLevelRenderer {
 		pipeline.setPhase(WorldRenderingPhase.NONE);
 	}
 
-	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;addSkyPass(Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder;Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;)V"))
+	@Inject(method = "render", require = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;addMainPass(Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Z)V"))
 	private void pryzma$renderTerrainShadows(GraphicsResourceAllocator allocator, boolean tick,
 											CameraRenderState cameraRenderState, GpuBufferSlice bufferSlice,
 											Vector4f clearColor, boolean bl, boolean bl2, CallbackInfo ci) {
@@ -224,6 +224,13 @@ public class MixinLevelRenderer {
 		RenderTarget main = this.targets.main.get();
 		renderPass.close();
 
+		net.pryzma.farlands.client.FarlandsClient farlands = net.pryzma.farlands.client.FarlandsClient.peek();
+		boolean gbufferFallback = farlands != null && farlands.isGbufferFallbackMode();
+		if (gbufferFallback) {
+			net.minecraft.util.profiling.Profiler.get().popPush("pryzma_distant_solid_fallback");
+			farlands.irisPhase(1);
+		}
+
 		Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
 		CameraRenderState cameraRenderState = this.currentCameraRenderState != null ? this.currentCameraRenderState : this.levelRenderState.cameraRenderState;
 		Matrix4f modelMatrix = cameraRenderState != null && cameraRenderState.viewRotationMatrix != null ? cameraRenderState.viewRotationMatrix : new Matrix4f();
@@ -239,6 +246,11 @@ public class MixinLevelRenderer {
 		RenderSystem.bindDefaultUniforms(newPass);
 		pass.set(newPass);
 		original.call(instance, chunkSectionsToRender, preparedFrame, newPass);
+
+		if (gbufferFallback) {
+			net.minecraft.util.profiling.Profiler.get().popPush("pryzma_distant_water_fallback");
+			farlands.irisPhase(2);
+		}
 	}
 
 	@Inject(method = "render", at = @At(value = "RETURN"))

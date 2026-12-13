@@ -11,6 +11,7 @@ import net.pryzma.shader.api.v0.ShaderApi;
 import net.pryzma.shader.gl.framebuffer.GlFramebuffer;
 import net.pryzma.shader.gl.texture.DepthBufferFormat;
 import net.pryzma.shader.pipeline.ShadedWorldRenderingPipeline;
+import net.pryzma.shader.shaderpack.loading.ProgramId;
 import net.pryzma.shader.shaderpack.programs.ProgramSource;
 import net.pryzma.shader.targets.DepthTexture;
 import net.pryzma.shader.uniforms.CapturedRenderingState;
@@ -40,6 +41,9 @@ public final class IrisLodPath implements ShaderPath {
    private @Nullable DepthTexture depth;
    private @Nullable DepthTexture depthNoTranslucent;
    private boolean ownFluidProgram;
+   private boolean gbufferFallback;
+   private int waterEntityId = -1;
+   private int lavaEntityId = -1;
    private boolean ready;
    private int width;
    private int height;
@@ -82,6 +86,11 @@ public final class IrisLodPath implements ShaderPath {
    }
 
    @Override
+   public boolean isGbufferFallback() {
+      return this.ready && this.gbufferFallback;
+   }
+
+   @Override
    public void enabledChanged(boolean enabled) {
       if (enabled != this.wasEnabled) {
          this.wasEnabled = enabled;
@@ -99,13 +108,13 @@ public final class IrisLodPath implements ShaderPath {
       this.release();
       this.pipeline = iris;
       Optional<ProgramSource> terrain = iris.getDHTerrainShader();
-      if (!terrain.isEmpty()) {
+      if (terrain.isPresent()) {
          try {
-            this.solidProgram = IrisLodProgram.create("farlands_terrain", false, terrain.get(), iris);
+            this.solidProgram = IrisLodProgram.create("farlands_terrain", false, terrain.get(), iris, false);
             this.solidTarget = iris.createDHFramebuffer(terrain.get(), false);
             Optional<ProgramSource> water = iris.getDHWaterShader();
             if (water.isPresent()) {
-               this.fluidProgram = IrisLodProgram.create("farlands_water", true, water.get(), iris);
+               this.fluidProgram = IrisLodProgram.create("farlands_water", true, water.get(), iris, false);
                this.fluidTarget = iris.createDHFramebuffer(water.get(), true);
                this.ownFluidProgram = true;
             } else {
@@ -115,12 +124,58 @@ public final class IrisLodPath implements ShaderPath {
             }
 
             this.width = -1;
+            this.gbufferFallback = false;
+            this.waterEntityId = -1;
+            this.lavaEntityId = -1;
             this.ready = true;
          } catch (RuntimeException e) {
             Farlands.LOG.warn("The shader pack's distant terrain programs could not be used", e);
             this.release();
             this.pipeline = iris;
          }
+         return;
+      }
+
+      // GBuffer fallback for shaderpacks without dh_terrain (e.g. Nostalgia):
+      // render LODs directly through the pack's own gbuffers_terrain / gbuffers_water into mainDepth.
+      Optional<ProgramSource> fallbackTerrain = iris.resolveProgram(ProgramId.Terrain);
+      if (fallbackTerrain.isEmpty()
+         || fallbackTerrain.get().getVertexSource().isEmpty()
+         || fallbackTerrain.get().getFragmentSource().isEmpty()) {
+         return;
+      }
+
+      try {
+         this.solidProgram = IrisLodProgram.create("farlands_gbuf_terrain", false, fallbackTerrain.get(), iris, true);
+         this.solidTarget = iris.createGbufferFramebuffer(fallbackTerrain.get(), false);
+         Optional<ProgramSource> fallbackWater = iris.resolveProgram(ProgramId.Water);
+         if (fallbackWater.isPresent()
+            && fallbackWater.get() != fallbackTerrain.get()
+            && fallbackWater.get().getVertexSource().isPresent()
+            && fallbackWater.get().getFragmentSource().isPresent()) {
+            this.fluidProgram = IrisLodProgram.create("farlands_gbuf_water", true, fallbackWater.get(), iris, true);
+            this.fluidTarget = iris.createGbufferFramebuffer(fallbackWater.get(), true);
+            this.ownFluidProgram = true;
+         } else {
+            this.fluidProgram = this.solidProgram;
+            this.fluidTarget = iris.createGbufferFramebuffer(fallbackTerrain.get(), true);
+            this.ownFluidProgram = false;
+         }
+
+         int[] ids = LodBlockIds.resolveWaterAndLava(iris.getIdMap());
+         this.waterEntityId = ids[0];
+         this.lavaEntityId = ids[1];
+         this.width = -1;
+         this.gbufferFallback = true;
+         this.ready = true;
+         Farlands.LOG.info(
+            "[OpenGL] Enabled Farlands GBuffer fallback (no dh_terrain in pack; waterId={}, lavaId={})",
+            this.waterEntityId, this.lavaEntityId
+         );
+      } catch (RuntimeException e) {
+         Farlands.LOG.warn("[OpenGL] Farlands GBuffer fallback compilation failed; disabling distant terrain for this pack", e);
+         this.release();
+         this.pipeline = iris;
       }
    }
 
@@ -148,7 +203,12 @@ public final class IrisLodPath implements ShaderPath {
       this.depth = null;
       this.depthNoTranslucent = null;
       this.pipeline = null;
+      this.ownFluidProgram = false;
+      this.gbufferFallback = false;
+      this.waterEntityId = -1;
+      this.lavaEntityId = -1;
       this.ready = false;
+      IrisState.gbufferFallback = false;
       IrisState.depthTex = 0;
       IrisState.depthTexNoTranslucent = 0;
    }
@@ -179,6 +239,12 @@ public final class IrisLodPath implements ShaderPath {
    @Override
    public void frame(float near, float far) {
       Matrix4f g = new Matrix4f(CapturedRenderingState.INSTANCE.getGbufferProjection());
+      if (this.gbufferFallback) {
+         this.projection = g;
+         this.modelView = new Matrix4f(CapturedRenderingState.INSTANCE.getGbufferModelView());
+         IrisState.projection = new Matrix4f(this.projection);
+         return;
+      }
       float n = g.m32() / (g.m22() - 1.0F);
       float f = g.m32() / (g.m22() + 1.0F);
       if (Float.isFinite(n) && Float.isFinite(f) && n > 0.0F && f > n) {
@@ -266,13 +332,21 @@ public final class IrisLodPath implements ShaderPath {
    public void begin(boolean fluid, float near) {
       this.previousDraw = GL11C.glGetInteger(36006);
       this.previousRead = GL11C.glGetInteger(36010);
-      this.ensureDepth();
+      if (this.gbufferFallback) {
+         this.width = Minecraft.getInstance().gameRenderer.mainRenderTarget().width;
+         this.height = Minecraft.getInstance().gameRenderer.mainRenderTarget().height;
+      } else {
+         this.ensureDepth();
+      }
       // Celian: Why are water reflections drawing dark seams along distant terrain edges?
       // Ranni: DepthTransformer flips Farlands shaders into Reverse-Z, while this buffer stayed cleared to 1.0 with GL_LEQUAL.
       boolean reverse = true;
       this.saveState();
+      net.pryzma.shader.gl.blending.BlendModeOverride.restore();
       GlFramebuffer target = fluid ? this.fluidTarget : this.solidTarget;
-      target.addDepthAttachmentBypass(this.depth.getTextureId());
+      if (!this.gbufferFallback) {
+         target.addDepthAttachmentBypass(this.depth.getTextureId());
+      }
       target.bind();
       GlStateManager._viewport(0, 0, this.width, this.height);
       GlStateManager._enableDepthTest();
@@ -293,15 +367,33 @@ public final class IrisLodPath implements ShaderPath {
       }
 
       if (!fluid) {
-         GL30C.glClearBufferfv(6145, 0, DEPTH_CLEAR_ZERO);
+         if (!this.gbufferFallback) {
+            GL30C.glClearBufferfv(6145, 0, DEPTH_CLEAR_ZERO);
+         }
          GlStateManager._enableCull();
       } else {
          GlStateManager._disableCull();
       }
 
+      if (this.gbufferFallback && this.pipeline != null) {
+         this.pipeline.useNeutralPbrTextures();
+      }
+
+      float lodClip = this.gbufferFallback
+         ? Math.max(16.0F, (Minecraft.getInstance().options.getEffectiveRenderDistance() - 1) * 16.0F)
+         : 0.0F;
       IrisLodProgram program = fluid ? this.fluidProgram : this.solidProgram;
       program.bind();
-      program.fill(this.projection, this.modelView, near);
+      program.fill(
+         this.projection,
+         this.modelView,
+         near,
+         lodClip,
+         this.gbufferFallback ? this.waterEntityId : -1,
+         this.gbufferFallback ? this.lavaEntityId : -1,
+         this.width,
+         this.height
+      );
    }
 
    @Override
@@ -320,7 +412,7 @@ public final class IrisLodPath implements ShaderPath {
       IrisLodProgram program = fluid ? this.fluidProgram : this.solidProgram;
       program.unbind();
       GlStateManager._glBindVertexArray(0);
-      if (!fluid && this.depth != null && this.depthNoTranslucent != null) {
+      if (!this.gbufferFallback && !fluid && this.depth != null && this.depthNoTranslucent != null) {
          GL43C.glCopyImageSubData(
             this.depth.getTextureId(), 3553, 0, 0, 0, 0, this.depthNoTranslucent.getTextureId(), 3553, 0, 0, 0, 0, this.width, this.height, 1
          );
@@ -333,7 +425,7 @@ public final class IrisLodPath implements ShaderPath {
 
    @Override
    public void clear() {
-      if (this.ready && this.solidTarget != null && this.fluidTarget != null) {
+      if (this.ready && !this.gbufferFallback && this.solidTarget != null && this.fluidTarget != null) {
          int draw = GL11C.glGetInteger(36006);
          int read = GL11C.glGetInteger(36010);
          this.ensureDepth();

@@ -446,7 +446,6 @@ public class ShaderPackSelectionList extends ShaderObjectSelectionList<ShaderPac
 			int entryHeight = getHeight();
 			this.bounds = new ScreenRectangle(x, y, entryWidth, entryHeight);
 			Font font = Minecraft.getInstance().font;
-			int color = 0xFFFFFFFF;
 			String name = packName;
 
 			if (hovered) {
@@ -461,16 +460,20 @@ public class ShaderPackSelectionList extends ShaderObjectSelectionList<ShaderPac
 
 			MutableComponent text = Component.literal(name);
 
-			if (this.isMouseOver(mouseX, mouseY)) {
+			boolean mouseOver = this.isMouseOver(mouseX, mouseY);
+			if (mouseOver) {
 				text = text.withStyle(ChatFormatting.BOLD);
 			}
 
+			int color;
 			if (shadersEnabled && this.isApplied()) {
-				color = 0xFFFFF263;
-			}
-
-			if (!shadersEnabled && !this.isMouseOver(mouseX, mouseY)) {
+				color = 0xFFFFB92B;
+			} else if (!shadersEnabled && !mouseOver) {
 				color = 0xFFA2A2A2;
+			} else if (mouseOver || this.isSelected()) {
+				color = 0xFFFFFFFF;
+			} else {
+				color = 0xFFD4DCE4;
 			}
 
 			guiGraphics.centeredText(font, text, x + entryWidth / 2, y + (entryHeight - 8) / 2, color);

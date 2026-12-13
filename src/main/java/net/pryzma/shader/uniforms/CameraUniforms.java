@@ -35,8 +35,12 @@ public class CameraUniforms {
 	}
 
 	private static int getRenderDistanceInBlocks() {
-		// TODO: Should we ask the game renderer for this?
-		return client.options.getEffectiveRenderDistance() * 16;
+		int vanilla = client.options.getEffectiveRenderDistance() * 16;
+		if (net.pryzma.farlands.client.iris.IrisState.enabled
+			&& net.pryzma.farlands.client.iris.IrisState.gbufferFallback) {
+			return Math.max(vanilla, net.pryzma.farlands.client.iris.IrisState.renderBlocks);
+		}
+		return vanilla;
 	}
 
 	public static Vector3d getUnshiftedCameraPosition() {
