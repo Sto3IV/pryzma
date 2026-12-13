@@ -56,34 +56,65 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 	 */
 	public static final Set<Runnable> TOP_LAYER_RENDER_QUEUE = new HashSet<>();
 
-	private static final Component SELECT_TITLE = Component.translatable("pack.pryzma.select.title").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC);
-	private static final Component CONFIGURE_TITLE = Component.translatable("pack.pryzma.configure.title").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC);
+	private static final Component SELECT_TITLE = Component.translatable("pack.pryzma.select.title").withStyle(style -> style.withColor(0xFFD8E6F2).withItalic(true));
+	private static final Component CONFIGURE_TITLE = Component.translatable("pack.pryzma.configure.title").withStyle(style -> style.withColor(0xFFD8E6F2).withItalic(true));
 	private static final int COMMENT_PANEL_WIDTH = 314;
-	private static final String development = "Development Environment";
+	private static final int STRIP_VEIL_COLOR = 0x520B1017;
+	private static final int COLOR_ICE_PRIMARY = 0xFFE2F5FF;
+	private static final int COLOR_SKY_BLUE = 0xFF7CCEF0;
+	private static final int COLOR_MUTED_BLUE = 0xFF9ABBD1;
+	private static final int COLOR_GPU_DEVICE = 0xFFD4EEFC;
+	private static final int COLOR_SEP = 0xFF8AA2B5;
 	private static String cachedGpuInfo = null;
+	private static String cachedGpuApi = null;
+	private static String cachedGpuDevice = null;
 
 	public static String getGpuInfo() {
-		if (cachedGpuInfo == null) {
-			try {
-				if (net.pryzma.shader.vulkan.PrVk.isVulkanActive()) {
-					var info = com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo();
-					cachedGpuInfo = "Vulkan: " + info.name() + ", " + info.driverInfo();
-				} else {
-					String ver = PrGl._getString(GL11.GL_VERSION);
-					String vendor = PrGl._getString(GL11.GL_VENDOR);
-					String renderer = PrGl._getString(GL11.GL_RENDERER);
-					cachedGpuInfo = "OpenGL: " + (ver != null ? ver : "Unknown") + ", " +
-							(vendor != null ? vendor : "Unknown") + ", " +
-							(renderer != null ? renderer : "Unknown");
-				}
-			} catch (Throwable t) {
-				cachedGpuInfo = "GPU: Unknown";
-			}
-		}
+		ensureGpuInfoCached();
 		return cachedGpuInfo;
 	}
+
+	private static void ensureGpuInfoCached() {
+		if (cachedGpuInfo != null) {
+			return;
+		}
+		try {
+			if (net.pryzma.shader.vulkan.PrVk.isVulkanActive()) {
+				var info = com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo();
+				String name = info.name() != null ? info.name().trim() : "Unknown GPU";
+				String driver = info.driverInfo() != null ? info.driverInfo().trim() : "";
+				cachedGpuInfo = driver.isEmpty() ? ("Vulkan: " + name) : ("Vulkan: " + name + ", " + driver);
+				String verToken = extractLeadingVersion(driver);
+				cachedGpuApi = verToken.isEmpty() ? "Vulkan" : ("Vulkan " + verToken);
+				cachedGpuDevice = name;
+			} else {
+				String ver = PrGl._getString(GL11.GL_VERSION);
+				String vendor = PrGl._getString(GL11.GL_VENDOR);
+				String renderer = PrGl._getString(GL11.GL_RENDERER);
+				cachedGpuInfo = "OpenGL: " + (ver != null ? ver : "Unknown") + ", " +
+					(vendor != null ? vendor : "Unknown") + ", " +
+					(renderer != null ? renderer : "Unknown");
+				String verToken = extractLeadingVersion(ver);
+				cachedGpuApi = verToken.isEmpty() ? "OpenGL" : ("OpenGL " + verToken);
+				cachedGpuDevice = renderer != null ? renderer.split("/")[0].trim() : "Unknown GPU";
+			}
+		} catch (Throwable t) {
+			cachedGpuInfo = "GPU: Unknown";
+			cachedGpuApi = "GPU";
+			cachedGpuDevice = "Unknown";
+		}
+	}
+
+	private static String extractLeadingVersion(@Nullable String raw) {
+		if (raw == null || raw.isBlank()) {
+			return "";
+		}
+		String first = raw.trim().split("\\s+")[0];
+		return first.matches("\\d+\\.\\d+(\\.\\d+)?") ? first : "";
+	}
 	private final Screen parent;
-	private final MutableComponent modInfoComponent;
+	private final MutableComponent modVersionLine;
+	private final @Nullable MutableComponent shaderEngineLine;
 	private final FrameUpdateNotifier notifier = new FrameUpdateNotifier();
 	private ShaderPackSelectionList shaderPackList;
 	private @Nullable ShaderPackOptionList shaderOptionList = null;
@@ -97,7 +128,6 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 	private int hoveredElementCommentTimer = 0;
 	private boolean optionMenuOpen = false;
 	private boolean dropChanges = false;
-	private MutableComponent developmentComponent;
 	private boolean guiHidden = false;
 	public final SmoothedFloat blurTransition = new SmoothedFloat(2, 2, () -> {
 		if (guiHidden) {
@@ -133,13 +163,39 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 
 		this.parent = parent;
 
-		String modInfo = PryzmaShaders.MODNAME + " " + PryzmaShaders.getVersion();
-
-		if (ShaderPlatformHelpers.getInstance().isDevelopmentEnvironment()) {
-			this.developmentComponent = Component.literal("Development Environment").withStyle(ChatFormatting.GOLD);
+		String rawVersion = PryzmaShaders.getVersion();
+		String primaryVersion = rawVersion;
+		String engineLabel = null;
+		String engineVersion = null;
+		int openParen = rawVersion.indexOf('(');
+		int closeParen = rawVersion.lastIndexOf(')');
+		if (openParen > 0 && closeParen > openParen) {
+			primaryVersion = rawVersion.substring(0, openParen).trim();
+			String inside = rawVersion.substring(openParen + 1, closeParen).trim();
+			int space = inside.indexOf(' ');
+			if (space > 0) {
+				engineLabel = inside.substring(0, space);
+				engineVersion = inside.substring(space + 1).trim();
+			} else if (!inside.isEmpty()) {
+				engineLabel = inside;
+			}
 		}
 
-		this.modInfoComponent = Component.literal(modInfo).withStyle(ChatFormatting.GRAY);
+		MutableComponent line1 = Component.literal(PryzmaShaders.MODNAME + " ").withStyle(s -> s.withColor(COLOR_ICE_PRIMARY))
+			.append(Component.literal(primaryVersion).withStyle(s -> s.withColor(COLOR_SKY_BLUE)));
+		if (ShaderPlatformHelpers.getInstance().isDevelopmentEnvironment()) {
+			line1.append(Component.literal(" dev").withStyle(s -> s.withColor(COLOR_MUTED_BLUE)));
+		}
+		this.modVersionLine = line1;
+
+		if (engineLabel != null) {
+			String secondLine = (engineVersion != null && !engineVersion.isEmpty())
+				? (engineLabel + " " + engineVersion)
+				: engineLabel;
+			this.shaderEngineLine = Component.literal(secondLine).withStyle(s -> s.withColor(COLOR_MUTED_BLUE));
+		} else {
+			this.shaderEngineLine = null;
+		}
 
 		refreshForChangedPack();
 	}
@@ -174,9 +230,10 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 		}
 
 		if (!this.guiHidden) {
+			guiGraphics.fill(0, 0, this.width, 36, STRIP_VEIL_COLOR);
+			guiGraphics.fill(0, this.height - 66, this.width, this.height, STRIP_VEIL_COLOR);
 			super.extractRenderState(guiGraphics);
 		} else {
-			this.extractBlurredBackground(guiGraphics);
 			if (this.showHideButton != null) {
 				this.showHideButton.extractRenderState(guiGraphics);
 			}
@@ -200,22 +257,10 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 				}
 			}
 
+			drawVersionBadge(guiGraphics);
+
 			if (!optionMenuOpen) {
-				String gpuInfo = getGpuInfo();
-				int textWidth = this.font.width(gpuInfo);
-				int maxAvailableWidth = this.width - 16;
-				int y = this.height - 62;
-				if (textWidth <= maxAvailableWidth) {
-					guiGraphics.centeredText(this.font, gpuInfo, this.width / 2, y, 0xFFA0A0A0);
-				} else {
-					float scale = (float) maxAvailableWidth / (float) textWidth;
-					var pose = guiGraphics.pose();
-					pose.pushMatrix();
-					pose.translate(this.width / 2.0f, y);
-					pose.scale(scale, scale);
-					guiGraphics.centeredText(this.font, gpuInfo, 0, 0, 0xFFA0A0A0);
-					pose.popMatrix();
-				}
+				drawGpuBadge(guiGraphics);
 			}
 
 			// Draw the comment panel
@@ -239,13 +284,94 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 			render.run();
 		}
 		TOP_LAYER_RENDER_QUEUE.clear();
+	}
 
-		if (this.developmentComponent != null) {
-			guiGraphics.text(font, developmentComponent, 2, this.height - 10, 0xFFFFFFFF);
-			guiGraphics.text(font, modInfoComponent, 2, this.height - 20, 0xFFFFFFFF);
-		} else {
-			guiGraphics.text(font, modInfoComponent, 2, this.height - 10, 0xFFFFFFFF);
+	private void drawVersionBadge(GuiGraphicsExtractor guiGraphics) {
+		int headerHalfWidth = Math.max(this.font.width(this.title),
+			this.font.width(optionMenuOpen ? CONFIGURE_TITLE : SELECT_TITLE)) / 2;
+		int maxTextWidth = (this.width / 2 - headerHalfWidth) - 16;
+		if (maxTextWidth < 36) {
+			return;
 		}
+
+		FormattedCharSequence line1 = fitComponent(this.modVersionLine, maxTextWidth);
+		FormattedCharSequence line2 = this.shaderEngineLine != null ? fitComponent(this.shaderEngineLine, maxTextWidth) : null;
+
+		int textX = 8;
+		if (line2 != null) {
+			guiGraphics.text(this.font, line1, textX, 8, 0xFFFFFFFF, true);
+			guiGraphics.text(this.font, line2, textX, 20, 0xFFFFFFFF, true);
+		} else {
+			guiGraphics.text(this.font, line1, textX, 14, 0xFFFFFFFF, true);
+		}
+	}
+
+	private void drawGpuBadge(GuiGraphicsExtractor guiGraphics) {
+		ensureGpuInfoCached();
+		int maxTextWidth = this.width - 24;
+		if (maxTextWidth < 40) {
+			return;
+		}
+
+		String api = cachedGpuApi != null ? cachedGpuApi : "GPU";
+		String sep = " \u00B7 ";
+		String device = cachedGpuDevice != null ? cachedGpuDevice : "Unknown";
+		int prefixWidth = this.font.width(api + sep);
+		String shownDevice = device;
+		if (prefixWidth + this.font.width(device) > maxTextWidth) {
+			int avail = maxTextWidth - prefixWidth - this.font.width("\u2026");
+			shownDevice = avail > 8 ? (this.font.plainSubstrByWidth(device, avail) + "\u2026") : "";
+		}
+
+		MutableComponent gpuLabel = Component.literal(api).withStyle(s -> s.withColor(COLOR_GPU_DEVICE));
+		if (!shownDevice.isEmpty()) {
+			gpuLabel.append(Component.literal(sep).withStyle(s -> s.withColor(COLOR_SEP)))
+				.append(Component.literal(shownDevice).withStyle(s -> s.withColor(COLOR_SKY_BLUE)));
+		}
+
+		int textWidth = this.font.width(gpuLabel);
+		int textX = (this.width - textWidth) / 2;
+		int textY = this.height - 62;
+
+		guiGraphics.text(this.font, gpuLabel, textX, textY, 0xFFFFFFFF, true);
+
+		int mouseX = guiGraphics.mouseX();
+		int mouseY = guiGraphics.mouseY();
+		if (mouseX >= textX - 4 && mouseX <= textX + textWidth + 4 && mouseY >= textY - 2 && mouseY <= textY + 10) {
+			Component fullInfo = Component.literal(cachedGpuInfo).withStyle(s -> s.withColor(COLOR_ICE_PRIMARY));
+			TOP_LAYER_RENDER_QUEUE.add(() -> {
+				int panelW = Math.min(this.width - 8, this.font.width(fullInfo) + 8);
+				int panelX = Math.clamp((this.width - panelW) / 2, 4, Math.max(4, this.width - panelW - 4));
+				int panelY = Math.max(4, textY - 19);
+				if (this.font.width(fullInfo) + 8 <= this.width - 8) {
+					GuiUtil.drawTextPanel(this.font, guiGraphics, fullInfo, panelX, panelY);
+				} else {
+					List<FormattedCharSequence> wrapped = this.font.split(fullInfo, panelW - 8);
+					int panelH = wrapped.size() * 10 + 6;
+					int wrappedY = Math.max(4, textY - panelH - 4);
+					GuiUtil.drawPanel(guiGraphics, panelX, wrappedY, panelW, panelH);
+					for (int i = 0; i < wrapped.size(); i++) {
+						guiGraphics.text(this.font, wrapped.get(i), panelX + 4, wrappedY + 4 + i * 10, 0xFFFFFFFF, true);
+					}
+				}
+			});
+		}
+	}
+
+	private FormattedCharSequence fitComponent(Component component, int maxWidth) {
+		if (this.font.width(component) <= maxWidth) {
+			return component.getVisualOrderText();
+		}
+		int ellipsisW = this.font.width("\u2026");
+		if (maxWidth <= ellipsisW) {
+			return Component.literal("\u2026").getVisualOrderText();
+		}
+		return net.minecraft.locale.Language.getInstance().getVisualOrder(
+			net.minecraft.network.chat.FormattedText.composite(
+				this.font.substrByWidth(component, maxWidth - ellipsisW),
+				Component.literal("\u2026").withStyle(s -> s.withColor(COLOR_SKY_BLUE))
+			)
+		);
 	}
 
 	@Override
