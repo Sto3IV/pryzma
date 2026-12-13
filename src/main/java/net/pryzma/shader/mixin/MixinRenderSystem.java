@@ -16,6 +16,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class MixinRenderSystem {
 	@Inject(method = "initRenderer(Lcom/mojang/renderpearl/api/device/GpuDevice;)V", at = @At("RETURN"), remap = false)
 	private static void pryzma$onRendererInit(GpuDevice device, CallbackInfo ci) {
+		if (net.pryzma.shader.vulkan.PrVk.isVulkanActive()) {
+			PryzmaShaders.onVulkanBackendInit();
+			return;
+		}
 		if (!PrGl.isOpenGlActive()) {
 			PryzmaShaders.onNonOpenGlBackend(device.getDeviceInfo().backendName());
 			return;

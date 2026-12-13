@@ -65,14 +65,19 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 	public static String getGpuInfo() {
 		if (cachedGpuInfo == null) {
 			try {
-				String ver = PrGl._getString(GL11.GL_VERSION);
-				String vendor = PrGl._getString(GL11.GL_VENDOR);
-				String renderer = PrGl._getString(GL11.GL_RENDERER);
-				cachedGpuInfo = "OpenGL: " + (ver != null ? ver : "Unknown") + ", " +
-						(vendor != null ? vendor : "Unknown") + ", " +
-						(renderer != null ? renderer : "Unknown");
+				if (net.pryzma.shader.vulkan.PrVk.isVulkanActive()) {
+					var info = com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo();
+					cachedGpuInfo = "Vulkan: " + info.name() + ", " + info.driverInfo();
+				} else {
+					String ver = PrGl._getString(GL11.GL_VERSION);
+					String vendor = PrGl._getString(GL11.GL_VENDOR);
+					String renderer = PrGl._getString(GL11.GL_RENDERER);
+					cachedGpuInfo = "OpenGL: " + (ver != null ? ver : "Unknown") + ", " +
+							(vendor != null ? vendor : "Unknown") + ", " +
+							(renderer != null ? renderer : "Unknown");
+				}
 			} catch (Throwable t) {
-				cachedGpuInfo = "OpenGL: Unknown";
+				cachedGpuInfo = "GPU: Unknown";
 			}
 		}
 		return cachedGpuInfo;

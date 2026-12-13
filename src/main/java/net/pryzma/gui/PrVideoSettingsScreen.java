@@ -61,10 +61,10 @@ public final class PrVideoSettingsScreen extends PrScreen {
         int left = width / 2 - 155;
         int right = left + 160;
         PrButton shadersBtn = new PrButton(231, left, y, 150, Component.translatable("pr.options.shaders"), b -> openShaders());
-        if (!PrGl.isOpenGlActive()) {
+        if (!net.pryzma.shader.vulkan.PrVk.isShadersBackendSupported()) {
             shadersBtn.active = false;
             shadersBtn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
-                Component.literal("Shaders require OpenGL. Switch Graphics API to OpenGL in Other... and restart.")));
+                Component.literal("Shaders require OpenGL or Vulkan. Switch Graphics API in Other... and restart.")));
         }
         addRenderableWidget(shadersBtn);
         addRenderableWidget(new PrButton(202, right, y, 150, Component.translatable("pr.options.quality"),

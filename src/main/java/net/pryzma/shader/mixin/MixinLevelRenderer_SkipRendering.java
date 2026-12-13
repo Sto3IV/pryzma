@@ -13,7 +13,9 @@ import net.pryzma.shader.pipeline.ShadedWorldRenderingPipeline;
 public class MixinLevelRenderer_SkipRendering {
 	@Inject(method = "render", at = @At("HEAD"), cancellable = true)
 	private void pryzma$skipAllRendering(CallbackInfo ci) {
-		if (PryzmaShaders.getPipelineManager().getPipelineNullable() instanceof ShadedWorldRenderingPipeline pipeline && pipeline.skipAllRendering()) {
+		var p = PryzmaShaders.getPipelineManager().getPipelineNullable();
+		if ((p instanceof ShadedWorldRenderingPipeline sp && sp.skipAllRendering())
+			|| (p instanceof net.pryzma.shader.vulkan.VulkanWorldRenderingPipeline vp && vp.skipAllRendering())) {
 			ci.cancel();
 		}
 	}

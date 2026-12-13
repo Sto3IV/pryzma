@@ -9,7 +9,10 @@ import com.mojang.renderpearl.backend.opengl.GlDevice;
 import com.mojang.renderpearl.backend.opengl.GlProgram;
 import com.mojang.renderpearl.backend.opengl.GlRenderPipeline;
 import com.mojang.renderpearl.backend.opengl.VertexArray;
+import com.mojang.renderpearl.backend.vulkan.VulkanRenderPipeline;
 import com.mojang.renderpearl.frontend.FrontendRenderPipeline;
+import net.pryzma.shader.vulkan.VulkanShaderProgram;
+import net.pryzma.shader.vulkan.VulkanWorldRenderingPipeline;
 import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.pryzma.shader.PryzmaShaders;
 import net.pryzma.shader.mixinterface.GlRenderPipelineAccess;
@@ -41,6 +44,8 @@ public abstract class MixinShaderManager_Overrides {
 	private static final Set<RenderPipeline> missingShaders = new HashSet<>();
 	@Unique
 	private static final Map<CompiledRenderPipeline, Map<GlProgram, Map<List<VertexFormat>, FrontendRenderPipeline>>> pryzma$overrides = new IdentityHashMap<>();
+	@Unique
+	private static final Map<CompiledRenderPipeline, Map<VulkanShaderProgram, Map<List<VertexFormat>, FrontendRenderPipeline>>> pryzma$vkOverrides = new IdentityHashMap<>();
 
 	@Inject(method = "getCompiledPipelineNullable", at = @At("RETURN"), cancellable = true)
 	private static void pryzma$redirectProgram(RenderPipeline renderPipeline, RenderPassLayout.Subpass subpass, CallbackInfoReturnable<CompiledRenderPipeline> cir) {
@@ -83,6 +88,49 @@ public abstract class MixinShaderManager_Overrides {
 					PryzmaShaders.logger.fatal("Missing program " + renderPipeline.getLocation() + " in override list. This is likely a Pryzma bug!", new Throwable());
 				} else {
 					PryzmaShaders.logger.error("Missing program " + renderPipeline.getLocation() + " in override list. This is not a critical problem, but it could lead to weird rendering.", new Throwable());
+				}
+			}
+		} else if (pipeline instanceof VulkanWorldRenderingPipeline vkPipeline && vkPipeline.shouldOverrideShaders() && !ImmediateState.bypass) {
+			ShaderKey shaderKey = PrPipelines.getPipeline(vkPipeline, renderPipeline);
+			VulkanShaderProgram program = shaderKey == null ? null : vkPipeline.getOrCompileShader(shaderKey);
+
+			if (program != null) {
+				var old2 = (FrontendRenderPipeline) cir.getReturnValue();
+				List<VertexFormat> vertexFormats = new ArrayList<>(renderPipeline.getVertexFormatBindings());
+				FrontendRenderPipeline cached = pryzma$vkOverrides
+					.computeIfAbsent(old2, unused -> new IdentityHashMap<>())
+					.computeIfAbsent(program, unused -> new HashMap<>())
+					.get(vertexFormats);
+				if (cached != null && !cached.isClosed()) {
+					cir.setReturnValue(cached);
+					return;
+				}
+
+				RenderPassLayout targetLayout = program.isShadowPass()
+					? vkPipeline.getOrCreateShadowRenderTargets().getOrCreateLayout(program.getDrawBuffers(), true)
+					: vkPipeline.getRenderTargets().getOrCreateLayout(program.getDrawBuffers(), true);
+
+				VulkanRenderPipeline vkRenderPipeline = program.getOrCompileWorldPipeline(
+					renderPipeline, targetLayout.subpass(0), vertexFormats, false
+				);
+				FrontendRenderPipeline replacement = new FrontendRenderPipeline(
+					old2.name(),
+					vkRenderPipeline,
+					old2.usedVertexBufferSlots(),
+					old2.uniformIndices(),
+					old2.uniforms(),
+					old2.colorTargetStates(),
+					old2.wantsDepthTexture(),
+					old2.pushConstantSize(),
+					old2.subpass()
+				);
+				pryzma$vkOverrides.get(old2).get(program).put(vertexFormats, replacement);
+				cir.setReturnValue(replacement);
+			} else if (missingShaders.add(renderPipeline)) {
+				if (renderPipeline.getLocation().getNamespace().equals("minecraft")) {
+					PryzmaShaders.logger.fatal("Missing Vulkan program " + renderPipeline.getLocation() + " in override list. This is likely a Pryzma bug!", new Throwable());
+				} else {
+					PryzmaShaders.logger.error("Missing Vulkan program " + renderPipeline.getLocation() + " in override list.", new Throwable());
 				}
 			}
 		}
