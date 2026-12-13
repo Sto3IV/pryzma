@@ -35,6 +35,8 @@
     "MixinRenderPass_Stub",
     "MixinRenderPassLayoutSubpass",
     "MixinFrontendRenderPass_Vulkan",
+    "MixinVulkanFeatureSets",
+    "MixinVulkanGpuTexture",
     "MixinVulkanRenderPass",
     "MixinVulkanRenderPipeline",
     "MixinRenderPipeline",
