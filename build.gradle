@@ -84,7 +84,9 @@ neoForge {
 // Plain JUnit over the pure engine classes. main.compileClasspath gives the tests the
 // Minecraft/NeoForge types without booting FML.
 sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
-sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath + sourceSets.main.runtimeClasspath.filter {
+    it.name.startsWith('lwjgl') && it.name.contains('natives')
+}
 
 // Native shader pack pipeline (net.pryzma.shader): GLSL parsing/transformation and the C
 // preprocessor shader packs are written for. They ship inside the mod jar (Jar-in-Jar) and are

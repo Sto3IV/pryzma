@@ -11,16 +11,24 @@ import java.util.function.BooleanSupplier;
 public enum FeatureFlags {
 	SEPARATE_HARDWARE_SAMPLERS(() -> true, () -> true),
 	HIGHER_SHADOWCOLOR(() -> true, () -> true),
-	CUSTOM_IMAGES(() -> true, ShaderRenderSystem::supportsImageLoadStore),
-	PER_BUFFER_BLENDING(() -> true, ShaderRenderSystem::supportsBufferBlending),
-	COMPUTE_SHADERS(() -> true, ShaderRenderSystem::supportsCompute),
-	TESSELLATION_SHADERS(() -> true, ShaderRenderSystem::supportsTesselation),
+	CUSTOM_IMAGES(() -> true, () -> isOpenGlSafe() && ShaderRenderSystem.supportsImageLoadStore()),
+	PER_BUFFER_BLENDING(() -> true, () -> !isOpenGlSafe() || ShaderRenderSystem.supportsBufferBlending()),
+	COMPUTE_SHADERS(() -> true, () -> isOpenGlSafe() && ShaderRenderSystem.supportsCompute()),
+	TESSELLATION_SHADERS(() -> true, () -> isOpenGlSafe() && ShaderRenderSystem.supportsTesselation()),
 	ENTITY_TRANSLUCENT(() -> true, () -> true),
 	REVERSED_CULLING(() -> true, () -> true),
 	BLOCK_EMISSION_ATTRIBUTE(() -> true, () -> true),
 	CAN_DISABLE_WEATHER(() -> true, () -> true),
-	SSBO(() -> true, ShaderRenderSystem::supportsSSBO),
+	SSBO(() -> true, () -> isOpenGlSafe() && ShaderRenderSystem.supportsSSBO()),
 	UNKNOWN(() -> false, () -> false);
+
+	private static boolean isOpenGlSafe() {
+		try {
+			return net.pryzma.shader.gl.PrGl.isOpenGlActive();
+		} catch (Throwable ignored) {
+			return false;
+		}
+	}
 
 	private final BooleanSupplier pipelineRequirement;
 	private final BooleanSupplier hardwareRequirement;

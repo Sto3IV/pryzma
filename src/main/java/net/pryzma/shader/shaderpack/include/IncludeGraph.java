@@ -81,7 +81,7 @@ public class IncludeGraph {
 
 			try {
 				Path p = next.resolved(root);
-				if (PryzmaShaders.getShaderConfig().areDebugOptionsEnabled() && !isZip) {
+				if (PryzmaShaders.getShaderConfig() != null && PryzmaShaders.getShaderConfig().areDebugOptionsEnabled() && !isZip) {
 					String absolute = p.toAbsolutePath().toString().replace("\\", "/");
 					absolute = absolute.substring(absolute.lastIndexOf("shaders/") + 8);
 

@@ -94,8 +94,16 @@ public class CommonTransformer {
 		inputDeclarationTemplateLayout.markIdentifierReplacement("__name");
 	}
 
+	public static boolean isZZeroToOneSafe() {
+		try {
+			return com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
+		} catch (Throwable ignored) {
+			return true;
+		}
+	}
+
 	public static void injectForwardZProjection(io.github.douira.glsl_transformer.ast.transform.ASTParser t, io.github.douira.glsl_transformer.ast.node.TranslationUnit tree) {
-		DepthTransformer.injectForwardZProjection(t, tree, com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo().isZZeroToOne());
+		DepthTransformer.injectForwardZProjection(t, tree, isZZeroToOneSafe());
 	}
 
 	public static void transformDepth(io.github.douira.glsl_transformer.ast.transform.ASTParser t, io.github.douira.glsl_transformer.ast.node.TranslationUnit tree, io.github.douira.glsl_transformer.ast.query.Root root, net.pryzma.shader.pipeline.transform.parameter.Parameters parameters) {
@@ -104,11 +112,11 @@ public class CommonTransformer {
 			textureOverrides.add("depthtex0");
 			textureOverrides.add("gdepthtex");
 		}
-		DepthTransformer.transform(t, tree, root, parameters.type, isShadowPass(parameters, parameters.name), com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo().isZZeroToOne(), textureOverrides);
+		DepthTransformer.transform(t, tree, root, parameters.type, isShadowPass(parameters, parameters.name), isZZeroToOneSafe(), textureOverrides);
 	}
 
 	public static void transformDepthPosition(io.github.douira.glsl_transformer.ast.transform.ASTParser t, java.util.Map<net.pryzma.shader.pipeline.transform.PatchShaderType, io.github.douira.glsl_transformer.ast.node.TranslationUnit> trees, net.pryzma.shader.pipeline.transform.parameter.Parameters parameters) {
-		DepthTransformer.transformPosition(t, trees, com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo().isZZeroToOne(), isShadowPass(parameters, parameters.name));
+		DepthTransformer.transformPosition(t, trees, isZZeroToOneSafe(), isShadowPass(parameters, parameters.name));
 	}
 
 	public static boolean isShadowPass(net.pryzma.shader.pipeline.transform.parameter.Parameters parameters, String name) {

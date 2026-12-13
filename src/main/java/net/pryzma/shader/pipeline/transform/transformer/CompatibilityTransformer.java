@@ -218,7 +218,7 @@ public class CompatibilityTransformer {
 		}
 
 		// remove collected unused functions
-		if (!PryzmaShaders.getShaderConfig().areDebugOptionsEnabled()) {
+		if (PryzmaShaders.getShaderConfig() == null || !PryzmaShaders.getShaderConfig().areDebugOptionsEnabled()) {
 			for (FunctionDefinition definition : unusedFunctions) {
 				definition.detachAndDelete();
 			}

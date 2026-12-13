@@ -117,7 +117,7 @@ public class IdMap {
 			return Optional.empty();
 		}
 
-		if (PryzmaShaders.getShaderConfig().areDebugOptionsEnabled()) {
+		if (PryzmaShaders.getShaderConfig() != null && PryzmaShaders.getShaderConfig().areDebugOptionsEnabled()) {
 			ShaderPrinter.deleteIfClearing();
 			try (OutputStream os = Files.newOutputStream(ShaderPlatformHelpers.getInstance().getGameDir().resolve("patched_shaders").resolve(name))) {
 				properties.store(new OutputStreamWriter(os, StandardCharsets.UTF_8), "Patched version of properties");

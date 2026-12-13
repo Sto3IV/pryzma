@@ -257,7 +257,7 @@ public class TransformPatcher {
 
 		// if there is no cache result, transform the shaders
 		if (result == null) {
-			transformer.setPrintType(PryzmaShaders.getShaderConfig().areDebugOptionsEnabled() ? PrintType.INDENTED : PrintType.SIMPLE);
+			transformer.setPrintType(PryzmaShaders.getShaderConfig() != null && PryzmaShaders.getShaderConfig().areDebugOptionsEnabled() ? PrintType.INDENTED : PrintType.SIMPLE);
 			EnumMap<PatchShaderType, String> inputs = new EnumMap<>(PatchShaderType.class);
 			inputs.put(PatchShaderType.VERTEX, vertex);
 			inputs.put(PatchShaderType.GEOMETRY, geometry);
@@ -291,7 +291,7 @@ public class TransformPatcher {
 
 		// if there is no cache result, transform the shaders
 		if (result == null) {
-			transformer.setPrintType(PryzmaShaders.getShaderConfig().areDebugOptionsEnabled() ? PrintType.INDENTED : PrintType.SIMPLE);
+			transformer.setPrintType(PryzmaShaders.getShaderConfig() != null && PryzmaShaders.getShaderConfig().areDebugOptionsEnabled() ? PrintType.INDENTED : PrintType.SIMPLE);
 			EnumMap<PatchShaderType, String> inputs = new EnumMap<>(PatchShaderType.class);
 			inputs.put(PatchShaderType.COMPUTE, compute);
 
@@ -314,7 +314,7 @@ public class TransformPatcher {
 		}
 
 		PatchShaderType patchType = PatchShaderType.fromGlShaderType(type)[0];
-		boolean zZeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
+		boolean zZeroToOne = CommonTransformer.isZZeroToOneSafe();
 		SingleASTTransformer<Parameters> depthTransformer = new SingleASTTransformer<>();
 		depthTransformer.setRootSupplier(RootSupplier.PREFIX_UNORDERED_ED_EXACT);
 		depthTransformer.setTokenFilter(parseTokenFilter);
@@ -383,7 +383,7 @@ public class TransformPatcher {
 	}
 
 	private static class CacheKey {
-		final boolean zZeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
+		final boolean zZeroToOne = CommonTransformer.isZZeroToOneSafe();
 		final boolean shadow;
 		final Parameters parameters;
 		final String vertex;

@@ -1,0 +1,390 @@
+package net.pryzma.shader.vulkan;
+
+import com.google.common.collect.ImmutableList;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.pipeline.ShaderType;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMaps;
+import net.pryzma.shader.gl.blending.AlphaTests;
+import net.pryzma.shader.gl.state.ShaderAttributeInputs;
+import net.pryzma.shader.gl.texture.InternalTextureFormat;
+import net.pryzma.shader.gl.uniform.UniformUpdateFrequency;
+import net.pryzma.shader.helpers.StringPair;
+import net.pryzma.shader.pipeline.transform.PatchShaderType;
+import net.pryzma.shader.pipeline.transform.TransformPatcher;
+import net.pryzma.shader.pipeline.transform.parameter.VanillaParameters;
+import net.pryzma.shader.shaderpack.DimensionId;
+import net.pryzma.shader.shaderpack.ShaderPack;
+import net.pryzma.shader.shaderpack.loading.ProgramArrayId;
+import net.pryzma.shader.shaderpack.loading.ProgramId;
+import net.pryzma.shader.shaderpack.programs.ProgramSet;
+import net.pryzma.shader.shaderpack.programs.ProgramSource;
+import net.pryzma.shader.shaderpack.texture.TextureStage;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
+import org.junit.jupiter.api.Test;
+
+import java.nio.ByteBuffer;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Verifies Vulkan 1.2 GLSL 450 transformation, Shaderc SPIR-V compilation, SPIR-V validation,
+ * Spvc std140 UBO offset reflection, and format promotion rules offline without a Vulkan device.
+ */
+class VulkanGlslCompilerTest {
+
+	@Test
+	void promotesAllThreeChannelFormatsToFourChannel() {
+		for (InternalTextureFormat fmt : InternalTextureFormat.values()) {
+			GpuFormat gpu = VulkanFormatMapper.mapStatic(fmt);
+			assertNotNull(gpu, "Mapped format must not be null for " + fmt);
+			String name = gpu.name();
+			assertFalse(
+				name.startsWith("RGB8") || name.startsWith("RGB16") || name.startsWith("RGB32"),
+				"3-channel Vulkan format " + gpu + " is unsafe on AMD RDNA2/RADV (from " + fmt + ")"
+			);
+		}
+		assertEquals(GpuFormat.RGBA8_UNORM, VulkanFormatMapper.mapStatic(InternalTextureFormat.RGB8));
+		assertEquals(GpuFormat.RGBA16_FLOAT, VulkanFormatMapper.mapStatic(InternalTextureFormat.RGB16F));
+		assertEquals(GpuFormat.RGBA32_FLOAT, VulkanFormatMapper.mapStatic(InternalTextureFormat.RGB32F));
+	}
+
+	@Test
+	void splitsMultiDeclaratorSamplersIntoDistinctBindings() throws Exception {
+		String vs = """
+			#version 330 core
+			in vec3 Position;
+			in vec2 UV0;
+			out vec2 uv;
+			void main() {
+			    uv = UV0;
+			    gl_Position = vec4(Position * 2.0 - 1.0, 1.0);
+			}
+			""";
+		String fs = """
+			#version 330 core
+			in vec2 uv;
+			uniform sampler2D colortex0, colortex5, colortex8;
+			uniform sampler2D depthtex0, depthtex1;
+			out vec4 outColor;
+			void main() {
+			    outColor = texture(colortex0, uv) + texture(colortex5, uv) + texture(colortex8, uv)
+			        + vec4(texture(depthtex0, uv).r, texture(depthtex1, uv).r, 0.0, 1.0);
+			}
+			""";
+		VulkanGlslTransformer.TransformResult tr = VulkanGlslTransformer.transform("test_multi_sampler", vs, fs, null);
+		assertEquals(5, tr.descriptorBindings().size(), "All 5 samplers must receive distinct bindings: " + tr.descriptorBindings());
+		assertEquals(5, Set.copyOf(tr.descriptorBindings().values()).size(), "Binding numbers must be unique: " + tr.descriptorBindings());
+		try (VulkanSpvCompiler.CompiledStage vsSpv = VulkanSpvCompiler.compile("multi.vsh", tr.vertexGlsl450(), ShaderType.VERTEX, tr.boolUniformNames(), true);
+			 VulkanSpvCompiler.CompiledStage fsSpv = VulkanSpvCompiler.compile("multi.fsh", tr.fragmentGlsl450(), ShaderType.FRAGMENT, tr.boolUniformNames(), true)) {
+			long distinctBindings = fsSpv.bindings().stream().map(VulkanSpvCompiler.ReflectedBinding::binding).distinct().count();
+			assertEquals(5L, distinctBindings, "Reflected SPIR-V bindings must be distinct");
+		}
+	}
+
+	@Test
+	void transformsCompilesValidatesAndReflectsComplexVertexAndFragmentShaders() throws Exception {
+		String vs = """
+			#version 330 core
+			#extension GL_ARB_shader_texture_lod : enable
+			#extension GL_ARB_explicit_attrib_location : enable
+
+			layout(std140) uniform Projection {
+			    mat4 ProjMat;
+			};
+
+			uniform usamplerBuffer TerrainVertexBuffer;
+			uniform float frameTimeCounter;
+			uniform bool isEyeInWater;
+			uniform vec3 cameraPosition;
+			uniform mat3 normalMatrix;
+			uniform mat4 gbufferModelView;
+			uniform vec4 fogColor = vec4(0.5);
+			uniform float weights[3];
+
+			in vec3 iris_Position;
+			in vec4 iris_Color;
+			in vec4 unusedAttrib;
+
+			out vec4 vColor;
+			out int vBlockId;
+			out vec2 vUv;
+			out float vsOnlyOut;
+
+			float helper(float frameTimeCounter) {
+			    // Local parameter shadows uniform frameTimeCounter
+			    return frameTimeCounter * 2.0;
+			}
+
+			void main() {
+			    uint raw = texelFetch(TerrainVertexBuffer, gl_VertexID).x;
+			    vec3 p = iris_Position + cameraPosition + unusedAttrib.xyz;
+			    float t = helper(1.5) + frameTimeCounter + (isEyeInWater ? 1.0 : 0.0) + weights[1];
+			    vec3 n = normalMatrix * vec3(0.0, 1.0, 0.0);
+			    vColor = iris_Color * fogColor + vec4(n, t);
+			    vBlockId = int(raw & 255u) + gl_InstanceID;
+			    vUv = vec2(0.5, 0.5);
+			    vsOnlyOut = t;
+			    gl_Position = ProjMat * (gbufferModelView * vec4(p, 1.0));
+			}
+			""";
+
+		String fs = """
+			#version 330 core
+			#extension GL_ARB_shader_texture_lod : enable
+
+			uniform sampler2D gtexture;
+			uniform sampler2DShadow shadowtex0HW;
+			uniform float frameTimeCounter;
+			uniform bool isEyeInWater;
+			uniform vec3 sunPosition;
+			uniform vec4 fogColor;
+
+			in vec4 vColor;
+			in int vBlockId;
+			in vec2 vUv;
+			in vec3 fsOnlyIn;
+
+			layout(location = 0) out vec4 iris_FragData0;
+			layout(location = 1) out vec4 iris_FragData1;
+
+			void main() {
+			    vec4 tex = texture(gtexture, vUv);
+			    float sh = texture(shadowtex0HW, vec3(vUv, 0.5));
+			    vec3 s = sunPosition + fsOnlyIn;
+			    float w = isEyeInWater ? 0.5 : 1.0;
+			    iris_FragData0 = tex * vColor * sh * w + vec4(s * 0.001, float(vBlockId) * 0.001) + fogColor * frameTimeCounter;
+			    iris_FragData1 = vec4(s, 1.0);
+			}
+			""";
+
+		Set<String> availableAttrs = Set.of("iris_Position", "iris_Color");
+		VulkanGlslTransformer.TransformResult tr = VulkanGlslTransformer.transform("test_complex", vs, fs, availableAttrs);
+
+		assertTrue(tr.hasPackUniformBlock());
+		assertTrue(tr.boolUniformNames().contains("isEyeInWater"));
+		assertEquals(2, tr.vertexInputLocations().size(), "unusedAttrib must be neutralized, leaving only iris_Position and iris_Color");
+		assertTrue(tr.vertexGlsl450().contains("gl_VertexIndex"));
+		assertTrue(tr.vertexGlsl450().contains("gl_InstanceIndex"));
+		assertFalse(tr.vertexGlsl450().contains("gl_VertexID"));
+		assertFalse(tr.vertexGlsl450().contains("GL_ARB_shader_texture_lod"));
+		// Shadowing check: helper parameter must NOT be rewritten to _pryzma_u.frameTimeCounter
+		assertTrue(tr.vertexGlsl450().contains("float helper(float frameTimeCounter)"), "Helper param must stay intact:\n" + tr.vertexGlsl450());
+
+		try (VulkanSpvCompiler.CompiledStage vsSpv = VulkanSpvCompiler.compile("test_complex.vsh", tr.vertexGlsl450(), ShaderType.VERTEX, tr.boolUniformNames(), true);
+			 VulkanSpvCompiler.CompiledStage fsSpv = VulkanSpvCompiler.compile("test_complex.fsh", tr.fragmentGlsl450(), ShaderType.FRAGMENT, tr.boolUniformNames(), true)) {
+
+			VulkanUniformLayout layout = VulkanUniformLayout.merge(vsSpv.packUniformLayout(), fsSpv.packUniformLayout());
+			assertFalse(layout.isEmpty());
+			assertNotNull(layout.member("frameTimeCounter"));
+			assertNotNull(layout.member("isEyeInWater"));
+			assertNotNull(layout.member("cameraPosition"));
+			assertNotNull(layout.member("normalMatrix"));
+			assertNotNull(layout.member("gbufferModelView"));
+			assertNotNull(layout.member("sunPosition"));
+			assertNotNull(layout.member("weights"));
+
+			// Verify std140 reflected invariants directly from Spvc
+			VulkanUniformLayout.Member camPos = layout.member("cameraPosition");
+			assertEquals(0, camPos.offset() % 16, "vec3 in std140 must be 16-byte aligned");
+			VulkanUniformLayout.Member weights = layout.member("weights");
+			assertEquals(16, weights.arrayStride(), "float[3] in std140 must have 16-byte array stride");
+			VulkanUniformLayout.Member normalMat = layout.member("normalMatrix");
+			assertEquals(3, normalMat.columns());
+			assertEquals(16, normalMat.matrixStride(), "mat3 column stride in std140 must be 16");
+
+			// Verify reflected descriptor bindings match across stages
+			Map<String, VulkanSpvCompiler.ReflectedBinding> vsBindings = vsSpv.bindings().stream()
+				.collect(Collectors.toMap(VulkanSpvCompiler.ReflectedBinding::name, Function.identity()));
+			Map<String, VulkanSpvCompiler.ReflectedBinding> fsBindings = fsSpv.bindings().stream()
+				.collect(Collectors.toMap(VulkanSpvCompiler.ReflectedBinding::name, Function.identity()));
+
+			assertEquals(0, vsBindings.get(VulkanUniformLayout.BLOCK_NAME).binding());
+			assertEquals(0, fsBindings.get(VulkanUniformLayout.BLOCK_NAME).binding());
+			assertEquals(UniformType.TEXEL_BUFFER, vsBindings.get("TerrainVertexBuffer").uniformType());
+			assertNotNull(fsBindings.get("shadowtex0HW"), "Missing shadowtex0HW in fsBindings=" + fsBindings + "\nFS:\n" + tr.fragmentGlsl450());
+			assertTrue(fsBindings.get("shadowtex0HW").isShadowSampler(), "sampler2DShadow must be reflected as depth/shadow sampler");
+
+			// Verify CPU UBO packing via VulkanUniformBuffer
+			VulkanUniformBuffer ubo = new VulkanUniformBuffer(layout);
+			ubo.uniform1f(UniformUpdateFrequency.PER_FRAME, "frameTimeCounter", () -> 42.5f);
+			ubo.uniform1b(UniformUpdateFrequency.PER_FRAME, "isEyeInWater", () -> true);
+			ubo.uniform3f(UniformUpdateFrequency.PER_FRAME, "cameraPosition", () -> new Vector3f(10.0f, 64.0f, -20.0f));
+			ubo.uniform4f(UniformUpdateFrequency.PER_FRAME, "fogColor", () -> new Vector4f(0.1f, 0.2f, 0.3f, 1.0f));
+			ubo.uniformMatrix(UniformUpdateFrequency.PER_FRAME, "gbufferModelView", () -> new Matrix4f().identity());
+			ubo.uniformMatrix3(UniformUpdateFrequency.PER_FRAME, "normalMatrix", () -> new Matrix3f().identity());
+			ubo.forceUpdateAll();
+
+			ByteBuffer buf = ubo.cpuBuffer();
+			assertEquals(42.5f, buf.getFloat(layout.member("frameTimeCounter").offset()), 1e-5f);
+			assertEquals(1, buf.getInt(layout.member("isEyeInWater").offset()));
+			assertEquals(10.0f, buf.getFloat(camPos.offset()), 1e-5f);
+			assertEquals(64.0f, buf.getFloat(camPos.offset() + 4), 1e-5f);
+			assertEquals(-20.0f, buf.getFloat(camPos.offset() + 8), 1e-5f);
+			// mat3 identity diagonals at column strides of 16 bytes
+			assertEquals(1.0f, buf.getFloat(normalMat.offset()), 1e-5f);
+			assertEquals(1.0f, buf.getFloat(normalMat.offset() + 16 + 4), 1e-5f);
+			assertEquals(1.0f, buf.getFloat(normalMat.offset() + 32 + 8), 1e-5f);
+		}
+	}
+
+	@Test
+	void compilesRealShaderpacksToValidVulkanSpirv() throws Exception {
+		Path packsDir = Path.of("run", "shaderpacks");
+		if (!Files.isDirectory(packsDir)) {
+			return;
+		}
+
+		ImmutableList<StringPair> defines = ImmutableList.of(
+			new StringPair("MC_VERSION", "12604"),
+			new StringPair("MC_MIPMAP_LEVEL", "4"),
+			new StringPair("IRIS_VERSION", "11000"),
+			new StringPair("MC_GL_VERSION", "460"),
+			new StringPair("MC_GLSL_VERSION", "450"),
+			new StringPair("MC_OS_WINDOWS", ""),
+			new StringPair("MC_GL_VENDOR_AMD", ""),
+			new StringPair("MC_GL_RENDERER_RADEON", ""),
+			new StringPair("IS_IRIS", ""),
+			new StringPair("IS_PRYZMA", ""),
+			new StringPair("PRYZMA_VERSION", "20101"),
+			new StringPair("MC_NORMAL_MAP", ""),
+			new StringPair("MC_SPECULAR_MAP", ""),
+			new StringPair("MC_RENDER_QUALITY", "1.0"),
+			new StringPair("MC_SHADOW_QUALITY", "1.0"),
+			new StringPair("MC_HAND_DEPTH", "0.125")
+		);
+
+		String[] packNames = {"pryzma-test", "Nostalgia_v5.1.zip", "BSL_v10.1.8.zip", "ComplementaryUnbound_r5.10.zip"};
+		List<String> failures = new ArrayList<>();
+		int totalCompiled = 0;
+
+		for (String packName : packNames) {
+			Path packPath = packsDir.resolve(packName);
+			if (!Files.exists(packPath)) continue;
+
+			FileSystem zipFs = null;
+			try {
+				Path shadersRoot;
+				boolean isZip = packName.endsWith(".zip");
+				if (isZip) {
+					zipFs = FileSystems.newFileSystem(packPath, getClass().getClassLoader());
+					shadersRoot = zipFs.getPath("shaders");
+				} else {
+					shadersRoot = packPath.resolve("shaders");
+				}
+				ShaderPack pack = new ShaderPack(shadersRoot, Map.of(), defines, isZip);
+				ProgramSet ps = pack.getProgramSet(DimensionId.OVERWORLD);
+
+				// Collect gbuffers + shadow (excluding Final and DH-specific programs which use patchDHTerrain)
+				List<ProgramSource> gbufferPrograms = new ArrayList<>();
+				for (ProgramId id : ProgramId.values()) {
+					if (id == ProgramId.Final || id.name().startsWith("Dh")) continue;
+					ps.get(id).ifPresent(src -> {
+						if (src.isValid() && !src.getName().startsWith("dh_")
+							&& gbufferPrograms.stream().noneMatch(e -> e.getName().equals(src.getName()))) {
+							gbufferPrograms.add(src);
+						}
+					});
+				}
+
+				for (ProgramSource src : gbufferPrograms) {
+					if (!src.isValid() || src.getVertexSource().isEmpty() || src.getFragmentSource().isEmpty()) continue;
+					try {
+						boolean isTerrain = src.getName().contains("terrain") || src.getName().contains("water") || src.getName().equals("shadow");
+						ShaderAttributeInputs inputs = new ShaderAttributeInputs(true, true, true, true, true);
+						Map<PatchShaderType, String> patched = TransformPatcher.patchVanilla(
+							src.getName(),
+							src.getVertexSource().get(),
+							null, null, null,
+							src.getFragmentSource().get(),
+							AlphaTests.ONE_TENTH_ALPHA,
+							src.getName().contains("line"),
+							src.getName().contains("clouds"),
+							true,
+							isTerrain ? VanillaParameters.TerrainMode.SEPARATE : VanillaParameters.TerrainMode.NONE,
+							inputs,
+							Object2ObjectMaps.emptyMap(),
+							Set.of()
+						);
+						VulkanGlslTransformer.TransformResult tr = VulkanGlslTransformer.transform(
+							packName + "/" + src.getName(),
+							patched.get(PatchShaderType.VERTEX),
+							patched.get(PatchShaderType.FRAGMENT),
+							null
+						);
+						try (VulkanSpvCompiler.CompiledStage v = VulkanSpvCompiler.compile(src.getName() + ".vsh", tr.vertexGlsl450(), ShaderType.VERTEX, tr.boolUniformNames(), true);
+							 VulkanSpvCompiler.CompiledStage f = VulkanSpvCompiler.compile(src.getName() + ".fsh", tr.fragmentGlsl450(), ShaderType.FRAGMENT, tr.boolUniformNames(), true)) {
+							assertNotNull(v.module());
+							assertNotNull(f.module());
+							totalCompiled++;
+						}
+					} catch (Throwable t) {
+						failures.add(packName + " [gbuf " + src.getName() + "]: " + t.getMessage());
+					}
+				}
+
+				// Collect begin/prepare/deferred/composite/final
+				List<ProgramSource> compositePrograms = new ArrayList<>();
+				for (ProgramArrayId arrId : new ProgramArrayId[]{ProgramArrayId.Begin, ProgramArrayId.Prepare, ProgramArrayId.Deferred, ProgramArrayId.Composite}) {
+					for (ProgramSource s : ps.getComposite(arrId)) {
+						if (s != null && s.isValid()) compositePrograms.add(s);
+					}
+				}
+				ps.get(ProgramId.Final).ifPresent(s -> { if (s.isValid()) compositePrograms.add(s); });
+
+				for (ProgramSource src : compositePrograms) {
+					if (src.getVertexSource().isEmpty() || src.getFragmentSource().isEmpty()) continue;
+					try {
+						Map<PatchShaderType, String> patched = TransformPatcher.patchComposite(
+							src.getName(),
+							src.getVertexSource().get(),
+							null,
+							src.getFragmentSource().get(),
+							TextureStage.COMPOSITE_AND_FINAL,
+							Object2ObjectMaps.emptyMap(),
+							Set.of()
+						);
+						VulkanGlslTransformer.TransformResult tr = VulkanGlslTransformer.transform(
+							packName + "/" + src.getName(),
+							patched.get(PatchShaderType.VERTEX),
+							patched.get(PatchShaderType.FRAGMENT),
+							null
+						);
+						try (VulkanSpvCompiler.CompiledStage v = VulkanSpvCompiler.compile(src.getName() + ".vsh", tr.vertexGlsl450(), ShaderType.VERTEX, tr.boolUniformNames(), true);
+							 VulkanSpvCompiler.CompiledStage f = VulkanSpvCompiler.compile(src.getName() + ".fsh", tr.fragmentGlsl450(), ShaderType.FRAGMENT, tr.boolUniformNames(), true)) {
+							assertNotNull(v.module());
+							assertNotNull(f.module());
+							totalCompiled++;
+						}
+					} catch (Throwable t) {
+						failures.add(packName + " [comp " + src.getName() + "]: " + t.getMessage());
+					}
+				}
+			} finally {
+				if (zipFs != null) {
+					zipFs.close();
+				}
+			}
+		}
+
+		System.out.println("[VulkanGlslCompilerTest] Successfully compiled & validated " + totalCompiled + " real shaderpack programs to Vulkan 1.2 SPIR-V (failures: " + failures.size() + ")");
+		if (!failures.isEmpty()) {
+			String summary = failures.stream().limit(15).collect(Collectors.joining("\n---\n"));
+			fail("Failed to compile " + failures.size() + " shaderpack programs (succeeded: " + totalCompiled + "):\n" + summary);
+		}
+		assertTrue(totalCompiled > 0, "Expected at least one real shaderpack program compiled");
+	}
+}

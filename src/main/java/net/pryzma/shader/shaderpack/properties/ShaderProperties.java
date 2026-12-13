@@ -130,7 +130,7 @@ public class ShaderProperties {
 	public ShaderProperties(String contents, ShaderPackOptions shaderPackOptions, Iterable<StringPair> environmentDefines) {
 		String preprocessedContents = PropertiesPreprocessor.preprocessSource(contents, shaderPackOptions, environmentDefines);
 
-		if (PryzmaShaders.getShaderConfig().areDebugOptionsEnabled()) {
+		if (PryzmaShaders.getShaderConfig() != null && PryzmaShaders.getShaderConfig().areDebugOptionsEnabled()) {
 			try {
 				Files.writeString(ShaderPlatformHelpers.getInstance().getGameDir().resolve("preprocessed.properties"), preprocessedContents);
 				Files.writeString(ShaderPlatformHelpers.getInstance().getGameDir().resolve("original.properties"), contents);
