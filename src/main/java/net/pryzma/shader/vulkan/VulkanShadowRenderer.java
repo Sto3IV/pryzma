@@ -282,7 +282,7 @@ public final class VulkanShadowRenderer implements AutoCloseable {
 		GpuTextureView atlas = mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).textureView();
 		try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
 			() -> translucent ? "VkShadowTranslucentTerrain" : "VkShadowTerrain",
-			RenderPassLayouts.COLOR_DEPTH,
+			targets.getOrCreateLayout(new int[]{0}, true),
 			targets.getOrCreateColor(0).view(false),
 			Optional.empty(),
 			targets.getDepthAttachmentView0(),
@@ -302,7 +302,7 @@ public final class VulkanShadowRenderer implements AutoCloseable {
 			if (!frame.isEmpty()) {
 				try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
 					() -> "VkShadowEntities",
-					RenderPassLayouts.COLOR_DEPTH,
+					targets.getOrCreateLayout(new int[]{0}, true),
 					targets.getOrCreateColor(0).view(false),
 					Optional.empty(),
 					targets.getDepthAttachmentView0(),

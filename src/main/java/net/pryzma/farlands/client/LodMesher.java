@@ -679,14 +679,20 @@ public final class LodMesher {
       long source = MemoryUtil.memAddress0(this.water);
       long target = MemoryUtil.memAddress0(out);
 
+      for (int i = 0; i < patches.length; i += 5) {
+         patches[i + 4] = Integer.MIN_VALUE;
+      }
+
       for (int q = 0; q < this.waterCount; q++) {
          int id = this.waterPatch[q];
          int place = (int)(starts[id]++);
          MemoryUtil.memCopy(source + (long)q * quadBytes, target + (long)place * quadBytes, quadBytes);
-         if (patches[firstQuad[id] * 5 + 2] == place) {
-            patches[firstQuad[id] * 5 + 4] = this.vanillaWater
-               ? Math.round(this.water.getFloat(q * quadBytes + 4))
-               : Math.round(((this.water.getInt(q * quadBytes + 8) & 65535) - 32768) / 16.0F);
+         int topY = this.vanillaWater
+            ? Math.round(this.water.getFloat(q * quadBytes + 4))
+            : Math.round(((this.water.getInt(q * quadBytes + 8) >>> 16) - 32768) / 16.0F);
+         int idx = firstQuad[id] * 5 + 4;
+         if (topY > patches[idx]) {
+            patches[idx] = topY;
          }
       }
 

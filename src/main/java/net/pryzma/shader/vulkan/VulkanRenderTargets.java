@@ -53,6 +53,18 @@ public final class VulkanRenderTargets implements AutoCloseable {
 	private GpuTexture depthtex2Texture;
 	private VulkanDepthOnlyView depthtex2View;
 
+	@Nullable
+	private GpuTexture dhDepthTex0Texture;
+	@Nullable
+	private GpuTextureView dhDepthTex0AttachmentView;
+	@Nullable
+	private VulkanDepthOnlyView dhDepthTex0View;
+	@Nullable
+	private GpuTexture dhDepthTex1Texture;
+	@Nullable
+	private VulkanDepthOnlyView dhDepthTex1View;
+	private boolean dhDepthActive;
+
 	private boolean usesTranslucentDepth;
 	private boolean usesHandDepth;
 	private boolean fullClearRequired = true;
@@ -250,6 +262,102 @@ public final class VulkanRenderTargets implements AutoCloseable {
 			depthtex2Texture.close();
 			depthtex2Texture = null;
 		}
+		closeDhDepthViews();
+	}
+
+	private void closeDhDepthViews() {
+		if (dhDepthTex0View != null) {
+			dhDepthTex0View.close();
+			dhDepthTex0View = null;
+		}
+		if (dhDepthTex0AttachmentView != null) {
+			dhDepthTex0AttachmentView.close();
+			dhDepthTex0AttachmentView = null;
+		}
+		if (dhDepthTex0Texture != null) {
+			dhDepthTex0Texture.close();
+			dhDepthTex0Texture = null;
+		}
+		if (dhDepthTex1View != null) {
+			dhDepthTex1View.close();
+			dhDepthTex1View = null;
+		}
+		if (dhDepthTex1Texture != null) {
+			dhDepthTex1Texture.close();
+			dhDepthTex1Texture = null;
+		}
+	}
+
+	public void setDhDepthActive(boolean active) {
+		this.dhDepthActive = active;
+	}
+
+	public boolean isDhDepthActive() {
+		return dhDepthActive && dhDepthTex0View != null && dhDepthTex1View != null;
+	}
+
+	public void ensureDhDepth() {
+		if (dhDepthTex0Texture != null && dhDepthTex0Texture.getWidth(0) == this.width && dhDepthTex0Texture.getHeight(0) == this.height) {
+			this.dhDepthActive = true;
+			return;
+		}
+		closeDhDepthViews();
+		GpuDevice device = RenderSystem.getDevice();
+		int usage0 = GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_COPY_DST;
+		int usage1 = GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_COPY_DST;
+
+		this.dhDepthTex0Texture = device.createTexture(() -> "pryzma_vk_dh_depthtex0", usage0, GpuFormat.D32_FLOAT, this.width, this.height, 1, 1);
+		this.dhDepthTex0AttachmentView = device.createTextureView(this.dhDepthTex0Texture);
+		this.dhDepthTex0View = new VulkanDepthOnlyView(PrVk.device(), (VulkanGpuTexture) this.dhDepthTex0Texture);
+
+		this.dhDepthTex1Texture = device.createTexture(() -> "pryzma_vk_dh_depthtex1", usage1, GpuFormat.D32_FLOAT, this.width, this.height, 1, 1);
+		this.dhDepthTex1View = new VulkanDepthOnlyView(PrVk.device(), (VulkanGpuTexture) this.dhDepthTex1Texture);
+
+		this.dhDepthActive = true;
+		clearDhDepth();
+	}
+
+	public void clearDhDepth() {
+		if (dhDepthTex0Texture == null) {
+			return;
+		}
+		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+		encoder.clearDepthTexture(dhDepthTex0Texture, 0.0);
+		if (dhDepthTex1Texture != null) {
+			encoder.copyTextureToTexture(dhDepthTex0Texture, dhDepthTex1Texture, 0, 0, 0, 0, 0, width, height);
+		}
+	}
+
+	public void copyDhPreTranslucentDepth() {
+		if (dhDepthTex0Texture == null || dhDepthTex1Texture == null) {
+			return;
+		}
+		RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
+			dhDepthTex0Texture, dhDepthTex1Texture, 0, 0, 0, 0, 0, width, height
+		);
+	}
+
+	@Nullable
+	public GpuTextureView getDhDepthAttachmentView() {
+		return dhDepthTex0AttachmentView;
+	}
+
+	@Nullable
+	public TextureViewAndSampler getDhDepthTex0Sampled() {
+		return (dhDepthActive && dhDepthTex0View != null) ? new TextureViewAndSampler(dhDepthTex0View, samplers.nearestClamp) : null;
+	}
+
+	@Nullable
+	public TextureViewAndSampler getDhDepthTex1Sampled() {
+		return (dhDepthActive && dhDepthTex1View != null) ? new TextureViewAndSampler(dhDepthTex1View, samplers.nearestClamp) : null;
+	}
+
+	public RenderPassLayout getOrCreateDhLayout(int[] drawBuffers) {
+		GpuFormat[] colorFormats = new GpuFormat[drawBuffers.length];
+		for (int i = 0; i < drawBuffers.length; i++) {
+			colorFormats[i] = getOrCreate(drawBuffers[i]).gpuFormat;
+		}
+		return getOrCreateLayoutByFormats(colorFormats, GpuFormat.D32_FLOAT);
 	}
 
 	public boolean resizeIfNeeded(RenderTarget main) {

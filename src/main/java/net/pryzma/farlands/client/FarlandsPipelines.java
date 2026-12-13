@@ -32,6 +32,12 @@ public final class FarlandsPipelines {
       .addAttribute("TileOrigin", GpuFormat.RGBA32_FLOAT)
       .addAttribute("TileExtra", GpuFormat.RGBA32_UINT)
       .build();
+   // MC 26.4 DefaultVertexFormat.CHUNK_DATA_INSTANCED grew to 24 bytes (added BufferStartOffsets RG32_SINT);
+   // Farlands waterInstances writes 16 bytes/instance (ivec3 ChunkPosition + float ChunkVisibility).
+   public static final VertexFormat WATER_INSTANCE = VertexFormat.builder(1)
+      .addAttribute("ChunkPosition", GpuFormat.RGB32_SINT)
+      .addAttribute("ChunkVisibility", GpuFormat.R32_FLOAT)
+      .build();
    public static final BindGroupLayout LOD_WATER = BindGroupLayout.builder()
       .withUniform("FarlandsWater", UniformType.TEXEL_BUFFER, GpuFormat.RGBA32_UINT)
       .withUniform("FarlandsWaterSprites", UniformType.TEXEL_BUFFER, GpuFormat.RGBA32_FLOAT)
@@ -113,7 +119,7 @@ public final class FarlandsPipelines {
          .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
          .withShaderDefine("ALPHA_CUTOUT", 0.1F);
       if (multidraw) {
-         builder.withVertexBinding(0, DefaultVertexFormat.CHUNK_DATA_INSTANCED).withShaderDefine("MULTIDRAW_TERRAIN");
+         builder.withVertexBinding(0, WATER_INSTANCE).withShaderDefine("MULTIDRAW_TERRAIN");
       } else {
          builder.withBindGroupLayout(BindGroupLayouts.CHUNK_SECTION);
       }

@@ -4,6 +4,7 @@ import org.joml.Matrix4f;
 
 public final class IrisState {
    public static volatile boolean enabled;
+   public static volatile boolean gbufferFallback;
 
    // Celian: Why did world entry throw 'dhProjection undeclared' when Complementary loaded on the title screen?
    // Ranni: You checked runtime IrisState.enabled during shader compilation instead of FarlandsSettings, before prepare() had ever run.

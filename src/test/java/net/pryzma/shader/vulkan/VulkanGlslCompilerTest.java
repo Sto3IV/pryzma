@@ -742,4 +742,202 @@ class VulkanGlslCompilerTest {
 		}
 		assertTrue(totalCsh > 0, "Expected compute shaders from Complementary/Photon heavy presets");
 	}
+
+	@Test
+	void compilesDistantHorizonsProgramsForAllRunShaderpacks() throws Exception {
+		Path shaderpacksDir = Path.of("run", "shaderpacks");
+		List<String> packs = List.of("ComplementaryUnbound_r5.10.zip", "photon_v1.4.zip", "BSL_v10.1.8.zip");
+		List<String> failures = new ArrayList<>();
+		int compiled = 0;
+
+		for (String packName : packs) {
+			Path zipPath = shaderpacksDir.resolve(packName);
+			if (!Files.exists(zipPath)) {
+				continue;
+			}
+			try (FileSystem fs = FileSystems.newFileSystem(zipPath, getClass().getClassLoader())) {
+				Path root = fs.getPath("/");
+				Path shadersRoot = root.resolve("shaders");
+				if (!Files.exists(shadersRoot)) {
+					try (var stream = Files.list(root)) {
+						shadersRoot = stream
+							.filter(p -> Files.isDirectory(p) && Files.exists(p.resolve("shaders")))
+							.map(p -> p.resolve("shaders"))
+							.findFirst()
+							.orElse(shadersRoot);
+					}
+				}
+				ImmutableList<StringPair> env = ImmutableList.of(
+					new StringPair("MC_VERSION", "260400"),
+					new StringPair("MC_OS_WINDOWS", ""),
+					new StringPair("MC_GL_VERSION", "460"),
+					new StringPair("MC_GLSL_VERSION", "460"),
+					new StringPair("PRYZMA_VERSION", "20101"),
+					new StringPair("MC_NORMAL_MAP", ""),
+					new StringPair("MC_SPECULAR_MAP", ""),
+					new StringPair("MC_RENDER_QUALITY", "1.0"),
+					new StringPair("MC_SHADOW_QUALITY", "1.0"),
+					new StringPair("MC_HAND_DEPTH", "0.125"),
+					new StringPair("DISTANT_HORIZONS", "")
+				);
+				ShaderPack pack = new ShaderPack(shadersRoot, Map.of(), env, true);
+				ProgramSet ps = pack.getProgramSet(DimensionId.OVERWORLD);
+
+				Map<String, String> imageQualifiers = new java.util.HashMap<>();
+				for (ImageInformation img : pack.getExtendedCustomImages()) {
+					imageQualifiers.put(img.name(), VulkanGlslTransformer.glslImageFormatQualifier(img.internalTextureFormat()));
+				}
+				ps.getPackDirectives().getRenderTargetDirectives().getRenderTargetSettings().forEach((idx, st) -> {
+					if (st != null) {
+						imageQualifiers.put("colorimg" + idx, VulkanGlslTransformer.glslImageFormatQualifier(st.getInternalFormat()));
+					}
+				});
+
+				for (ProgramId id : new ProgramId[]{ProgramId.DhTerrain, ProgramId.DhWater}) {
+					var opt = ps.get(id);
+					if (opt.isEmpty() || !opt.get().isValid()) {
+						continue;
+					}
+					ProgramSource src = opt.get();
+					if (src.getVertexSource().isEmpty() || src.getFragmentSource().isEmpty()) {
+						continue;
+					}
+					try {
+						Map<PatchShaderType, String> patched = TransformPatcher.patchDHTerrain(
+							src.getName(),
+							src.getVertexSource().get(),
+							src.getTessControlSource().orElse(null),
+							src.getTessEvalSource().orElse(null),
+							src.getGeometrySource().orElse(null),
+							src.getFragmentSource().get(),
+							Object2ObjectMaps.emptyMap(),
+							Set.of()
+						);
+						VulkanGlslTransformer.TransformResult tr = VulkanGlslTransformer.transform(
+							packName + "/" + src.getName(),
+							patched.get(PatchShaderType.VERTEX),
+							patched.get(PatchShaderType.FRAGMENT),
+							Set.of("vPosition", "iris_color", "irisExtra"),
+							imageQualifiers
+						);
+						try (VulkanSpvCompiler.CompiledStage v = VulkanSpvCompiler.compile(src.getName() + ".vsh", tr.vertexGlsl450(), ShaderType.VERTEX, tr.boolUniformNames(), true);
+							 VulkanSpvCompiler.CompiledStage f = VulkanSpvCompiler.compile(src.getName() + ".fsh", tr.fragmentGlsl450(), ShaderType.FRAGMENT, tr.boolUniformNames(), true)) {
+							assertNotNull(v.module());
+							assertNotNull(f.module());
+							VulkanUniformLayout merged = VulkanUniformLayout.merge(v.packUniformLayout(), f.packUniformLayout());
+							assertNotNull(merged.member("modelOffset"), "modelOffset UBO member missing in " + packName + "/" + src.getName());
+							compiled++;
+						}
+					} catch (Throwable t) {
+						failures.add(packName + "[" + src.getName() + "]: " + t.getMessage());
+					}
+				}
+			}
+		}
+
+		System.out.println("[VulkanGlslCompilerTest] DH programs compiled & validated: " + compiled + " (failures: " + failures.size() + ")");
+		if (!failures.isEmpty()) {
+			fail("Failed to compile DH Vulkan programs:\n" + String.join("\n---\n", failures));
+		}
+		assertTrue(compiled >= 6, "Expected dh_terrain + dh_water for Complementary, Photon, and BSL, got " + compiled);
+	}
+
+	@Test
+	void compilesGbufferFallbackLodProgramsForNostalgia() throws Exception {
+		Path zipPath = Path.of("run", "shaderpacks", "Nostalgia_v5.1.zip");
+		if (!Files.exists(zipPath)) {
+			return;
+		}
+		List<String> failures = new ArrayList<>();
+		int compiled = 0;
+
+		try (FileSystem fs = FileSystems.newFileSystem(zipPath, getClass().getClassLoader())) {
+			Path root = fs.getPath("/");
+			Path shadersRoot = root.resolve("shaders");
+			if (!Files.exists(shadersRoot)) {
+				try (var stream = Files.list(root)) {
+					shadersRoot = stream
+						.filter(p -> Files.isDirectory(p) && Files.exists(p.resolve("shaders")))
+						.map(p -> p.resolve("shaders"))
+						.findFirst()
+						.orElse(shadersRoot);
+				}
+			}
+			ImmutableList<StringPair> env = ImmutableList.of(
+				new StringPair("MC_VERSION", "260400"),
+				new StringPair("MC_OS_WINDOWS", ""),
+				new StringPair("MC_GL_VERSION", "460"),
+				new StringPair("MC_GLSL_VERSION", "460"),
+				new StringPair("PRYZMA_VERSION", "20101"),
+				new StringPair("MC_NORMAL_MAP", ""),
+				new StringPair("MC_SPECULAR_MAP", ""),
+				new StringPair("MC_RENDER_QUALITY", "1.0"),
+				new StringPair("MC_SHADOW_QUALITY", "1.0"),
+				new StringPair("MC_HAND_DEPTH", "0.125"),
+				new StringPair("DISTANT_HORIZONS", "")
+			);
+			ShaderPack pack = new ShaderPack(shadersRoot, Map.of(), env, true);
+			ProgramSet ps = pack.getProgramSet(DimensionId.OVERWORLD);
+			net.pryzma.shader.shaderpack.programs.ProgramFallbackResolver resolver =
+				new net.pryzma.shader.shaderpack.programs.ProgramFallbackResolver(ps);
+
+			assertTrue(resolver.resolve(ProgramId.DhTerrain).isEmpty(), "Nostalgia should not define dh_terrain");
+
+			Map<String, String> imageQualifiers = new java.util.HashMap<>();
+			for (ImageInformation img : pack.getExtendedCustomImages()) {
+				imageQualifiers.put(img.name(), VulkanGlslTransformer.glslImageFormatQualifier(img.internalTextureFormat()));
+			}
+			ps.getPackDirectives().getRenderTargetDirectives().getRenderTargetSettings().forEach((idx, st) -> {
+				if (st != null) {
+					imageQualifiers.put("colorimg" + idx, VulkanGlslTransformer.glslImageFormatQualifier(st.getInternalFormat()));
+				}
+			});
+
+			for (ProgramId id : new ProgramId[]{ProgramId.Terrain, ProgramId.Water}) {
+				ProgramSource src = resolver.resolve(id).orElseThrow(() -> new AssertionError("Missing " + id));
+				try {
+					Map<PatchShaderType, String> patched = TransformPatcher.patchGbufferLod(
+						"farlands_gbuf_" + id.getSourceName(),
+						src.getVertexSource().orElseThrow(),
+						src.getTessControlSource().orElse(null),
+						src.getTessEvalSource().orElse(null),
+						src.getGeometrySource().orElse(null),
+						src.getFragmentSource().orElseThrow(),
+						Object2ObjectMaps.emptyMap(),
+						Set.of()
+					);
+					VulkanGlslTransformer.TransformResult tr = VulkanGlslTransformer.transform(
+						"Nostalgia/fallback_" + src.getName(),
+						patched.get(PatchShaderType.VERTEX),
+						patched.get(PatchShaderType.FRAGMENT),
+						Set.of("vPosition", "iris_color", "irisExtra"),
+						imageQualifiers
+					);
+					try (VulkanSpvCompiler.CompiledStage v = VulkanSpvCompiler.compile("gbuf_" + src.getName() + ".vsh", tr.vertexGlsl450(), ShaderType.VERTEX, tr.boolUniformNames(), true);
+						 VulkanSpvCompiler.CompiledStage f = VulkanSpvCompiler.compile("gbuf_" + src.getName() + ".fsh", tr.fragmentGlsl450(), ShaderType.FRAGMENT, tr.boolUniformNames(), true)) {
+						assertNotNull(v.module());
+						assertNotNull(f.module());
+						Set<String> allowedInputs = Set.of("vPosition", "iris_color", "irisExtra");
+						for (VulkanSpvCompiler.ReflectedStageInput in : v.inputs()) {
+							assertTrue(allowedInputs.contains(in.name()),
+								"Unexpected vertex input '" + in.name() + "' in GBuffer fallback " + src.getName());
+						}
+						VulkanUniformLayout merged = VulkanUniformLayout.merge(v.packUniformLayout(), f.packUniformLayout());
+						assertNotNull(merged.member("modelOffset"), "modelOffset missing in " + src.getName());
+						assertNotNull(merged.member("pryzma_LodClip"), "pryzma_LodClip missing in " + src.getName());
+						assertNotNull(merged.member("pryzma_LodWaterEntityId"), "pryzma_LodWaterEntityId missing in " + src.getName());
+						compiled++;
+					}
+				} catch (Throwable t) {
+					failures.add("Nostalgia[" + src.getName() + "]: " + t.getMessage());
+				}
+			}
+		}
+
+		System.out.println("[VulkanGlslCompilerTest] GBuffer-fallback LOD programs compiled & validated: " + compiled + " (failures: " + failures.size() + ")");
+		if (!failures.isEmpty()) {
+			fail("Failed to compile GBuffer-fallback LOD Vulkan programs:\n" + String.join("\n---\n", failures));
+		}
+		assertEquals(2, compiled, "Expected both gbuffers_terrain and gbuffers_water fallback LOD programs");
+	}
 }

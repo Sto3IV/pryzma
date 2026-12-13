@@ -463,16 +463,24 @@ public final class VulkanComputeProgram implements AutoCloseable {
 		if ("depthtex2".equals(n)) {
 			return owner.getRenderTargets().getDepthTex2Sampled();
 		}
+		if ("dhDepthTex".equals(n) || "dhDepthTex0".equals(n)) {
+			TextureViewAndSampler dh0 = owner.getRenderTargets().getDhDepthTex0Sampled();
+			return dh0 != null ? dh0 : tex.depthZeroFallback;
+		}
+		if ("dhDepthTex1".equals(n)) {
+			TextureViewAndSampler dh1 = owner.getRenderTargets().getDhDepthTex1Sampled();
+			return dh1 != null ? dh1 : tex.depthZeroFallback;
+		}
 
 		VulkanShadowRenderTargets srt = owner.getShadowRenderTargets();
-		if ("shadowtex0".equals(n) || "shadowtex0HW".equals(n) || "watershadow".equals(n) || "shadow".equals(n)) {
-			if (srt == null) {
+		if ("shadowtex0".equals(n) || "shadowtex0HW".equals(n) || "watershadow".equals(n) || "shadow".equals(n) || n.startsWith("shadowtex0DH")) {
+			if (srt == null || n.startsWith("shadowtex0DH")) {
 				return binding.isShadowSampler() ? tex.depthOneCompareFallback : tex.depthOneFallback;
 			}
 			return srt.getDepthSampled(0, binding.isShadowSampler());
 		}
-		if ("shadowtex1".equals(n) || "shadowtex1HW".equals(n)) {
-			if (srt == null) {
+		if ("shadowtex1".equals(n) || "shadowtex1HW".equals(n) || n.startsWith("shadowtex1DH")) {
+			if (srt == null || n.startsWith("shadowtex1DH")) {
 				return binding.isShadowSampler() ? tex.depthOneCompareFallback : tex.depthOneFallback;
 			}
 			return srt.getDepthSampled(1, binding.isShadowSampler());
