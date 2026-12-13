@@ -1,9 +1,9 @@
 package net.pryzma.shader.pipeline;
 
+import net.pryzma.shader.gl.PrGl;
 import com.mojang.renderpearl.api.textures.AddressMode;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMaps;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
@@ -25,7 +25,7 @@ import net.pryzma.shader.shaderpack.texture.TextureStage;
 import net.pryzma.shader.targets.backed.NativeImageBackedCustomTexture;
 import net.pryzma.shader.targets.backed.NativeImageBackedNoiseTexture;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureManager;
@@ -50,7 +50,7 @@ public class CustomTextureManager {
 	 * leaks.
 	 * Make sure any textures added to this list call releaseId from the close method.
 	 */
-	private final List<AbstractTexture> ownedTextures = new ArrayList<>();
+	private final List<AutoCloseable> ownedTextures = new ArrayList<>();
 	private final List<GlTexture> ownedRawTextures = new ArrayList<>();
 
 	public CustomTextureManager(PackDirectives packDirectives,
@@ -154,12 +154,12 @@ public class CustomTextureManager {
 				Identifier textureLocation = Identifier.fromNamespaceAndPath(namespace, location);
 
 				return new TextureWrapper(() -> {
-					AbstractTexture texture = textureManager.getTexture(textureLocation);
+					TextureHandle texture = textureManager.getTexture(textureLocation);
 
 					if (texture != null) {
 						int id = getTextureGlId(texture, textureManager);
 						PBRTextureHolder pbrHolder = PBRTextureManager.INSTANCE.getOrLoadHolder(id);
-						AbstractTexture pbrTexture = switch (pbrType) {
+						TextureHandle pbrTexture = switch (pbrType) {
 							case NORMAL -> pbrHolder.normalTexture();
 							case SPECULAR -> pbrHolder.specularTexture();
 						};
@@ -168,9 +168,9 @@ public class CustomTextureManager {
 						if (textureFormat != null) {
 							int pbrId = getTextureGlId(pbrTexture, textureManager);
 							int previousBinding = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL11C.GL_TEXTURE_BINDING_2D);
-							GlStateManager._bindTexture(pbrId);
+							PrGl._bindTexture(pbrId);
 							textureFormat.setupTextureParameters(pbrType, pbrTexture);
-							GlStateManager._bindTexture(previousBinding);
+							PrGl._bindTexture(previousBinding);
 						}
 
 						return getTextureGlId(pbrTexture, textureManager);
@@ -187,10 +187,10 @@ public class CustomTextureManager {
 		final int[] syncedId = { -1 };
 		final GpuSampler[] syncedSampler = { null };
 		return new TextureWrapper(() -> {
-			AbstractTexture texture = textureManager.getTexture(textureLocation);
-			if (texture != null && texture.getTexture() instanceof com.mojang.renderpearl.backend.opengl.GlTexture gl) {
+			TextureHandle texture = textureManager.getTexture(textureLocation);
+			if (texture != null && texture.textureView().texture() instanceof com.mojang.renderpearl.backend.opengl.GlTexture gl) {
 				int glId = gl.glId();
-				GpuSampler sampler = texture.getSampler();
+				GpuSampler sampler = texture.sampler();
 				if (glId != syncedId[0] || sampler != syncedSampler[0]) {
 					syncTextureSampler(glId, gl, sampler);
 					syncedId[0] = glId;
@@ -222,12 +222,12 @@ public class CustomTextureManager {
 		ShaderRenderSystem.texParameteri(textureId, GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_WRAP_T, wrapT);
 	}
 
-	private static int getTextureGlId(AbstractTexture texture, TextureManager textureManager) {
-		if (texture != null && texture.getTexture() instanceof com.mojang.renderpearl.backend.opengl.GlTexture gl) {
+	private static int getTextureGlId(TextureHandle texture, TextureManager textureManager) {
+		if (texture != null && texture.textureView().texture() instanceof com.mojang.renderpearl.backend.opengl.GlTexture gl) {
 			return gl.glId();
 		}
-		AbstractTexture missing = textureManager.getTexture(MissingTextureAtlasSprite.getLocation());
-		if (missing != null && missing.getTexture() instanceof com.mojang.renderpearl.backend.opengl.GlTexture gl) {
+		TextureHandle missing = textureManager.getTexture(MissingTextureAtlasSprite.getLocation());
+		if (missing != null && missing.textureView().texture() instanceof com.mojang.renderpearl.backend.opengl.GlTexture gl) {
 			return gl.glId();
 		}
 		return 0;
@@ -255,7 +255,12 @@ public class CustomTextureManager {
 	}
 
 	public void destroy() {
-		ownedTextures.forEach(AbstractTexture::close);
+		for (AutoCloseable c : ownedTextures) {
+			try {
+				c.close();
+			} catch (Exception ignored) {
+			}
+		}
 		ownedRawTextures.forEach(GlTexture::destroy);
 	}
 }

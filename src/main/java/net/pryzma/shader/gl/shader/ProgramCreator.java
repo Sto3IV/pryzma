@@ -2,8 +2,8 @@
 
 package net.pryzma.shader.gl.shader;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import net.pryzma.shader.gl.GLDebug;
+import net.pryzma.shader.gl.PrGl;
 import net.pryzma.shader.gl.ShaderRenderSystem;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -14,24 +14,24 @@ public class ProgramCreator {
 	private static final Logger LOGGER = LogManager.getLogger(ProgramCreator.class);
 
 	public static int create(String name, GlShader... shaders) {
-		int program = GlStateManager.glCreateProgram();
+		int program = PrGl.glCreateProgram();
 
-		GlStateManager._glBindAttribLocation(program, 11, "iris_Entity");
-		GlStateManager._glBindAttribLocation(program, 11, "mc_Entity");
-		GlStateManager._glBindAttribLocation(program, 12, "mc_midTexCoord");
-		GlStateManager._glBindAttribLocation(program, 13, "at_tangent");
-		GlStateManager._glBindAttribLocation(program, 14, "at_midBlock");
+		PrGl._glBindAttribLocation(program, 11, "iris_Entity");
+		PrGl._glBindAttribLocation(program, 11, "mc_Entity");
+		PrGl._glBindAttribLocation(program, 12, "mc_midTexCoord");
+		PrGl._glBindAttribLocation(program, 13, "at_tangent");
+		PrGl._glBindAttribLocation(program, 14, "at_midBlock");
 
-		GlStateManager._glBindAttribLocation(program, 0, "Position");
-		GlStateManager._glBindAttribLocation(program, 1, "UV0");
+		PrGl._glBindAttribLocation(program, 0, "Position");
+		PrGl._glBindAttribLocation(program, 1, "UV0");
 
 		for (GlShader shader : shaders) {
 			GLDebug.nameObject(KHRDebug.GL_SHADER, shader.getHandle(), shader.getName());
 
-			GlStateManager.glAttachShader(program, shader.getHandle());
+			PrGl.glAttachShader(program, shader.getHandle());
 		}
 
-		GlStateManager.glLinkProgram(program);
+		PrGl.glLinkProgram(program);
 
 		GLDebug.nameObject(KHRDebug.GL_PROGRAM, program, name);
 
@@ -46,7 +46,7 @@ public class ProgramCreator {
 			LOGGER.warn("Program link log for " + name + ": " + log);
 		}
 
-		int result = GlStateManager.glGetProgrami(program, GL20C.GL_LINK_STATUS);
+		int result = PrGl.glGetProgrami(program, GL20C.GL_LINK_STATUS);
 
 		if (result != GL20C.GL_TRUE) {
 			throw new ShaderCompileException(name, log);

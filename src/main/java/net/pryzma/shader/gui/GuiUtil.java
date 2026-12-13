@@ -4,7 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.gui.components.WidgetSprites;
@@ -64,7 +64,7 @@ public final class GuiUtil {
 	 * @param disabled Whether the button should use the "disabled" texture
 	 */
 	public static void drawButton(GuiGraphicsExtractor guiGraphics, int x, int y, int width, int height, boolean hovered, boolean disabled) {
-		guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, BUTTON_SPRITES.get(!disabled, hovered), x, y, width, height);
+		guiGraphics.blitSprite(GuiPipeline.TEXTURED, BUTTON_SPRITES.get(!disabled, hovered), x, y, width, height);
 	}
 
 	/**
@@ -80,10 +80,10 @@ public final class GuiUtil {
 		int rightU = 200 - rightWidth;
 		int bottomV = vOffset + (20 - bottomHeight);
 
-		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, WIDGETS_TEX, x, y, 0.0F, (float) vOffset, halfWidth, halfHeight, 256, 256);
-		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, WIDGETS_TEX, x + halfWidth, y, (float) rightU, (float) vOffset, rightWidth, halfHeight, 256, 256);
-		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, WIDGETS_TEX, x, y + halfHeight, 0.0F, (float) bottomV, halfWidth, bottomHeight, 256, 256);
-		guiGraphics.blit(RenderPipelines.GUI_TEXTURED, WIDGETS_TEX, x + halfWidth, y + halfHeight, (float) rightU, (float) bottomV, rightWidth, bottomHeight, 256, 256);
+		guiGraphics.blit(GuiPipeline.TEXTURED, WIDGETS_TEX, x, y, 0.0F, (float) vOffset, halfWidth, halfHeight, 256, 256);
+		guiGraphics.blit(GuiPipeline.TEXTURED, WIDGETS_TEX, x + halfWidth, y, (float) rightU, (float) vOffset, rightWidth, halfHeight, 256, 256);
+		guiGraphics.blit(GuiPipeline.TEXTURED, WIDGETS_TEX, x, y + halfHeight, 0.0F, (float) bottomV, halfWidth, bottomHeight, 256, 256);
+		guiGraphics.blit(GuiPipeline.TEXTURED, WIDGETS_TEX, x + halfWidth, y + halfHeight, (float) rightU, (float) bottomV, rightWidth, bottomHeight, 256, 256);
 	}
 
 	/**
@@ -166,7 +166,7 @@ public final class GuiUtil {
 	 * or other action.
 	 */
 	public static void playButtonClickSound() {
-		client().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1));
+		client().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
 	}
 
 	/**
@@ -202,7 +202,7 @@ public final class GuiUtil {
 		 */
 		public void draw(GuiGraphicsExtractor guiGraphics, int x, int y) {
 			// Draw the texture to the screen
-			guiGraphics.blit(RenderPipelines.GUI_TEXTURED, IRIS_WIDGETS_TEX, x, y, (float) u, (float) v, width, height, 256, 256);
+			guiGraphics.blit(GuiPipeline.TEXTURED, IRIS_WIDGETS_TEX, x, y, (float) u, (float) v, width, height, 256, 256);
 		}
 
 		public int getWidth() {

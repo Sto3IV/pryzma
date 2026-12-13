@@ -16,6 +16,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
@@ -25,7 +26,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextColor;
@@ -82,7 +83,7 @@ public class ShaderPackOptionList extends ShaderContainerObjectSelectionList<Sha
 	protected void extractListBackground(GuiGraphicsExtractor pAbstractSelectionList0) {
 		if (screen.listTransition.getAsFloat() < 0.02f) return;
 		pAbstractSelectionList0.blit(
-			RenderPipelines.GUI_TEXTURED,
+			GuiPipeline.TEXTURED,
 			MENU_LIST_BACKGROUND,
 			this.getX(),
 			this.getY() + 3,
@@ -97,8 +98,8 @@ public class ShaderPackOptionList extends ShaderContainerObjectSelectionList<Sha
 
 	@Override
 	protected void extractListSeparators(GuiGraphicsExtractor pAbstractSelectionList0) {
-		pAbstractSelectionList0.blit(RenderPipelines.GUI_TEXTURED, Screen.HEADER_SEPARATOR, this.getX(), this.getY() + 2, 0.0F, 0.0F, this.getWidth(), 2, 32, 2);
-		pAbstractSelectionList0.blit(RenderPipelines.GUI_TEXTURED, Screen.FOOTER_SEPARATOR, this.getX(), this.getBottom(), 0.0F, 0.0F, this.getWidth(), 2, 32, 2);
+		pAbstractSelectionList0.blit(GuiPipeline.TEXTURED, Screen.HEADER_SEPARATOR, this.getX(), this.getY() + 2, 0.0F, 0.0F, this.getWidth(), 2, 32, 2);
+		pAbstractSelectionList0.blit(GuiPipeline.TEXTURED, Screen.FOOTER_SEPARATOR, this.getX(), this.getBottom(), 0.0F, 0.0F, this.getWidth(), 2, 32, 2);
 	}
 
 	@Override
@@ -159,7 +160,10 @@ public class ShaderPackOptionList extends ShaderContainerObjectSelectionList<Sha
 		}
 
 		@Override
-		public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+		public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
+			int mouseX = guiGraphics.mouseX();
+			int mouseY = guiGraphics.mouseY();
+			float tickDelta = guiGraphics.partialTicks();
 			int x = getX();
 			int y = getY();
 			int entryWidth = getWidth();
@@ -188,9 +192,9 @@ public class ShaderPackOptionList extends ShaderContainerObjectSelectionList<Sha
 		}
 
 		public int getHoveredWidget(int mouseX) {
-			float positionAcrossWidget = ((float) Mth.clamp(mouseX - cachedPosX, 0, cachedWidth)) / cachedWidth;
+			float positionAcrossWidget = ((float) Math.clamp(mouseX - cachedPosX, 0, cachedWidth)) / cachedWidth;
 
-			return Mth.clamp((int) Math.floor(widgets.size() * positionAcrossWidget), 0, widgets.size() - 1);
+			return Math.clamp((int) Math.floor(widgets.size() * positionAcrossWidget), 0, widgets.size() - 1);
 		}
 
 		@Override
@@ -266,7 +270,10 @@ public class ShaderPackOptionList extends ShaderContainerObjectSelectionList<Sha
 		}
 
 		@Override
-		public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+		public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
+			int mouseX = guiGraphics.mouseX();
+			int mouseY = guiGraphics.mouseY();
+			float tickDelta = guiGraphics.partialTicks();
 			int x = getX();
 			int y = getY();
 			int entryWidth = getWidth();

@@ -1,7 +1,7 @@
 package net.pryzma.shader.pipeline.programs;
 
+import net.pryzma.shader.gl.PrGl;
 import com.mojang.renderpearl.backend.opengl.GlProgram;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import net.pryzma.shader.gl.shader.ShaderCompileException;
 import org.lwjgl.opengl.GL46C;
 
@@ -24,7 +24,7 @@ public class ShaderMap {
 		loadingMap.forAllShaders((key, shader) -> {
 			if (shader != null) {
 				if (deletionFunction.apply(shader)) {
-					GlStateManager.glDeleteProgram(shader.id().program());
+					PrGl.glDeleteProgram(shader.id().program());
 					return;
 				}
 
@@ -39,9 +39,9 @@ public class ShaderMap {
 	private void checkLinkingState(ShaderKey key, ShaderSupplier shader) {
 		int i = shader.id().program();
 
-		int j = GlStateManager.glGetProgrami(i, 35714);
+		int j = PrGl.glGetProgrami(i, 35714);
 		if (j == GL46C.GL_FALSE) {
-			String string = GlStateManager.glGetProgramInfoLog(i, 32768);
+			String string = PrGl.glGetProgramInfoLog(i, 32768);
 			throw new ShaderCompileException(
 				key.name(), string
 			);

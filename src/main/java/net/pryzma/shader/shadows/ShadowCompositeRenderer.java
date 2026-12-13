@@ -1,9 +1,9 @@
 package net.pryzma.shader.shadows;
 
+import net.pryzma.shader.gl.PrGl;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL13C;
@@ -146,7 +146,7 @@ public class ShadowCompositeRenderer {
 		this.passes = passes.build();
 		this.flippedAtLeastOnceFinal = flippedAtLeastOnce.build();
 
-		GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, 0);
+		PrGl._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, 0);
 	}
 
 	private static void setupMipmapping(net.pryzma.shader.targets.RenderTarget target, boolean readFromAlt) {
@@ -213,7 +213,7 @@ public class ShadowCompositeRenderer {
 			ProgramSamplers.clearActiveListeners();
 
 			if (!renderPass.mipmappedBuffers.isEmpty()) {
-				GlStateManager._activeTexture(GL13C.GL_TEXTURE0);
+				PrGl._activeTexture(GL13C.GL_TEXTURE0);
 
 				for (int index : renderPass.mipmappedBuffers) {
 					setupMipmapping(renderTargets.get(index), renderPass.stageReadsFromAlt.contains(index));
@@ -239,7 +239,7 @@ public class ShadowCompositeRenderer {
 		// Make sure to reset the viewport to how it was before... Otherwise weird issues could occur.
 		ProgramUniforms.clearActiveUniforms();
 		ProgramSamplers.clearActiveSamplers();
-		GlStateManager._glUseProgram(0);
+		PrGl._glUseProgram(0);
 
 		// TODO IMS: Apparantly we are not supposed to do this for shadowcomp...
 		/*
@@ -251,7 +251,7 @@ public class ShadowCompositeRenderer {
 		}
 		 */
 
-		GlStateManager._activeTexture(GL13C.GL_TEXTURE0);
+		PrGl._activeTexture(GL13C.GL_TEXTURE0);
 	}
 
 	// TODO: Don't just copy this from DeferredWorldRenderingPipeline

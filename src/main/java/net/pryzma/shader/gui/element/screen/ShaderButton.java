@@ -20,12 +20,12 @@ public class ShaderButton extends Button.Plain {
 	}
 
 	@Override
-	protected void extractContents(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+	protected void extractContents(GuiGraphicsExtractor guiGraphics) {
 		float alpha = this.alphaSupplier.getAsFloat();
 		if (alpha < 0.01f) {
 			return;
 		}
-		super.extractContents(guiGraphics, mouseX, mouseY, partialTick);
+		super.extractContents(guiGraphics);
 	}
 
 	public static class Builder {

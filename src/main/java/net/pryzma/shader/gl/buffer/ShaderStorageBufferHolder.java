@@ -1,6 +1,6 @@
 package net.pryzma.shader.gl.buffer;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import net.pryzma.shader.gl.PrGl;
 import it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap;
 import net.pryzma.shader.PryzmaShaders;
 import net.pryzma.shader.gl.ShaderRenderSystem;
@@ -43,7 +43,7 @@ public class ShaderStorageBufferHolder {
 				buffers[index].createStatic();
 			}
 		});
-		GlStateManager._glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, 0);
+		PrGl._glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, 0);
 	}
 
 	private static long toMib(long x) {

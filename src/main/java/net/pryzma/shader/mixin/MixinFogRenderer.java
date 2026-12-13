@@ -25,11 +25,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(FogRenderer.class)
 public class MixinFogRenderer {
 	@Inject(method = "setupFog", at = @At("RETURN"))
-	private void pryzma$captureFog(Camera camera, int renderDistanceChunks, DeltaTracker deltaTracker, float farPlane, ClientLevel level, CallbackInfoReturnable<FogData> cir) {
+	private void pryzma$captureFog(Camera camera, int renderDistanceChunks, DeltaTracker deltaTracker, float farPlane, ClientLevel level, boolean improvedFog, CallbackInfoReturnable<FogData> cir) {
 		FogData fogData = cir.getReturnValue();
 		if (fogData != null) {
 			Entity entity = camera.entity();
-			boolean isClearAir = camera.getFluidInCamera() == FogType.NONE
+			boolean isClearAir = camera.getFogType() == FogType.NONE
 					&& !(entity instanceof LivingEntity living && (living.hasEffect(MobEffects.BLINDNESS) || living.hasEffect(MobEffects.DARKNESS)));
 
 			boolean isFarlandsActive = net.pryzma.farlands.FarlandsSettings.enabled
@@ -63,7 +63,7 @@ public class MixinFogRenderer {
 			CapturedRenderingState.INSTANCE.setFogEnd(Math.min(fogData.environmentalEnd, fogData.renderDistanceEnd));
 		}
 
-		if (camera.getFluidInCamera() == FogType.WATER) {
+		if (camera.getFogType() == FogType.WATER) {
 			Entity entity = camera.entity();
 			float density = 0.05F;
 			if (entity instanceof LocalPlayer localPlayer) {

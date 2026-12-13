@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.Mixin;
 @Mixin(value = GlStateManager.class, remap = false)
 public class MixinGlStateManager_BlendOverride {
 	@WrapMethod(method = "_disableBlend(I)V")
-	private static void pryzma$blendDisableLock(int index, Operation<Void> original) {
+	private void pryzma$blendDisableLock(int index, Operation<Void> original) {
 		if (BlendModeStorage.isBlendLocked()) {
 			BlendModeStorage.deferBlendModeToggle(index, false);
 			return;
@@ -19,7 +19,7 @@ public class MixinGlStateManager_BlendOverride {
 	}
 
 	@WrapMethod(method = "_enableBlend(I)V")
-	private static void pryzma$blendEnableLock(int index, Operation<Void> original) {
+	private void pryzma$blendEnableLock(int index, Operation<Void> original) {
 		if (BlendModeStorage.isBlendLocked()) {
 			BlendModeStorage.deferBlendModeToggle(index, true);
 			return;
@@ -28,18 +28,20 @@ public class MixinGlStateManager_BlendOverride {
 	}
 
 	@WrapMethod(method = "_blendFuncSeparate(IIII)V")
-	private static void pryzma$blendFuncSeparateLock(int srcRgb, int dstRgb, int srcAlpha, int dstAlpha, Operation<Void> original) {
+	private void pryzma$blendFuncSeparateLock(int srcRgb, int dstRgb, int srcAlpha, int dstAlpha, Operation<Void> original) {
 		if (BlendModeStorage.isBlendLocked()) {
 			BlendModeStorage.deferBlendFunc(srcRgb, dstRgb, srcAlpha, dstAlpha);
 			return;
 		}
 		if (BlendModeStorage.isBlendUnknown()) {
 			GlStateManager.BlendState blend = GlStateManagerAccessor.getBLEND();
-			blend.srcRgb = srcRgb;
-			blend.dstRgb = dstRgb;
-			blend.srcAlpha = srcAlpha;
-			blend.dstAlpha = dstAlpha;
-			GlStateManager.glBlendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
+			if (blend != null) {
+				blend.srcRgb = srcRgb;
+				blend.dstRgb = dstRgb;
+				blend.srcAlpha = srcAlpha;
+				blend.dstAlpha = dstAlpha;
+			}
+			org.lwjgl.opengl.GL14C.glBlendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
 			return;
 		}
 		original.call(srcRgb, dstRgb, srcAlpha, dstAlpha);

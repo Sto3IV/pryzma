@@ -1,6 +1,6 @@
 package net.pryzma.shader.targets;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import net.pryzma.shader.gl.PrGl;
 import net.pryzma.shader.gl.GLDebug;
 import net.pryzma.shader.gl.ShaderRenderSystem;
 import net.pryzma.shader.gl.texture.InternalTextureFormat;
@@ -50,7 +50,7 @@ public class RenderTarget {
 
 		// Clean up after ourselves
 		// This is strictly defensive to ensure that other buggy code doesn't tamper with our textures
-		GlStateManager._bindTexture(0);
+		PrGl._bindTexture(0);
 	}
 
 	public static Builder builder() {

@@ -12,11 +12,6 @@ import org.spongepowered.asm.mixin.Mixin;
 public abstract class MixinBufferBuilder_SeparateAo implements VertexConsumer {
 
 	@Override
-	public void putBlockBakedQuad(float x, float y, float z, BakedQuad quad, QuadInstance quadInstance) {
-		VertexConsumer.super.putBlockBakedQuad(x, y, z, quad, quadInstance);
-	}
-
-	@Override
 	public void putBakedQuad(PoseStack.Pose pose, BakedQuad quad, QuadInstance quadInstance) {
 		VertexConsumer.super.putBakedQuad(pose, quad, quadInstance);
 	}

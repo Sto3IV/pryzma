@@ -7,6 +7,7 @@ import net.pryzma.shader.shaderpack.texture.TextureFilteringData;
 import net.pryzma.shader.targets.backed.NativeImageBackedCustomTexture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.main.GameConfig;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
 import net.minecraft.resources.Identifier;
 import org.apache.commons.io.IOUtils;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,9 +25,12 @@ import java.io.IOException;
 public class MixinMinecraft_Images {
 	@Inject(method = "<init>", at = @At("TAIL"))
 	private void pryzma$setupImages(GameConfig arg, CallbackInfo ci) {
+		if (!net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+			return;
+		}
 		if (!ShaderPlatformHelpers.getInstance().isModLoaded("fabric-resource-loader-v0")) {
 			try {
-				Minecraft.getInstance().getTextureManager().register(Identifier.fromNamespaceAndPath("pryzma", "textures/gui/widgets.png"), new NativeImageBackedCustomTexture(new CustomTextureData.PngData(new TextureFilteringData(false, false), IOUtils.toByteArray(PryzmaShaders.class.getResourceAsStream("/assets/pryzma/textures/gui/widgets.png")))));
+				Minecraft.getInstance().getTextureManager().registerProvider(Identifier.fromNamespaceAndPath("pryzma", "textures/gui/widgets.png"), new ExternalTextureProvider(new NativeImageBackedCustomTexture(new CustomTextureData.PngData(new TextureFilteringData(false, false), IOUtils.toByteArray(PryzmaShaders.class.getResourceAsStream("/assets/pryzma/textures/gui/widgets.png")))).getResources()));
 			} catch (IOException e) {
 				throw new RuntimeException(e);
 			}

@@ -1,19 +1,25 @@
 package net.pryzma.shader.targets.backed;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import net.minecraft.client.renderer.texture.TextureHandle;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.pryzma.shader.gl.texture.TextureAccess;
 import net.pryzma.shader.gl.texture.TextureType;
 import net.pryzma.shader.pbr.TextureTracker;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 
-import java.util.Objects;
 import java.util.Random;
 import java.util.function.IntSupplier;
 
-public class NativeImageBackedNoiseTexture extends DynamicTexture implements TextureAccess {
+public class NativeImageBackedNoiseTexture implements TextureHandle, TextureAccess, AutoCloseable {
+	private final TextureResources resources;
+
 	public NativeImageBackedNoiseTexture(int size) {
-		super(() -> "pryzma_noise_texture", create(size));
-		upload();
+		try (NativeImage image = create(size)) {
+			this.resources = TextureResources.from2dImage(() -> "pryzma_noise_texture", image);
+		}
 	}
 
 	private static NativeImage create(int size) {
@@ -23,7 +29,6 @@ public class NativeImageBackedNoiseTexture extends DynamicTexture implements Tex
 		for (int x = 0; x < size; x++) {
 			for (int y = 0; y < size; y++) {
 				int color = random.nextInt() | (255 << 24);
-
 				image.setPixel(x, y, color);
 			}
 		}
@@ -35,9 +40,18 @@ public class NativeImageBackedNoiseTexture extends DynamicTexture implements Tex
 		return TextureTracker.getTextureId(this);
 	}
 
+	public GpuTexture getTexture() {
+		return resources.texture();
+	}
+
 	@Override
-	public void upload() {
-		super.upload();
+	public GpuTextureView textureView() {
+		return resources.textureView();
+	}
+
+	@Override
+	public GpuSampler sampler() {
+		return resources.sampler();
 	}
 
 	@Override
@@ -48,5 +62,10 @@ public class NativeImageBackedNoiseTexture extends DynamicTexture implements Tex
 	@Override
 	public IntSupplier getTextureId() {
 		return this::getId;
+	}
+
+	@Override
+	public void close() {
+		resources.close();
 	}
 }

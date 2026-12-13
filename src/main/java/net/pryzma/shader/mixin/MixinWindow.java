@@ -9,11 +9,11 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 @Mixin(Minecraft.class)
 public class MixinWindow {
-	@ModifyArg(method = "<init>", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/device/GpuBackend;createDevice(Lcom/mojang/renderpearl/api/device/GpuDebugOptions;)Lcom/mojang/renderpearl/api/device/GpuDevice;"))
+	@ModifyArg(method = "<init>", index = 2, at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/device/GpuBackend;createDevice(Ljava/lang/String;ILcom/mojang/renderpearl/api/device/GpuDebugOptions;)Lcom/mojang/renderpearl/api/device/GpuDevice;"))
 	private GpuDebugOptions pryzma$enableDebugContext(GpuDebugOptions original) {
 		if (PryzmaShaders.getShaderConfig().areDebugOptionsEnabled()) {
 			PryzmaShaders.logger.info("GPU debug context activated.");
-			return new GpuDebugOptions(Math.max(original.logLevel(), 1), true, true, true);
+			return new GpuDebugOptions(Math.max(original.logLevel(), 1), true, true, true, original.shaderDebug(), original.strictValidation());
 		}
 		return original;
 	}

@@ -1,5 +1,6 @@
 package net.pryzma.shader.gl.program;
 
+import net.pryzma.shader.gl.PrGl;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
@@ -86,7 +87,7 @@ public class ProgramSamplers {
 			for (int i = 0, size = samplerBindings.size(); i < size; i++) {
 				samplerBindings.get(i).update();
 			}
-			GlStateManager._activeTexture(GL20C.GL_TEXTURE0 + activeTexture);
+			PrGl._activeTexture(GL20C.GL_TEXTURE0 + activeTexture);
 		}
 	}
 
@@ -142,7 +143,7 @@ public class ProgramSamplers {
 			}
 
 			for (String name : names) {
-				int location = GlStateManager._glGetUniformLocation(program, name);
+				int location = PrGl._glGetUniformLocation(program, name);
 
 				if (location == -1) {
 					// There's no active sampler with this particular name in the program.
@@ -157,7 +158,7 @@ public class ProgramSamplers {
 
 		@Override
 		public boolean hasSampler(String name) {
-			return GlStateManager._glGetUniformLocation(program, name) != -1;
+			return PrGl._glGetUniformLocation(program, name) != -1;
 		}
 
 		@Override
@@ -196,7 +197,7 @@ public class ProgramSamplers {
 			}
 
 			for (String name : names) {
-				int location = GlStateManager._glGetUniformLocation(program, name);
+				int location = PrGl._glGetUniformLocation(program, name);
 
 				if (location == -1) {
 					// There's no active sampler with this particular name in the program.

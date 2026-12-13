@@ -7,19 +7,22 @@ public final class GlStateManagerAccessor {
 	private GlStateManagerAccessor() {}
 
 	public static GlStateManager.TextureState[] getTEXTURES() {
-		return GlStateManager.TEXTURES;
+		GlStateManager gsm = PrGl.state();
+		return gsm != null ? gsm.TEXTURES : null;
 	}
 
 	public static GlStateManager.BlendState getBLEND() {
-		return GlStateManager.BLEND;
+		GlStateManager gsm = PrGl.state();
+		return gsm != null ? gsm.blend : null;
 	}
 
 	public static int getActiveTexture() {
-		return GlStateManager.activeTexture;
+		GlStateManager gsm = PrGl.state();
+		return gsm != null ? gsm.activeTexture : 0;
 	}
 
 	public static int getBoundTexture(int unit) {
-		GlStateManager.TextureState[] textures = GlStateManager.TEXTURES;
+		GlStateManager.TextureState[] textures = getTEXTURES();
 		if (textures != null && unit >= 0 && unit < textures.length && textures[unit] != null) {
 			return textures[unit].binding;
 		}
@@ -27,8 +30,9 @@ public final class GlStateManagerAccessor {
 	}
 
 	public static Vector4i getBlendFunc() {
-		if (GlStateManager.BLEND_ENABLE != null && GlStateManager.BLEND_ENABLE.length > 0 && GlStateManager.BLEND_ENABLE[0]) {
-			GlStateManager.BlendState blend = GlStateManager.BLEND;
+		GlStateManager gsm = PrGl.state();
+		if (gsm != null && gsm.blendEnable != null && gsm.blendEnable.length > 0 && gsm.blendEnable[0]) {
+			GlStateManager.BlendState blend = gsm.blend;
 			return new Vector4i(blend.srcRgb, blend.dstRgb, blend.srcAlpha, blend.dstAlpha);
 		}
 		return new Vector4i(0, 0, 0, 0);

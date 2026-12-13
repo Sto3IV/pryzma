@@ -1,6 +1,6 @@
 package net.pryzma.shader.pipeline;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import net.pryzma.shader.gl.PrGl;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMaps;
 import net.pryzma.shader.features.FeatureFlags;
@@ -33,7 +33,7 @@ public class VanillaRenderingPipeline implements WorldRenderingPipeline {
 	public void beginLevelRendering() {
 		// Use the default Minecraft framebuffer and ensure that no programs are in use
 		org.lwjgl.opengl.GL30C.glBindFramebuffer(org.lwjgl.opengl.GL30C.GL_FRAMEBUFFER, 0);
-		GlStateManager._glUseProgram(0);
+		PrGl._glUseProgram(0);
 	}
 
 	@Override

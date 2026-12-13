@@ -1,7 +1,7 @@
 package net.pryzma.shader.shadows;
 
+import net.pryzma.shader.gl.PrGl;
 import com.google.common.collect.ImmutableList;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.commands.RenderPass;
@@ -43,6 +43,7 @@ import net.minecraft.client.RotatingSectionStorage;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderBuffers;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
@@ -249,7 +250,7 @@ public class ShadowRenderer {
 		final Int2ObjectMap<PackShadowDirectives.SamplingSettings> colorSamplingSettings =
 			shadowDirectives.getColorSamplingSettings();
 
-		GlStateManager._activeTexture(GL20C.GL_TEXTURE4);
+		PrGl._activeTexture(GL20C.GL_TEXTURE4);
 
 		configureDepthSampler(targets.getDepthTexture().getTextureId(), depthSamplingSettings.get(0));
 
@@ -263,7 +264,7 @@ public class ShadowRenderer {
 			}
 		}
 
-		GlStateManager._activeTexture(GL20C.GL_TEXTURE0);
+		PrGl._activeTexture(GL20C.GL_TEXTURE0);
 	}
 
 	private void configureDepthSampler(int glTextureId, PackShadowDirectives.DepthSamplingSettings settings) {
@@ -298,13 +299,13 @@ public class ShadowRenderer {
 	}
 
 	private void generateMipmaps() {
-		GlStateManager._activeTexture(GL20C.GL_TEXTURE4);
+		PrGl._activeTexture(GL20C.GL_TEXTURE4);
 
 		for (MipmapPass mipmapPass : mipmapPasses) {
 			setupMipmappingForTexture(mipmapPass.texture(), mipmapPass.targetFilteringMode());
 		}
 
-		GlStateManager._activeTexture(GL20C.GL_TEXTURE0);
+		PrGl._activeTexture(GL20C.GL_TEXTURE0);
 	}
 
 	private void setupMipmappingForTexture(int texture, int filteringMode) {
@@ -713,7 +714,7 @@ public class ShadowRenderer {
 		// However, it only partially resolves issues of light leaking into caves.
 		//
 		// TODO: Better way of preventing light from leaking into places where it shouldn't
-		GlStateManager._disableCull();
+		PrGl._disableCull();
 
 		// Render all opaque terrain unless pack requests not to
 		boolean hasTerrainSections = !levelRenderer.getVisibleSections().isEmpty();
@@ -786,9 +787,9 @@ public class ShadowRenderer {
 		Profiler.get().popPush("restore gl state");
 
 		// Restore backface culling
-		GlStateManager._enableCull();
+		PrGl._enableCull();
 
-		GlStateManager._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, 0);
+		PrGl._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, 0);
 
 		// Restore the old viewport
 		GL11C.glViewport(0, 0, client.gameRenderer.mainRenderTarget().width, client.gameRenderer.mainRenderTarget().height);
@@ -865,15 +866,16 @@ public class ShadowRenderer {
 			: levelRenderer.prepareChunkRenders(MODELVIEW, translucent);
 		Minecraft mc = Minecraft.getInstance();
 		GpuSampler sampler = RenderSystem.getSamplerCache().getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.NEAREST, FilterMode.NEAREST, true);
-		GpuTextureView atlas = mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView();
+		GpuTextureView atlas = mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).textureView();
 		try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
 			() -> translucent ? "ShadowTranslucentTerrain" : "ShadowTerrain",
+			RenderPassLayouts.COLOR_DEPTH,
 			mc.gameRenderer.mainRenderTarget().getColorTextureView(),
 			Optional.empty(),
 			mc.gameRenderer.mainRenderTarget().getDepthTextureView(),
 			OptionalDouble.empty())) {
 			RenderSystem.bindDefaultUniforms(renderPass);
-			sections.renderGroup(group, renderPass, sampler, atlas, false);
+			sections.renderGroup(group, renderPass, sampler, atlas, null, false, false);
 		}
 		pipeline.setPhase(WorldRenderingPhase.NONE);
 	}
@@ -1017,6 +1019,7 @@ public class ShadowRenderer {
 			if (!frame.isEmpty()) {
 				try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
 					() -> "ShadowEntities",
+					RenderPassLayouts.COLOR_DEPTH,
 					mc.gameRenderer.mainRenderTarget().getColorTextureView(),
 					Optional.empty(),
 					mc.gameRenderer.mainRenderTarget().getDepthTextureView(),

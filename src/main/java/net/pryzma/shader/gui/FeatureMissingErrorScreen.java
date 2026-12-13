@@ -27,12 +27,12 @@ public class FeatureMissingErrorScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
-		this.extractBackground(guiGraphics, mouseX, mouseY, delta);
+	public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+		this.extractBackground(guiGraphics);
 		guiGraphics.centeredText(this.font, this.title, this.width / 2, 90, 0xFFFFFFFF);
 		if (message != null) {
 			message.visitLines(TextAlignment.CENTER, this.width / 2, 110, 9, guiGraphics.textRenderer());
 		}
-		super.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+		super.extractRenderState(guiGraphics);
 	}
 }

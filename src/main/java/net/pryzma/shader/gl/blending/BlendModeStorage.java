@@ -1,11 +1,12 @@
 package net.pryzma.shader.gl.blending;
 
+import net.pryzma.shader.gl.PrGl;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import net.pryzma.shader.gl.GlStateManagerAccessor;
 import net.pryzma.shader.gl.ShaderRenderSystem;
 
 public class BlendModeStorage {
-	private static final boolean[] originalBlendEnable = new boolean[GlStateManager.BLEND_ENABLE.length];
+	private static final boolean[] originalBlendEnable = new boolean[8];
 	private static BlendMode originalBlend;
 	private static boolean blendLocked;
 	private static boolean blendUnknown;
@@ -23,7 +24,8 @@ public class BlendModeStorage {
 			// Only save the previous state if the blend mode wasn't already locked
 			GlStateManager.BlendState blendState = GlStateManagerAccessor.getBLEND();
 
-			System.arraycopy(GlStateManager.BLEND_ENABLE, 0, originalBlendEnable, 0, originalBlendEnable.length);
+			boolean[] current = PrGl.state().blendEnable;
+			System.arraycopy(current, 0, originalBlendEnable, 0, Math.min(current.length, originalBlendEnable.length));
 			originalBlend = new BlendMode(blendState.srcRgb, blendState.dstRgb, blendState.srcAlpha, blendState.dstAlpha);
 		}
 
@@ -33,7 +35,7 @@ public class BlendModeStorage {
 			ShaderRenderSystem.disableBlend();
 		} else {
 			ShaderRenderSystem.enableBlend();
-			GlStateManager._blendFuncSeparate(override.srcRgb(), override.dstRgb(), override.srcAlpha(), override.dstAlpha());
+			PrGl._blendFuncSeparate(override.srcRgb(), override.dstRgb(), override.srcAlpha(), override.dstAlpha());
 			blendUnknown = false;
 		}
 
@@ -45,7 +47,8 @@ public class BlendModeStorage {
 			// Only save the previous state if the blend mode wasn't already locked
 			GlStateManager.BlendState blendState = GlStateManagerAccessor.getBLEND();
 
-			System.arraycopy(GlStateManager.BLEND_ENABLE, 0, originalBlendEnable, 0, originalBlendEnable.length);
+			boolean[] current = PrGl.state().blendEnable;
+			System.arraycopy(current, 0, originalBlendEnable, 0, Math.min(current.length, originalBlendEnable.length));
 			originalBlend = new BlendMode(blendState.srcRgb, blendState.dstRgb, blendState.srcAlpha, blendState.dstAlpha);
 		}
 
@@ -77,14 +80,14 @@ public class BlendModeStorage {
 
 		for (int i = 0; i < originalBlendEnable.length; i++) {
 			if (originalBlendEnable[i]) {
-				GlStateManager._enableBlend(i);
+				PrGl._enableBlend(i);
 			} else {
-				GlStateManager._disableBlend(i);
+				PrGl._disableBlend(i);
 			}
 		}
 
 		if (originalBlend != null) {
-			GlStateManager._blendFuncSeparate(originalBlend.srcRgb(), originalBlend.dstRgb(),
+			PrGl._blendFuncSeparate(originalBlend.srcRgb(), originalBlend.dstRgb(),
 				originalBlend.srcAlpha(), originalBlend.dstAlpha());
 		}
 		blendUnknown = false;

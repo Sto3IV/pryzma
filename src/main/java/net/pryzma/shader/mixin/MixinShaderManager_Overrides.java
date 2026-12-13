@@ -2,15 +2,15 @@ package net.pryzma.shader.mixin;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
-import com.mojang.renderpearl.backend.api.BackendRenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.renderpearl.backend.opengl.GlDevice;
 import com.mojang.renderpearl.backend.opengl.GlProgram;
 import com.mojang.renderpearl.backend.opengl.GlRenderPipeline;
 import com.mojang.renderpearl.backend.opengl.VertexArray;
 import com.mojang.renderpearl.frontend.FrontendRenderPipeline;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.pryzma.shader.PryzmaShaders;
 import net.pryzma.shader.mixinterface.GlRenderPipelineAccess;
 import net.pryzma.shader.pipeline.PrPipelines;
@@ -43,7 +43,7 @@ public abstract class MixinShaderManager_Overrides {
 	private static final Map<CompiledRenderPipeline, Map<GlProgram, Map<List<VertexFormat>, FrontendRenderPipeline>>> pryzma$overrides = new IdentityHashMap<>();
 
 	@Inject(method = "getCompiledPipelineNullable", at = @At("RETURN"), cancellable = true)
-	private static void pryzma$redirectProgram(RenderPipeline renderPipeline, CallbackInfoReturnable<CompiledRenderPipeline> cir) {
+	private static void pryzma$redirectProgram(RenderPipeline renderPipeline, RenderPassLayout.Subpass subpass, CallbackInfoReturnable<CompiledRenderPipeline> cir) {
 		if (renderPipeline == RenderPipelines.ANIMATE_SPRITE_BLIT || renderPipeline == RenderPipelines.ANIMATE_SPRITE_INTERPOLATE) {
 			return;
 		}
@@ -72,10 +72,10 @@ public abstract class MixinShaderManager_Overrides {
 					return;
 				}
 
-				BackendRenderPipeline.CreateInfo createInfo = pryzma$createInfo(((GlRenderPipelineAccess) oldProgram).getCreateInfo(), program, vertexFormats);
+				CompiledRenderPipeline.CreateInfo createInfo = pryzma$createInfo(((GlRenderPipelineAccess) oldProgram).getCreateInfo(), program, vertexFormats);
 				VertexArray vertexArray = VertexArray.createSource(GL.getCapabilities(), new HashSet<>()).apply(program, createInfo);
 				FrontendRenderPipeline replacement = new FrontendRenderPipeline(old2.name(), new GlRenderPipeline(device, createInfo, program, vertexArray),
-					vertexFormats, PrBindings.canonicalUniformIndices(), old2.uniforms(), old2.colorTargetStates(), old2.wantsDepthTexture(), old2.pushConstantSize());
+					old2.usedVertexBufferSlots(), PrBindings.canonicalUniformIndices(), old2.uniforms(), old2.colorTargetStates(), old2.wantsDepthTexture(), old2.pushConstantSize(), old2.subpass());
 				pryzma$overrides.get(old2).get(program).put(vertexFormats, replacement);
 				cir.setReturnValue(replacement);
 			} else if (missingShaders.add(renderPipeline)) {
@@ -89,9 +89,9 @@ public abstract class MixinShaderManager_Overrides {
 	}
 
 	@Unique
-	private static BackendRenderPipeline.CreateInfo pryzma$createInfo(BackendRenderPipeline.CreateInfo original, GlProgram program, List<VertexFormat> vertexFormats) {
-		List<BackendRenderPipeline.CreateInfo.VertexBuffer> vertexBuffers = new ArrayList<>();
-		List<BackendRenderPipeline.CreateInfo.AttribBinding> attribBindings = new ArrayList<>();
+	private static CompiledRenderPipeline.CreateInfo pryzma$createInfo(CompiledRenderPipeline.CreateInfo original, GlProgram program, List<VertexFormat> vertexFormats) {
+		List<CompiledRenderPipeline.CreateInfo.VertexBuffer> vertexBuffers = new ArrayList<>();
+		List<CompiledRenderPipeline.CreateInfo.AttribBinding> attribBindings = new ArrayList<>();
 
 		for (int slot = 0; slot < vertexFormats.size(); slot++) {
 			VertexFormat format = vertexFormats.get(slot);
@@ -99,7 +99,7 @@ public abstract class MixinShaderManager_Overrides {
 				continue;
 			}
 
-			vertexBuffers.add(new BackendRenderPipeline.CreateInfo.VertexBuffer(slot, format.getVertexSize(), format.getStepRate()));
+			vertexBuffers.add(new CompiledRenderPipeline.CreateInfo.VertexBuffer(slot, format.getVertexSize(), format.getStepRate()));
 			for (var element : format.getElements()) {
 				int location = GL33C.glGetAttribLocation(program.getProgramId(), "iris_" + element.name());
 				if (location == -1) {
@@ -107,12 +107,12 @@ public abstract class MixinShaderManager_Overrides {
 				}
 
 				if (location != -1) {
-					attribBindings.add(new BackendRenderPipeline.CreateInfo.AttribBinding(slot, location, element.offset(), element.format()));
+					attribBindings.add(new CompiledRenderPipeline.CreateInfo.AttribBinding(slot, location, element.offset(), element.format()));
 				}
 			}
 		}
 
-		return new BackendRenderPipeline.CreateInfo(original.name(), original.shaders(), vertexBuffers, attribBindings, PrBindings.canonicalUniforms(),
-			original.pushConstantsSize(), original.depthStencilState(), original.polygonMode(), original.cull(), original.colorTargetStates(), original.primitiveTopology());
+		return new CompiledRenderPipeline.CreateInfo(original.name(), original.shaders(), vertexBuffers, attribBindings, PrBindings.canonicalUniforms(),
+			original.pushConstantsSize(), original.depthStencilState(), original.polygonMode(), original.cull(), original.colorTargetStates(), original.primitiveTopology(), original.subpass());
 	}
 }

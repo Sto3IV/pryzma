@@ -23,8 +23,13 @@ public class VanillaTransformer {
 			EntityPatcher.patchEntityId(t, tree, root, parameters);
 		}
 
+		boolean isTerrainVertex = parameters.terrainMode != VanillaParameters.TerrainMode.NONE
+			&& parameters.type.glShaderType == ShaderType.VERTEX;
+
 		CommonTransformer.transform(t, tree, root, parameters, false);
-		CommonTransformer.replaceMidBlock(t, tree, root, parameters);
+		if (!isTerrainVertex) {
+			CommonTransformer.replaceMidBlock(t, tree, root, parameters);
+		}
 
 		tree.parseAndInjectNodes(t, ASTInjectionPoint.BEFORE_DECLARATIONS,
 			"const float mc_chunkFade = -1.0;",
@@ -85,25 +90,32 @@ public class VanillaTransformer {
 				layout(std140) uniform iris_ChunkSection {
 				    ivec3 ChunkPosition;
 				    float ChunkVisibility;
+				    ivec2 BufferStartOffsets;
 				} iris_chunkSection;
 				""");
 		} else if (parameters.terrainMode == VanillaParameters.TerrainMode.MULTIDRAW && parameters.type.glShaderType == ShaderType.VERTEX) {
 			tree.parseAndInjectNode(t, ASTInjectionPoint.BEFORE_DECLARATIONS, "in ivec3 ChunkPosition;");
 		}
 		if (parameters.type.glShaderType == ShaderType.VERTEX) {
-			CommonTransformer.patchIntegerAttribute(t, tree, root, "mc_Entity", "iris_Entity", parameters.inputs.getEntityComponents());
+			if (!isTerrainVertex) {
+				CommonTransformer.patchIntegerAttribute(t, tree, root, "mc_Entity", "iris_Entity", parameters.inputs.getEntityComponents());
+			}
 
 			// Alias of gl_MultiTexCoord1 on 1.15+ for OptiFine
 			// See upstream issue #1149
 			root.rename("gl_MultiTexCoord2", "gl_MultiTexCoord1");
-			tree.parseAndInjectNode(t, ASTInjectionPoint.BEFORE_DECLARATIONS,
-				"in float iris_LineWidth;");
+			if (!isTerrainVertex) {
+				tree.parseAndInjectNode(t, ASTInjectionPoint.BEFORE_DECLARATIONS,
+					"in float iris_LineWidth;");
+			}
 
 			if (parameters.inputs.hasTex() && !parameters.isClouds()) {
 				root.replaceReferenceExpressions(t, "gl_MultiTexCoord0",
 					"vec4(iris_UV0, 0.0, 1.0)");
-				tree.parseAndInjectNode(t, ASTInjectionPoint.BEFORE_DECLARATIONS,
-					"in vec2 iris_UV0;");
+				if (!isTerrainVertex) {
+					tree.parseAndInjectNode(t, ASTInjectionPoint.BEFORE_DECLARATIONS,
+						"in vec2 iris_UV0;");
+				}
 			} else {
 				root.replaceReferenceExpressions(t, "gl_MultiTexCoord0",
 					"vec4(0.5, 0.5, 0.0, 1.0)");
@@ -119,8 +131,10 @@ public class VanillaTransformer {
 				root.replaceReferenceExpressions(t, "gl_MultiTexCoord1",
 					"vec4(iris_UV2, 0.0, 1.0)");
 
-				tree.parseAndInjectNode(t, ASTInjectionPoint.BEFORE_DECLARATIONS,
-					"in ivec2 iris_UV2;");
+				if (!isTerrainVertex) {
+					tree.parseAndInjectNode(t, ASTInjectionPoint.BEFORE_DECLARATIONS,
+						"in ivec2 iris_UV2;");
+				}
 			} else {
 				root.replaceReferenceExpressions(t, "gl_MultiTexCoord1",
 					"vec4(240.0, 240.0, 0.0, 1.0)");
@@ -149,7 +163,7 @@ public class VanillaTransformer {
 					"(iris_Color * " + colorModulator + ")");
 			}
 
-			if (parameters.type.glShaderType == ShaderType.VERTEX) {
+			if (parameters.type.glShaderType == ShaderType.VERTEX && !isTerrainVertex) {
 				tree.parseAndInjectNode(t, ASTInjectionPoint.BEFORE_DECLARATIONS,
 					"in vec4 iris_Color;");
 			}
@@ -171,8 +185,10 @@ public class VanillaTransformer {
 							"vec3(0.0, 0.0, 1.0)");
 					}
 
-					tree.parseAndInjectNode(t, ASTInjectionPoint.BEFORE_DECLARATIONS,
-						"in vec3 iris_Normal;");
+					if (!isTerrainVertex) {
+						tree.parseAndInjectNode(t, ASTInjectionPoint.BEFORE_DECLARATIONS,
+							"in vec3 iris_Normal;");
+					}
 				} else {
 					root.replaceReferenceExpressions(t, "gl_Normal",
 						"vec3(0.0, 0.0, 1.0)");
@@ -202,8 +218,12 @@ public class VanillaTransformer {
 		tree.parseAndInjectNode(t, ASTInjectionPoint.BEFORE_DECLARATIONS, "uniform mat4 iris_ModelViewMatInverse;");
 
 		if (parameters.type.glShaderType == ShaderType.VERTEX) {
-			tree.parseAndInjectNodes(t, ASTInjectionPoint.BEFORE_DECLARATIONS,
-				"in vec3 iris_Position;");
+			if (!isTerrainVertex) {
+				tree.parseAndInjectNodes(t, ASTInjectionPoint.BEFORE_DECLARATIONS,
+					"in vec3 iris_Position;");
+			} else {
+				TerrainVertexPullingTransformer.inject(t, tree, root, parameters, false);
+			}
 			if (root.identifierIndex.has("ftransform")) {
 				tree.parseAndInjectNodes(t, ASTInjectionPoint.BEFORE_FUNCTIONS,
 					"vec4 ftransform() { return gl_ModelViewProjectionMatrix * gl_Vertex; }");

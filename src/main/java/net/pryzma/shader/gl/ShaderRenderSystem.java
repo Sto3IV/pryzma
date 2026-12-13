@@ -153,14 +153,16 @@ public class ShaderRenderSystem {
 	}
 
 	public static void disableBlend() {
-		for (int i = 0; i < GlStateManager.BLEND_ENABLE.length; i++) {
-			GlStateManager._disableBlend(i);
+		int len = PrGl.state().blendEnable.length;
+		for (int i = 0; i < len; i++) {
+			PrGl._disableBlend(i);
 		}
 	}
 
 	public static void enableBlend() {
-		for (int i = 0; i < GlStateManager.BLEND_ENABLE.length; i++) {
-			GlStateManager._enableBlend(i);
+		int len = PrGl.state().blendEnable.length;
+		for (int i = 0; i < len; i++) {
+			PrGl._enableBlend(i);
 		}
 	}
 
@@ -316,9 +318,9 @@ public class ShaderRenderSystem {
 
 	public static int getMaxImageUnits() {
 		if (GL.getCapabilities().OpenGL42 || GL.getCapabilities().GL_ARB_shader_image_load_store) {
-			return GlStateManager._getInteger(GL42C.GL_MAX_IMAGE_UNITS);
+			return PrGl._getInteger(GL42C.GL_MAX_IMAGE_UNITS);
 		} else if (GL.getCapabilities().GL_EXT_shader_image_load_store) {
-			return GlStateManager._getInteger(EXTShaderImageLoadStore.GL_MAX_IMAGE_UNITS_EXT);
+			return PrGl._getInteger(EXTShaderImageLoadStore.GL_MAX_IMAGE_UNITS_EXT);
 		} else {
 			return 0;
 		}
@@ -381,12 +383,12 @@ public class ShaderRenderSystem {
 
 	public static void disableBufferBlend(int buffer) {
 		RenderSystem.assertOnRenderThread();
-		GlStateManager._disableBlend(buffer);
+		PrGl._disableBlend(buffer);
 	}
 
 	public static void enableBufferBlend(int buffer) {
 		RenderSystem.assertOnRenderThread();
-		GlStateManager._enableBlend(buffer);
+		PrGl._enableBlend(buffer);
 	}
 
 	public static void blendFuncSeparatei(int buffer, int srcRGB, int dstRGB, int srcAlpha, int dstAlpha) {
@@ -438,7 +440,7 @@ public class ShaderRenderSystem {
 
 	public static void bindTextureForSetup(int glType, int glId) {
 		if (glType == GL11C.GL_TEXTURE_2D) {
-			GlStateManager._bindTexture(glId);
+			PrGl._bindTexture(glId);
 		} else {
 			GL30C.glBindTexture(glType, glId);
 		}
@@ -696,7 +698,7 @@ public class ShaderRenderSystem {
 	public static class DSAUnsupported implements DSAAccess {
 		@Override
 		public void generateMipmaps(int texture, int target) {
-			GlStateManager._bindTexture(texture);
+			PrGl._bindTexture(texture);
 			GL32C.glGenerateMipmap(target);
 		}
 
@@ -720,13 +722,13 @@ public class ShaderRenderSystem {
 
 		@Override
 		public void readBuffer(int framebuffer, int buffer) {
-			GlStateManager._glBindFramebuffer(GL32C.GL_FRAMEBUFFER, framebuffer);
+			PrGl._glBindFramebuffer(GL32C.GL_FRAMEBUFFER, framebuffer);
 			GL32C.glReadBuffer(buffer);
 		}
 
 		@Override
 		public void drawBuffers(int framebuffer, int[] buffers) {
-			GlStateManager._glBindFramebuffer(GL32C.GL_FRAMEBUFFER, framebuffer);
+			PrGl._glBindFramebuffer(GL32C.GL_FRAMEBUFFER, framebuffer);
 			GL32C.glDrawBuffers(buffers);
 		}
 
@@ -739,59 +741,59 @@ public class ShaderRenderSystem {
 		@Override
 		public void copyTexSubImage2D(int destTexture, int target, int i, int i1, int i2, int i3, int i4, int width, int height) {
 			int previous = org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.GL11C.GL_TEXTURE_BINDING_2D);
-			GlStateManager._bindTexture(destTexture);
+			PrGl._bindTexture(destTexture);
 			GL32C.glCopyTexSubImage2D(target, i, i1, i2, i3, i4, width, height);
-			GlStateManager._bindTexture(previous);
+			PrGl._bindTexture(previous);
 		}
 
 		@Override
 		public void bindTextureToUnit(int target, int unit, int texture) {
 			int activeTexture = GL11C.glGetInteger(GL13C.GL_ACTIVE_TEXTURE);
-			GlStateManager._activeTexture(GL30C.GL_TEXTURE0 + unit);
+			PrGl._activeTexture(GL30C.GL_TEXTURE0 + unit);
 			bindTextureForSetup(target, texture);
-			GlStateManager._activeTexture(activeTexture);
+			PrGl._activeTexture(activeTexture);
 		}
 
 		@Override
 		public int bufferStorage(int target, float[] data, int usage) {
-			int buffer = GlStateManager._glGenBuffers();
-			GlStateManager._glBindBuffer(target, buffer);
+			int buffer = PrGl._glGenBuffers();
+			PrGl._glBindBuffer(target, buffer);
 			bufferData(target, data, usage);
-			GlStateManager._glBindBuffer(target, 0);
+			PrGl._glBindBuffer(target, 0);
 
 			return buffer;
 		}
 
 		@Override
 		public void blitFramebuffer(int source, int dest, int offsetX, int offsetY, int width, int height, int offsetX2, int offsetY2, int width2, int height2, int bufferChoice, int filter) {
-			GlStateManager._glBindFramebuffer(GL32C.GL_READ_FRAMEBUFFER, source);
-			GlStateManager._glBindFramebuffer(GL32C.GL_DRAW_FRAMEBUFFER, dest);
+			PrGl._glBindFramebuffer(GL32C.GL_READ_FRAMEBUFFER, source);
+			PrGl._glBindFramebuffer(GL32C.GL_DRAW_FRAMEBUFFER, dest);
 			GL32C.glBlitFramebuffer(offsetX, offsetY, width, height, offsetX2, offsetY2, width2, height2, bufferChoice, filter);
 		}
 
 		@Override
 		public void framebufferTexture2D(int fb, int fbtarget, int attachment, int target, int texture, int levels) {
-			GlStateManager._glBindFramebuffer(fbtarget, fb);
+			PrGl._glBindFramebuffer(fbtarget, fb);
 			GL32C.glFramebufferTexture2D(fbtarget, attachment, target, texture, levels);
 		}
 
 		@Override
 		public int createFramebuffer() {
-			int framebuffer = GlStateManager.glGenFramebuffers();
-			GlStateManager._glBindFramebuffer(GL32C.GL_FRAMEBUFFER, framebuffer);
+			int framebuffer = PrGl.glGenFramebuffers();
+			PrGl._glBindFramebuffer(GL32C.GL_FRAMEBUFFER, framebuffer);
 			return framebuffer;
 		}
 
 		@Override
 		public int createTexture(int target) {
-			int texture = GlStateManager._genTexture();
-			GlStateManager._bindTexture(texture);
+			int texture = PrGl._genTexture();
+			PrGl._bindTexture(texture);
 			return texture;
 		}
 
 		@Override
 		public int createBuffers() {
-			return GlStateManager._glGenBuffers();
+			return PrGl._glGenBuffers();
 		}
 	}
 
@@ -806,8 +808,8 @@ public class ShaderRenderSystem {
 			}
 		} else {
 			for (int binding : bindings) {
-				GlStateManager._activeTexture(startingTexture);
-				GlStateManager._bindTexture(binding);
+				PrGl._activeTexture(startingTexture);
+				PrGl._bindTexture(binding);
 				startingTexture++;
 			}
 		}

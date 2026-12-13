@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.navigation.FocusNavigationEvent;
@@ -20,7 +21,7 @@ import net.minecraft.client.input.KeyEvent;
 import java.net.URI;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -89,7 +90,7 @@ public class ShaderPackSelectionList extends ShaderObjectSelectionList<ShaderPac
 	}
 
 	@Override
-	public void extractWidgetRenderState(GuiGraphicsExtractor pAbstractSelectionList0, int pInt1, int pInt2, float pFloat3) {
+	public void extractWidgetRenderState(GuiGraphicsExtractor pAbstractSelectionList0) {
 		if (keyValid) {
 			for (WatchEvent<?> event : key.pollEvents()) {
 				if (event.kind() == StandardWatchEventKinds.OVERFLOW) continue;
@@ -101,7 +102,7 @@ public class ShaderPackSelectionList extends ShaderObjectSelectionList<ShaderPac
 			keyValid = key.reset();
 		}
 
-		super.extractWidgetRenderState(pAbstractSelectionList0, pInt1, pInt2, pFloat3);
+		super.extractWidgetRenderState(pAbstractSelectionList0);
 	}
 
 	public void close() throws IOException {
@@ -118,7 +119,7 @@ public class ShaderPackSelectionList extends ShaderObjectSelectionList<ShaderPac
 	protected void extractListBackground(GuiGraphicsExtractor pAbstractSelectionList0) {
 		if (screen.listTransition.getAsFloat() < 0.02f) return;
 		pAbstractSelectionList0.blit(
-			RenderPipelines.GUI_TEXTURED,
+			GuiPipeline.TEXTURED,
 			MENU_LIST_BACKGROUND,
 			this.getX(),
 			this.getY() - 2,
@@ -135,8 +136,8 @@ public class ShaderPackSelectionList extends ShaderObjectSelectionList<ShaderPac
 	protected void extractListSeparators(GuiGraphicsExtractor pAbstractSelectionList0) {
 		Identifier header = this.minecraft.level == null ? Screen.HEADER_SEPARATOR : Screen.INWORLD_HEADER_SEPARATOR;
 		Identifier footer = this.minecraft.level == null ? Screen.FOOTER_SEPARATOR : Screen.INWORLD_FOOTER_SEPARATOR;
-		pAbstractSelectionList0.blit(RenderPipelines.GUI_TEXTURED, header, this.getX(), this.getY() - 2, 0.0F, 0.0F, this.getWidth(), 2, 32, 2);
-		pAbstractSelectionList0.blit(RenderPipelines.GUI_TEXTURED, footer, this.getX(), this.getBottom(), 0.0F, 0.0F, this.getWidth(), 2, 32, 2);
+		pAbstractSelectionList0.blit(GuiPipeline.TEXTURED, header, this.getX(), this.getY() - 2, 0.0F, 0.0F, this.getWidth(), 2, 32, 2);
+		pAbstractSelectionList0.blit(GuiPipeline.TEXTURED, footer, this.getX(), this.getBottom(), 0.0F, 0.0F, this.getWidth(), 2, 32, 2);
 	}
 
 	@Override
@@ -295,7 +296,7 @@ public class ShaderPackSelectionList extends ShaderObjectSelectionList<ShaderPac
 		}
 
 		@Override
-		public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+		public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
 			int x = getX();
 			int y = getY();
 			int entryWidth = getWidth();
@@ -318,7 +319,7 @@ public class ShaderPackSelectionList extends ShaderObjectSelectionList<ShaderPac
 		protected abstract void onPress();
 
 		@Override
-		public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+		public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
 			int x = getX();
 			int y = getY();
 			int entryWidth = getWidth();
@@ -439,7 +440,7 @@ public class ShaderPackSelectionList extends ShaderObjectSelectionList<ShaderPac
 		}
 
 		@Override
-		public void extractContent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+		public void extractContent(GuiGraphicsExtractor guiGraphics, boolean hovered) {
 			int x = getX();
 			int y = getY();
 			int entryWidth = getWidth();
@@ -461,6 +462,8 @@ public class ShaderPackSelectionList extends ShaderObjectSelectionList<ShaderPac
 
 			MutableComponent text = Component.literal(name);
 
+			int mouseX = guiGraphics.mouseX();
+			int mouseY = guiGraphics.mouseY();
 			if (this.isMouseOver(mouseX, mouseY)) {
 				text = text.withStyle(ChatFormatting.BOLD);
 			}

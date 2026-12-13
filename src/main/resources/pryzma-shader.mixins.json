@@ -35,7 +35,6 @@
     "MixinRenderPass_Stub",
     "MixinRenderPipeline",
     "MixinShaderManager_Overrides",
-    "MixinUniform",
     "MixinGlStateManager",
     "MixinGlStateManager_BlendOverride",
     "MixinGlStateManager_DepthColorOverride",
@@ -75,7 +74,6 @@
     "shadows.MixinLevelRenderer",
     "shadows.MixinRenderSection",
     "shadows.RotatingSectionStorageAccessor",
-    "sky.MixinClientLevelData_DisableVoidPlane",
     "sky.MixinOptions_CloudsOverride",
     "state_tracking.MixinPostChain",
     "statelisteners.MixinGlStateManager",
@@ -101,7 +99,7 @@
     "vertices.block_rendering.MixinChunkRebuildTask",
     "vertices.block_rendering.MixinBlockModelLighter",
     "vertices.block_rendering.MixinSectionCompiler",
-    "vertices.block_rendering.MixinSectionRenderDispatcher"
+    "vertices.block_rendering.MixinSectionBufferBuilder"
   ],
   "injectors": {
     "defaultRequire": 1,

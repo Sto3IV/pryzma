@@ -1,7 +1,7 @@
 package net.pryzma.shader.pbr.texture;
 
+import net.pryzma.shader.gl.PrGl;
 import com.mojang.blaze3d.platform.TextureUtil;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import net.pryzma.shader.PryzmaShaders;
 import net.pryzma.shader.mixin.texture.SpriteContentsAnimatedTextureAccessor;
 import net.pryzma.shader.mixin.texture.SpriteContentsFrameInfoAccessor;
@@ -11,11 +11,14 @@ import net.pryzma.shader.pbr.util.TextureManipulationUtil;
 import net.minecraft.CrashReport;
 import net.minecraft.CrashReportCategory;
 import net.minecraft.ReportedException;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.SpriteContents.FrameInfo;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.jetbrains.annotations.Nullable;
@@ -30,7 +33,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-public class PBRAtlasTexture extends AbstractTexture implements PBRDumpable {
+public class PBRAtlasTexture implements TextureHandle, PBRDumpable, AutoCloseable {
 	protected final TextureAtlas atlasTexture;
 	protected final PBRType type;
 	protected final Identifier id;
@@ -49,19 +52,19 @@ public class PBRAtlasTexture extends AbstractTexture implements PBRDumpable {
 
 	public int getId() {
 		if (glId == -1) {
-			glId = GlStateManager._genTexture();
+			glId = PrGl._genTexture();
 		}
 		return glId;
 	}
 
 	public void bind() {
-		GlStateManager._bindTexture(getId());
+		PrGl._bindTexture(getId());
 	}
 
 	private static void prepareImage(int glId, int mipLevel, int width, int height) {
-		GlStateManager._bindTexture(glId);
+		PrGl._bindTexture(glId);
 		for (int level = 0; level <= mipLevel; ++level) {
-			GlStateManager._texImage2D(
+			PrGl._texImage2D(
 				org.lwjgl.opengl.GL11C.GL_TEXTURE_2D,
 				level,
 				org.lwjgl.opengl.GL11C.GL_RGBA8,
@@ -70,7 +73,7 @@ public class PBRAtlasTexture extends AbstractTexture implements PBRDumpable {
 				0,
 				org.lwjgl.opengl.GL11C.GL_RGBA,
 				org.lwjgl.opengl.GL11C.GL_UNSIGNED_BYTE,
-				null
+				(java.nio.ByteBuffer) null
 			);
 		}
 	}
@@ -210,7 +213,7 @@ public class PBRAtlasTexture extends AbstractTexture implements PBRDumpable {
 	@Override
 	public void close() {
 		if (glId != -1) {
-			GlStateManager._deleteTexture(glId);
+			PrGl._deleteTexture(glId);
 			glId = -1;
 		}
 		PBRAtlasHolder pbrHolder = ((TextureAtlasExtension) atlasTexture).getPBRHolder();
@@ -238,6 +241,20 @@ public class PBRAtlasTexture extends AbstractTexture implements PBRDumpable {
 			}
 		}
 		dumpSpriteNames(path, fileName, texturesByName);
+	}
+
+	public GpuTexture getTexture() {
+		return null;
+	}
+
+	@Override
+	public GpuTextureView textureView() {
+		return null;
+	}
+
+	@Override
+	public GpuSampler sampler() {
+		return null;
 	}
 
 	@Override

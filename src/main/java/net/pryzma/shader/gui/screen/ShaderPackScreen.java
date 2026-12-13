@@ -1,6 +1,6 @@
 package net.pryzma.shader.gui.screen;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import net.pryzma.shader.gl.PrGl;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import org.lwjgl.opengl.GL11;
@@ -65,9 +65,9 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 	public static String getGpuInfo() {
 		if (cachedGpuInfo == null) {
 			try {
-				String ver = GlStateManager._getString(GL11.GL_VERSION);
-				String vendor = GlStateManager._getString(GL11.GL_VENDOR);
-				String renderer = GlStateManager._getString(GL11.GL_RENDERER);
+				String ver = PrGl._getString(GL11.GL_VERSION);
+				String vendor = PrGl._getString(GL11.GL_VENDOR);
+				String renderer = PrGl._getString(GL11.GL_RENDERER);
 				cachedGpuInfo = "OpenGL: " + (ver != null ? ver : "Unknown") + ", " +
 						(vendor != null ? vendor : "Unknown") + ", " +
 						(renderer != null ? renderer : "Unknown");
@@ -140,7 +140,7 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+	public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
 		notifier.onNewFrame();
 		backgroundInit = 1.0f;
 
@@ -169,11 +169,11 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 		}
 
 		if (!this.guiHidden) {
-			super.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+			super.extractRenderState(guiGraphics);
 		} else {
 			this.extractBlurredBackground(guiGraphics);
 			if (this.showHideButton != null) {
-				this.showHideButton.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+				this.showHideButton.extractRenderState(guiGraphics);
 			}
 		}
 
@@ -405,7 +405,7 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 			}
 		} else if (key == InputConstants.KEY_TAB) {
 			if (!optionMenuOpen) {
-				shaderPackList.keyPressed(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+				shaderPackList.keyPressed(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
 			}
 
 			this.optionMenuOpen = !this.optionMenuOpen;

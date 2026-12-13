@@ -19,6 +19,7 @@ public class VanillaCoreTransformer {
 		Root root,
 		VanillaParameters parameters) {
 		boolean hasDynamicTransforms = parameters.terrainMode == TerrainMode.NONE;
+		boolean isTerrainVertex = !hasDynamicTransforms && parameters.type == PatchShaderType.VERTEX;
 
 		if (parameters.inputs.hasOverlay()) {
 			if (!parameters.inputs.isText()) {
@@ -85,12 +86,15 @@ public class VanillaCoreTransformer {
 				layout(std140) uniform iris_ChunkSection {
 				    ivec3 ChunkPosition;
 				    float ChunkVisibility;
+				    ivec2 BufferStartOffsets;
 				} iris_chunkSection;
 				""");
 		}
 
 		CommonTransformer.transform(t, tree, root, parameters, true);
-		CommonTransformer.replaceMidBlock(t, tree, root, parameters);
+		if (!isTerrainVertex) {
+			CommonTransformer.replaceMidBlock(t, tree, root, parameters);
+		}
 		root.rename("alphaTestRef", "iris_currentAlphaTest");
 		root.replaceReferenceExpressions(t, "modelViewMatrix", "iris_transforms.ModelViewMat");
 		root.replaceReferenceExpressions(t, "gl_ModelViewMatrix", "iris_transforms.ModelViewMat");
@@ -132,7 +136,9 @@ public class VanillaCoreTransformer {
 		CommonTransformer.upgradeStorageQualifiers(t, tree, root, parameters);
 
 		if (parameters.type == PatchShaderType.VERTEX) {
-			CommonTransformer.patchIntegerAttribute(t, tree, root, "mc_Entity", "iris_Entity", parameters.inputs.getEntityComponents());
+			if (!isTerrainVertex) {
+				CommonTransformer.patchIntegerAttribute(t, tree, root, "mc_Entity", "iris_Entity", parameters.inputs.getEntityComponents());
+			}
 
 			root.replaceReferenceExpressions(t, "gl_Vertex", "vec4(iris_Position, 1.0)");
 			root.rename("vaPosition", "iris_Position");
@@ -158,12 +164,17 @@ public class VanillaCoreTransformer {
 			}
 			root.rename("vaUV1", "iris_UV1");
 
-			addIfNotExists(root, t, tree, "iris_Color", Type.F32VEC4, StorageType.IN);
-			addIfNotExists(root, t, tree, "iris_Position", Type.F32VEC3, StorageType.IN);
-			addIfNotExists(root, t, tree, "iris_Normal", Type.F32VEC3, StorageType.IN);
-			addIfNotExists(root, t, tree, "iris_UV0", Type.F32VEC2, StorageType.IN);
-			addIfNotExists(root, t, tree, "iris_UV1", Type.F32VEC2, StorageType.IN);
-			addIfNotExists(root, t, tree, "iris_UV2", Type.F32VEC2, StorageType.IN);
+			if (isTerrainVertex) {
+				TerrainVertexPullingTransformer.inject(t, tree, root, parameters, true);
+				addIfNotExists(root, t, tree, "iris_UV1", Type.F32VEC2, StorageType.IN);
+			} else {
+				addIfNotExists(root, t, tree, "iris_Color", Type.F32VEC4, StorageType.IN);
+				addIfNotExists(root, t, tree, "iris_Position", Type.F32VEC3, StorageType.IN);
+				addIfNotExists(root, t, tree, "iris_Normal", Type.F32VEC3, StorageType.IN);
+				addIfNotExists(root, t, tree, "iris_UV0", Type.F32VEC2, StorageType.IN);
+				addIfNotExists(root, t, tree, "iris_UV1", Type.F32VEC2, StorageType.IN);
+				addIfNotExists(root, t, tree, "iris_UV2", Type.F32VEC2, StorageType.IN);
+			}
 		}
 
 	}

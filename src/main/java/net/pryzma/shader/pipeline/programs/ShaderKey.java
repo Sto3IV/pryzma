@@ -1,8 +1,8 @@
 package net.pryzma.shader.pipeline.programs;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.pryzma.Pryzma;
 import net.pryzma.shader.PryzmaShaders;
 import net.pryzma.shader.gl.blending.AlphaTest;

@@ -18,7 +18,7 @@ public class MixinGlStateManager {
 	}
 
 	@Inject(method = "_blendFuncSeparate", at = @At("RETURN"), remap = false)
-	private static void pryzma$onBlendFuncSeparate(int srcRgb, int dstRgb, int srcAlpha, int dstAlpha, CallbackInfo ci) {
+	private void pryzma$onBlendFuncSeparate(int srcRgb, int dstRgb, int srcAlpha, int dstAlpha, CallbackInfo ci) {
 		if (blendFuncListener != null) {
 			blendFuncListener.run();
 		}

@@ -7,6 +7,7 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.Projection;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import net.minecraft.client.renderer.RenderBuffers;
@@ -129,6 +130,7 @@ public class HandRenderer {
 		var frame = featureRenderDispatcher.prepareFrame(submitNodeCollector);
 		try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
 			() -> "pryzma_hand_solid",
+			RenderPassLayouts.COLOR_DEPTH,
 			Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTextureView(),
 			Optional.empty(),
 			Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTextureView(),
@@ -177,6 +179,7 @@ public class HandRenderer {
 		var frame = featureRenderDispatcher.prepareFrame(submitNodeCollector);
 		try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
 			() -> "pryzma_hand_translucent",
+			RenderPassLayouts.COLOR_DEPTH,
 			Minecraft.getInstance().gameRenderer.mainRenderTarget().getColorTextureView(),
 			Optional.empty(),
 			Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTextureView(),

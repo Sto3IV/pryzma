@@ -1,6 +1,6 @@
 package net.pryzma.shader.targets.backed;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import net.pryzma.shader.gl.PrGl;
 import net.pryzma.shader.gl.GLDebug;
 import net.pryzma.shader.gl.GlResource;
 import net.pryzma.shader.gl.ShaderRenderSystem;
@@ -41,6 +41,6 @@ public class SingleColorTexture extends GlResource {
 
 	@Override
 	protected void destroyInternal() {
-		GlStateManager._deleteTexture(getGlId());
+		PrGl._deleteTexture(getGlId());
 	}
 }

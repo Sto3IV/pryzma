@@ -1,6 +1,6 @@
 package net.pryzma.shader.gl.texture;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import net.pryzma.shader.gl.PrGl;
 import net.pryzma.shader.gl.GlResource;
 import net.pryzma.shader.gl.ShaderRenderSystem;
 import net.pryzma.shader.shaderpack.texture.TextureFilteringData;
@@ -17,7 +17,7 @@ public class GlTexture extends GlResource implements TextureAccess {
 	private final TextureType target;
 
 	public GlTexture(TextureType target, int sizeX, int sizeY, int sizeZ, int internalFormat, int format, int pixelType, byte[] pixels, TextureFilteringData filteringData) {
-		super(GlStateManager._genTexture());
+		super(PrGl._genTexture());
 		ShaderRenderSystem.bindTextureForSetup(target.getGlType(), getGlId());
 
 		TextureUploadHelper.resetTextureUploadState();
@@ -72,6 +72,6 @@ public class GlTexture extends GlResource implements TextureAccess {
 
 	@Override
 	protected void destroyInternal() {
-		GlStateManager._deleteTexture(getGlId());
+		PrGl._deleteTexture(getGlId());
 	}
 }

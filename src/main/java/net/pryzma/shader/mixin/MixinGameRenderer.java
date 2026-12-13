@@ -38,7 +38,12 @@ public class MixinGameRenderer {
 	private void pryzma$logSystem(Minecraft minecraft, FirstPersonHandsAndItemsRenderer handsRenderer, ModelManager modelManager, ItemModelResolver itemModelResolver, CallbackInfo ci) {
 		PryzmaShaders.logger.info("Hardware information:");
 		PryzmaShaders.logger.info("CPU: " + System.getProperty("os.arch"));
-		PryzmaShaders.logger.info("GPU: " + GL11C.glGetString(GL11C.GL_RENDERER) + " (Supports OpenGL " + GL11C.glGetString(GL11C.GL_VERSION) + ")");
+		if (net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+			PryzmaShaders.logger.info("GPU: " + GL11C.glGetString(GL11C.GL_RENDERER) + " (Supports OpenGL " + GL11C.glGetString(GL11C.GL_VERSION) + ")");
+		} else {
+			var info = com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo();
+			PryzmaShaders.logger.info("GPU: " + info.name() + " (" + info.backendName() + " " + info.driverInfo() + ")");
+		}
 		PryzmaShaders.logger.info("OS: " + System.getProperty("os.name") + " (" + System.getProperty("os.version") + ")");
 	}
 

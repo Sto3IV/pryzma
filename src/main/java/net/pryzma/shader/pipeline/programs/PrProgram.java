@@ -1,11 +1,11 @@
 package net.pryzma.shader.pipeline.programs;
 
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 
 import java.util.List;
 
 public interface PrProgram {
-	void pryzma$setupState(List<BindGroupLayout.UniformDescription> samplers);
+	void pryzma$setupState(List<CompiledRenderPipeline.CreateInfo.Uniform> samplers);
 
 	void pryzma$clearState();
 

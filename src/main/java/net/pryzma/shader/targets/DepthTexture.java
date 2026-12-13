@@ -1,6 +1,6 @@
 package net.pryzma.shader.targets;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import net.pryzma.shader.gl.PrGl;
 import net.pryzma.shader.gl.GLDebug;
 import net.pryzma.shader.gl.GlResource;
 import net.pryzma.shader.gl.ShaderRenderSystem;
@@ -22,7 +22,7 @@ public class DepthTexture extends GlResource {
 		ShaderRenderSystem.texParameteri(texture, GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_WRAP_S, GL13C.GL_CLAMP_TO_EDGE);
 		ShaderRenderSystem.texParameteri(texture, GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_WRAP_T, GL13C.GL_CLAMP_TO_EDGE);
 
-		GlStateManager._bindTexture(0);
+		PrGl._bindTexture(0);
 	}
 
 	void resize(int width, int height, DepthBufferFormat format) {
@@ -36,6 +36,6 @@ public class DepthTexture extends GlResource {
 
 	@Override
 	protected void destroyInternal() {
-		GlStateManager._deleteTexture(getGlId());
+		PrGl._deleteTexture(getGlId());
 	}
 }

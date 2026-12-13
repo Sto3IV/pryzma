@@ -1,6 +1,6 @@
 package net.pryzma.shader.mixin.forge;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.pryzma.shader.platform.PipelineBuilderStorage;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

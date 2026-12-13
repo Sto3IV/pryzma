@@ -1,6 +1,6 @@
 package net.pryzma.shader.gl.blending;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import net.pryzma.shader.gl.PrGl;
 import org.lwjgl.opengl.GL11C;
 
 import java.nio.ByteBuffer;
@@ -25,8 +25,8 @@ public class DepthColorStorage {
 
 		depthColorLocked = false;
 
-		GlStateManager._depthMask(false);
-		GlStateManager._colorMask(0);
+		PrGl._depthMask(false);
+		PrGl._colorMask(0);
 
 		depthColorLocked = true;
 	}
@@ -46,7 +46,7 @@ public class DepthColorStorage {
 
 		depthColorLocked = false;
 
-		GlStateManager._depthMask(originalDepthEnable);
-		GlStateManager._colorMask(originalColor != null ? originalColor.toMask() : 15);
+		PrGl._depthMask(originalDepthEnable);
+		PrGl._colorMask(originalColor != null ? originalColor.toMask() : 15);
 	}
 }

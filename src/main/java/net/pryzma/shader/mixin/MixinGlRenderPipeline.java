@@ -2,10 +2,11 @@ package net.pryzma.shader.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.renderpearl.backend.api.BackendRenderPipeline;
+import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.backend.opengl.GlDevice;
 import com.mojang.renderpearl.backend.opengl.GlProgram;
 import com.mojang.renderpearl.backend.opengl.GlRenderPipeline;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.renderpearl.backend.opengl.VertexArray;
 import net.pryzma.shader.gl.ShaderRenderSystem;
 import net.pryzma.shader.mixinterface.GlProgramBindings;
@@ -27,15 +28,15 @@ public class MixinGlRenderPipeline implements GlRenderPipelineAccess {
 	@Final
 	private GlProgram program;
 	@Unique
-	private BackendRenderPipeline.CreateInfo createInfo;
+	private CompiledRenderPipeline.CreateInfo createInfo;
 
 	@Inject(method = "<init>", at = @At("RETURN"))
-	private void pryzma$setCreateInfo(GlDevice device, BackendRenderPipeline.CreateInfo createInfo, GlProgram program, VertexArray vertexArray, CallbackInfo ci) {
+	private void pryzma$setCreateInfo(GlDevice device, CompiledRenderPipeline.CreateInfo createInfo, GlProgram program, VertexArray vertexArray, CallbackInfo ci) {
 		this.createInfo = createInfo;
 	}
 
 	@Override
-	public BackendRenderPipeline.CreateInfo getCreateInfo() {
+	public CompiledRenderPipeline.CreateInfo getCreateInfo() {
 		return this.createInfo;
 	}
 
@@ -45,9 +46,9 @@ public class MixinGlRenderPipeline implements GlRenderPipelineAccess {
 	}
 
 	@WrapOperation(method = "bind", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;_depthFunc(I)V"))
-	private void pryzma$pass(int compareOp, Operation<Void> original) {
+	private void pryzma$pass(GlStateManager stateManager, int compareOp, Operation<Void> original) {
 		if (ShadowRenderingState.areShadowsCurrentlyBeingRendered()) {
-			original.call(switch (compareOp) {
+			original.call(stateManager, switch (compareOp) {
 				case GL46C.GL_ALWAYS -> 519;
 				case GL46C.GL_LESS -> GL46C.GL_GREATER;
 				case GL46C.GL_LEQUAL -> GL46C.GL_GEQUAL;
@@ -59,25 +60,25 @@ public class MixinGlRenderPipeline implements GlRenderPipelineAccess {
 				default -> throw new IllegalStateException("Unexpected value: " + compareOp);
 			});
 		} else {
-			original.call(compareOp);
+			original.call(stateManager, compareOp);
 		}
 	}
 
 	@WrapOperation(method = "bind", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;_enableBlend(I)V"))
-	private void pryzma$enableBlend(int index, Operation<Void> original) {
+	private void pryzma$enableBlend(GlStateManager stateManager, int index, Operation<Void> original) {
 		if (this.program instanceof PrProgram && this.createInfo.colorTargetStates().size() == 1) {
 			ShaderRenderSystem.enableBlend();
 		} else {
-			original.call(index);
+			original.call(stateManager, index);
 		}
 	}
 
 	@WrapOperation(method = "bind", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;_disableBlend(I)V"))
-	private void pryzma$disableBlend(int index, Operation<Void> original) {
+	private void pryzma$disableBlend(GlStateManager stateManager, int index, Operation<Void> original) {
 		if (this.program instanceof PrProgram && this.createInfo.colorTargetStates().size() == 1) {
 			ShaderRenderSystem.disableBlend();
 		} else {
-			original.call(index);
+			original.call(stateManager, index);
 		}
 	}
 

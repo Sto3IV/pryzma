@@ -1,11 +1,11 @@
 package net.pryzma.shader.pipeline.programs;
 
+import net.pryzma.shader.gl.PrGl;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.primitives.Ints;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
-import net.minecraft.client.renderer.RenderPipelines;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.pryzma.shader.PryzmaShaders;
 import net.pryzma.shader.gl.GLDebug;
 import net.pryzma.shader.gl.ShaderRenderSystem;
@@ -75,7 +75,7 @@ public class ShaderCreator {
 			}
 		});
 
-		PartialShader id = link(name, vertex, geometry, tessControl, tessEval, fragment, vertexFormat, false);
+		PartialShader id = link(name, vertex, geometry, tessControl, tessEval, fragment, linkVertexFormat(shaderKey, vertexFormat), false);
 
 		VertexFormat finalVertexFormat = vertexFormat;
 		return new ShaderSupplier(shaderKey, id, () -> {
@@ -94,8 +94,16 @@ public class ShaderCreator {
 		});
 	}
 
+	private static VertexFormat linkVertexFormat(ShaderKey shaderKey, VertexFormat vertexFormat) {
+		return switch (shaderKey.getTerrainMode()) {
+			case NONE -> vertexFormat;
+			case MULTIDRAW -> DefaultVertexFormat.CHUNK_DATA_INSTANCED;
+			case SEPARATE -> null;
+		};
+	}
+
 	public static PartialShader link(String name, String vertex, String geometry, String tessControl, String tessEval, String fragment, VertexFormat vertexFormat, boolean isFallback) throws ShaderCompileException {
-		int i = GlStateManager.glCreateProgram();
+		int i = PrGl.glCreateProgram();
 		if (i <= 0) {
 			throw new RuntimeException("Could not create shader program (returned program ID " + i + ")");
 		} else {
@@ -111,9 +119,11 @@ public class ShaderCreator {
 			attachIfValid(i, tessEvalS);
 			attachIfValid(i, fragS);
 
-			((VertexFormatExtension) vertexFormat).bindAttributesPryzma(isFallback, i);
+			if (vertexFormat != null) {
+				((VertexFormatExtension) vertexFormat).bindAttributesPryzma(isFallback, i);
+			}
 
-			GlStateManager.glLinkProgram(i);
+			PrGl.glLinkProgram(i);
 
 			return new PartialShader(i, vertexS, fragS, geometryS, tessContS, tessEvalS);
 		}
@@ -121,23 +131,23 @@ public class ShaderCreator {
 
 	private static void attachIfValid(int i, int s) {
 		if (s >= 0) {
-			GlStateManager.glAttachShader(i, s);
+			PrGl.glAttachShader(i, s);
 		}
 	}
 
 	private static int createShader(String name, ShaderType shaderType, String source) {
 		if (source == null) return -1;
 
-		int shader = GlStateManager.glCreateShader(shaderType.id);
-		GlStateManager.glShaderSource(shader, source);
-		GlStateManager.glCompileShader(shader);
+		int shader = PrGl.glCreateShader(shaderType.id);
+		PrGl.glShaderSource(shader, source);
+		PrGl.glCompileShader(shader);
 		String log = ShaderRenderSystem.getShaderInfoLog(shader);
 
 		if (!log.isEmpty()) {
 			PryzmaShaders.logger.warn("Shader compilation log for " + name + ": " + log);
 		}
 
-		int result = GlStateManager.glGetShaderi(shader, GL20C.GL_COMPILE_STATUS);
+		int result = PrGl.glGetShaderi(shader, GL20C.GL_COMPILE_STATUS);
 
 		if (result != GL20C.GL_TRUE) {
 			throw new ShaderCompileException(name, log);
@@ -162,14 +172,14 @@ public class ShaderCreator {
 			.addSource(PatchShaderType.FRAGMENT, fragment)
 			.print();
 
-		PartialShader id = link(name, vertex, null, null, null, fragment, vertexFormat, true);
+		PartialShader id = link(name, vertex, null, null, null, fragment, linkVertexFormat(shaderKey, vertexFormat), true);
 
 		VertexFormat finalVertexFormat = vertexFormat;
 		return new ShaderSupplier(shaderKey, id, () -> {
 			try {
 				GLDebug.nameObject(KHRDebug.GL_PROGRAM, id.program(), name + "_fallback");
 
-				return new FallbackShader(id.getFinally(), RenderPipelines.ENTITY_CUTOUT, name, finalVertexFormat, writingToBeforeTranslucent,
+				return new FallbackShader(id.getFinally(), null, name, finalVertexFormat, writingToBeforeTranslucent,
 					writingToAfterTranslucent, blendModeOverride, alpha.reference(), parent);
 			} catch (IOException e) {
 				throw new RuntimeException(e);
@@ -192,13 +202,13 @@ public class ShaderCreator {
 			.addSource(PatchShaderType.FRAGMENT, fragment)
 			.print();
 
-		PartialShader id = link(name, vertex, null, null, null, fragment, vertexFormat, true);
+		PartialShader id = link(name, vertex, null, null, null, fragment, linkVertexFormat(shaderKey, vertexFormat), true);
 
 		VertexFormat finalVertexFormat = vertexFormat;
 		return new ShaderSupplier(shaderKey, id, () -> {
 			try {
 				GlFramebuffer framebuffer = shadowSupplier.get().createShadowFramebuffer(ImmutableSet.of(), new int[]{0});
-				return new FallbackShader(id.getFinally(), RenderPipelines.ENTITY_CUTOUT, name, finalVertexFormat, framebuffer, framebuffer, blendModeOverride, alpha.reference(), parent);
+				return new FallbackShader(id.getFinally(), null, name, finalVertexFormat, framebuffer, framebuffer, blendModeOverride, alpha.reference(), parent);
 			} catch (IOException e) {
 				throw new RuntimeException(e);
 			}
@@ -236,7 +246,7 @@ public class ShaderCreator {
 			}
 		});
 
-		PartialShader id = link(name, vertex, geometry, tessControl, tessEval, fragment, vertexFormat, false);
+		PartialShader id = link(name, vertex, geometry, tessControl, tessEval, fragment, linkVertexFormat(shaderKey, vertexFormat), false);
 
 		VertexFormat finalVertexFormat = vertexFormat;
 		return new ShaderSupplier(shaderKey, id, () -> {

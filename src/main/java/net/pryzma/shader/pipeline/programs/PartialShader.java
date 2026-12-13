@@ -1,6 +1,6 @@
 package net.pryzma.shader.pipeline.programs;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import net.pryzma.shader.gl.PrGl;
 import net.pryzma.shader.gl.ShaderRenderSystem;
 
 import java.util.Objects;
@@ -43,7 +43,7 @@ public final class PartialShader {
 	private static void detachIfValid(int i, int s) {
 		if (s >= 0) {
 			ShaderRenderSystem.detachShader(i, s);
-			GlStateManager.glDeleteShader(s);
+			PrGl.glDeleteShader(s);
 		}
 	}
 

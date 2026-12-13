@@ -1,21 +1,20 @@
 package net.pryzma.shader.pbr.loader;
 
-import net.pryzma.shader.pbr.texture.PBRType;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.SimpleTexture;
+import net.minecraft.client.renderer.texture.TextureContents;
+import net.minecraft.client.renderer.texture.TextureHandle;
+import net.minecraft.client.renderer.texture.TextureProvider2d;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.pryzma.shader.pbr.texture.PBRType;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 
-public class SimplePBRLoader implements PBRTextureLoader<SimpleTexture> {
+public class SimplePBRLoader implements PBRTextureLoader<Identifier> {
 	@Override
-	public void load(SimpleTexture texture, ResourceManager resourceManager, PBRTextureConsumer pbrTextureConsumer) {
-		Identifier location = texture.resourceId();
-
-		AbstractTexture normalTexture = createPBRTexture(location, resourceManager, PBRType.NORMAL);
-		AbstractTexture specularTexture = createPBRTexture(location, resourceManager, PBRType.SPECULAR);
+	public void load(Identifier location, ResourceManager resourceManager, PBRTextureConsumer pbrTextureConsumer) {
+		TextureHandle normalTexture = createPBRTexture(location, resourceManager, PBRType.NORMAL);
+		TextureHandle specularTexture = createPBRTexture(location, resourceManager, PBRType.SPECULAR);
 
 		if (normalTexture != null) {
 			pbrTextureConsumer.acceptNormalTexture(normalTexture);
@@ -26,17 +25,12 @@ public class SimplePBRLoader implements PBRTextureLoader<SimpleTexture> {
 	}
 
 	@Nullable
-	protected AbstractTexture createPBRTexture(Identifier imageLocation, ResourceManager resourceManager, PBRType pbrType) {
+	protected TextureHandle createPBRTexture(Identifier imageLocation, ResourceManager resourceManager, PBRType pbrType) {
 		Identifier pbrImageLocation = imageLocation.withPath(pbrType::appendSuffix);
-
-		SimpleTexture pbrTexture = new SimpleTexture(pbrImageLocation);
-		try {
-			var contents = pbrTexture.loadContents(resourceManager);
-			pbrTexture.apply(contents);
+		try (TextureContents contents = TextureProvider2d.INSTANCE.prepareState(resourceManager, pbrImageLocation)) {
+			return TextureProvider2d.INSTANCE.createTexture(contents, pbrImageLocation);
 		} catch (IOException e) {
 			return null;
 		}
-
-		return pbrTexture;
 	}
 }
