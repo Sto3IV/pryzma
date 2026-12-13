@@ -12,7 +12,7 @@ public class ShaderSynthesizer {
 		StringBuilder shader = new StringBuilder();
 		StringBuilder main = new StringBuilder();
 
-		shader.append("#version 150 core\n");
+		shader.append("#version 330 core\n");
 
 		// Vertex Position
 		shader.append("""
@@ -43,11 +43,14 @@ public class ShaderSynthesizer {
 					layout(std140) uniform ChunkSection {
 					    ivec3 ChunkPosition;
 					    float ChunkVisibility;
+					    ivec2 BufferStartOffsets;
 					};
 					""");
 			} else {
 				shader.append("in ivec3 ChunkPosition;\n");
+				shader.append("in ivec2 BufferStartOffsets;\n");
 			}
+			shader.append("uniform usamplerBuffer TerrainVertexBuffer;\n");
 		}
 		shader.append("""
 			layout(std140) uniform Globals {
@@ -60,7 +63,41 @@ public class ShaderSynthesizer {
 			    int UseRgss;
 			};
 			""");
-		shader.append("in vec3 Position;\n");
+		if (terrainMode == TerrainMode.NONE) {
+			shader.append("in vec3 Position;\n");
+		} else {
+			shader.append("""
+				vec3 Position;
+				vec4 Color;
+				vec2 UV0;
+				ivec2 UV2;
+				vec3 pryzma_unpackPos(int packed) {
+				    return vec3((packed & 0xFF) - 7, ((packed >> 8) & 0xFF) - 7, ((packed >> 16) & 0xFF) - 7) / 15.0;
+				}
+				vec4 pryzma_unpackUnorm(uint packed) {
+				    return vec4(packed & 0xFFu, (packed >> 8u) & 0xFFu, (packed >> 16u) & 0xFFu, (packed >> 24u) & 0xFFu) / 255.0;
+				}
+				void pryzma_decodeTerrain() {
+				    int faceID = gl_VertexID >> 2;
+				    int cornerID = gl_VertexID & 3;
+				    int startOffset = BufferStartOffsets.x + faceID * 2;
+				    uvec4 d1 = texelFetch(TerrainVertexBuffer, startOffset);
+				    uvec4 d2 = texelFetch(TerrainVertexBuffer, startOffset + 1);
+				    float brightness = float((d1.z >> (8u * uint(cornerID))) & 0xFFu) / 255.0;
+				    uint lightWord = ((cornerID >> 1) == 1) ? d2.x : d1.w;
+				    uint lightPair = (lightWord >> (16u * (uint(cornerID) & 1u))) & 0xFFFFu;
+				    UV2 = ivec2(int(lightPair & 0xFFu), int((lightPair >> 8u) & 0xFFu));
+				    int bakedCorner = BufferStartOffsets.y + int(d2.y) * 8 + cornerID * 2;
+				    vec4 bd1 = uintBitsToFloat(texelFetch(TerrainVertexBuffer, bakedCorner));
+				    uvec4 bd2 = texelFetch(TerrainVertexBuffer, bakedCorner + 1);
+				    Position = pryzma_unpackPos(int(d1.x)) + bd1.xyz;
+				    vec4 tint = pryzma_unpackUnorm(d1.y);
+				    Color = vec4(tint.yzw * brightness, tint.x) * pryzma_unpackUnorm(bd2.y);
+				    UV0 = vec2(bd1.w, uintBitsToFloat(bd2.x));
+				}
+				""");
+			main.append("    pryzma_decodeTerrain();\n");
+		}
 
 		if (terrainMode != TerrainMode.NONE) {
 			main.append("    vec3 ModelOffset = vec3(ChunkPosition - CameraBlockPos) + CameraOffset;\n");
@@ -116,7 +153,9 @@ public class ShaderSynthesizer {
 
 		// Vertex Normal
 		if (inputs.hasNormal() && inputs.hasColor()) {
-			shader.append("in vec4 Color;\n");
+			if (terrainMode == TerrainMode.NONE) {
+				shader.append("in vec4 Color;\n");
+			}
 
 			if (entityLighting) {
 				shader.append("""
@@ -144,7 +183,9 @@ public class ShaderSynthesizer {
 				main.append("    iris_vertexColor = Color * ColorModulator;\n");
 			}
 		} else if (inputs.hasColor()) {
-			shader.append("in vec4 Color;\n");
+			if (terrainMode == TerrainMode.NONE) {
+				shader.append("in vec4 Color;\n");
+			}
 
 			main.append("    iris_vertexColor = Color * ColorModulator;\n");
 		} else {
@@ -162,7 +203,9 @@ public class ShaderSynthesizer {
 
 		// Vertex Texture
 		if (inputs.hasTex()) {
-			shader.append("in vec2 UV0;\n");
+			if (terrainMode == TerrainMode.NONE) {
+				shader.append("in vec2 UV0;\n");
+			}
 			shader.append("out vec2 texCoord;\n");
 
 			main.append("    texCoord = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;\n");
@@ -179,7 +222,9 @@ public class ShaderSynthesizer {
 
 		// Vertex Light
 		if (inputs.hasLight()) {
-			shader.append("in ivec2 UV2;\n");
+			if (terrainMode == TerrainMode.NONE) {
+				shader.append("in ivec2 UV2;\n");
+			}
 			shader.append("out vec2 lightCoord;\n");
 
 			main.append("    lightCoord = clamp(vec2(UV2 + 8) / 256.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0));\n");
@@ -197,7 +242,7 @@ public class ShaderSynthesizer {
 		StringBuilder shader = new StringBuilder();
 		StringBuilder main = new StringBuilder();
 
-		shader.append("#version 150 core\n");
+		shader.append("#version 330 core\n");
 
 		shader.append("out vec4 fragColor;\n");
 		shader.append("uniform float AlphaTestValue;\n");

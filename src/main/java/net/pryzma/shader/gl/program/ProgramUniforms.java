@@ -1,7 +1,7 @@
 package net.pryzma.shader.gl.program;
 
+import net.pryzma.shader.gl.PrGl;
 import com.google.common.collect.ImmutableList;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import net.pryzma.shader.PryzmaShaders;
 import net.pryzma.shader.gl.ShaderRenderSystem;
 import net.pryzma.shader.gl.state.ValueUpdateNotifier;
@@ -291,7 +291,7 @@ public class ProgramUniforms {
 
 		@Override
 		public OptionalInt location(String name, UniformType type) {
-			int id = GlStateManager._glGetUniformLocation(program, name);
+			int id = PrGl._glGetUniformLocation(program, name);
 
 			if (id == -1) {
 				return OptionalInt.empty();
@@ -312,7 +312,7 @@ public class ProgramUniforms {
 		public ProgramUniforms buildUniforms() {
 			// Check for any unsupported uniforms and warn about them so that we can easily figure out what uniforms we
 			// need to add.
-			int activeUniforms = GlStateManager.glGetProgrami(program, GL20C.GL_ACTIVE_UNIFORMS);
+			int activeUniforms = PrGl.glGetProgrami(program, GL20C.GL_ACTIVE_UNIFORMS);
 			IntBuffer sizeBuf = BufferUtils.createIntBuffer(1);
 			IntBuffer typeBuf = BufferUtils.createIntBuffer(1);
 

@@ -27,7 +27,7 @@ public class MixinGui {
 	private Minecraft minecraft;
 
 	@WrapMethod(method = "extractRenderState")
-	public void pryzma$handleHudHidingScreens(GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker, Operation<Void> original) {
+	public void pryzma$handleHudHidingScreens(GuiGraphicsExtractor guiGraphics, Operation<Void> original) {
 		Screen screen = this.minecraft.gui.screen();
 
 		if (screen instanceof HudHideable) {
@@ -36,7 +36,7 @@ public class MixinGui {
 
 		GLDebug.pushGroup(1000, "GUI");
 
-		original.call(guiGraphics, deltaTracker);
+		original.call(guiGraphics);
 
 		GLDebug.popGroup();
 	}

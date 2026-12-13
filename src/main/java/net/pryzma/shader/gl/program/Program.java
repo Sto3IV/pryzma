@@ -1,6 +1,6 @@
 package net.pryzma.shader.gl.program;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import net.pryzma.shader.gl.PrGl;
 import net.pryzma.shader.gl.GlResource;
 import net.pryzma.shader.gl.ShaderRenderSystem;
 import net.pryzma.shader.gl.buffer.ShaderStorageBufferHolder;
@@ -21,12 +21,12 @@ public final class Program extends GlResource {
 	public static void unbind() {
 		ProgramUniforms.clearActiveUniforms();
 		ProgramSamplers.clearActiveSamplers();
-		GlStateManager._glUseProgram(0);
+		PrGl._glUseProgram(0);
 	}
 
 	public void use() {
 		ShaderRenderSystem.flushPendingMemoryBarrier();
-		GlStateManager._glUseProgram(getGlId());
+		PrGl._glUseProgram(getGlId());
 
 		uniforms.update();
 		samplers.update();
@@ -37,7 +37,7 @@ public final class Program extends GlResource {
 	}
 
 	public void destroyInternal() {
-		GlStateManager.glDeleteProgram(getGlId());
+		PrGl.glDeleteProgram(getGlId());
 	}
 
 	/**

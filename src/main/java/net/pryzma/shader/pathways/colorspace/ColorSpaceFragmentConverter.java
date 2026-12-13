@@ -1,7 +1,7 @@
 package net.pryzma.shader.pathways.colorspace;
 
+import net.pryzma.shader.gl.PrGl;
 import com.google.common.collect.ImmutableSet;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import net.pryzma.shader.gl.ShaderRenderSystem;
 import net.pryzma.shader.gl.framebuffer.GlFramebuffer;
 import net.pryzma.shader.gl.program.Program;
@@ -41,7 +41,7 @@ public class ColorSpaceFragmentConverter implements ColorSpaceConverter {
 			program = null;
 			framebuffer.destroy();
 			framebuffer = null;
-			GlStateManager._deleteTexture(swapTexture);
+			PrGl._deleteTexture(swapTexture);
 			swapTexture = 0;
 		}
 
@@ -71,7 +71,7 @@ public class ColorSpaceFragmentConverter implements ColorSpaceConverter {
 		builder.uniformMatrix(UniformUpdateFrequency.ONCE, "projection", () -> new Matrix4f(2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, -1, -1, 0, 1));
 		builder.addDynamicSampler(() -> target, "readImage");
 
-		swapTexture = GlStateManager._genTexture();
+		swapTexture = PrGl._genTexture();
 		ShaderRenderSystem.texImage2D(swapTexture, GL30C.GL_TEXTURE_2D, 0, GL30C.GL_RGBA8, width, height, 0, GL30C.GL_RGBA, GL30C.GL_UNSIGNED_BYTE, null);
 
 		this.framebuffer = new GlFramebuffer();

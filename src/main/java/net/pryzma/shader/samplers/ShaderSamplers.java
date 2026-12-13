@@ -16,7 +16,7 @@ import net.pryzma.shader.shaderpack.properties.PackShadowDirectives;
 import net.pryzma.shader.shadows.ShadowRenderTargets;
 import net.pryzma.shader.targets.RenderTarget;
 import net.pryzma.shader.targets.RenderTargets;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 
 import java.util.Set;
 import java.util.function.IntSupplier;
@@ -191,7 +191,7 @@ public class ShaderSamplers {
 		return samplers.hasSampler("normals") || samplers.hasSampler("specular");
 	}
 
-	public static void addLevelSamplers(SamplerHolder samplers, WorldRenderingPipeline pipeline, AbstractTexture whitePixel, boolean hasTexture, boolean hasLightmap, boolean hasOverlay) {
+	public static void addLevelSamplers(SamplerHolder samplers, WorldRenderingPipeline pipeline, TextureHandle whitePixel, boolean hasTexture, boolean hasLightmap, boolean hasOverlay) {
 		if (hasTexture) {
 			samplers.addExternalSampler(ALBEDO_TEXTURE_UNIT, "tex", "texture", "gtexture");
 		} else {

@@ -20,22 +20,17 @@ import java.nio.ByteBuffer;
 @Mixin(GlStateManager.class)
 public class MixinGlStateManager {
 	@Shadow
-	private static int activeTexture;
+	public int activeTexture;
 
 	@Inject(method = "_bindTexture(I)V", at = @At("HEAD"), remap = false)
-	private static void pryzma$resyncDesyncedTexture(int texture, CallbackInfo ci) {
-		if (ShaderRenderSystem.consumeDesyncedTextureUnit(activeTexture)) {
+	private void pryzma$resyncDesyncedTexture(int texture, CallbackInfo ci) {
+		if (ShaderRenderSystem.consumeDesyncedTextureUnit(this.activeTexture)) {
 			GL33C.glBindTexture(GL11C.GL_TEXTURE_2D, texture);
 		}
 	}
-	@Inject(method = "_texImage2D(IIIIIIIILjava/nio/ByteBuffer;)V", at = @At("TAIL"), remap = false)
-	private static void pryzma$onTexImage2D(int target, int level, int internalformat, int width, int height, int border,
-										  int format, int type, @Nullable ByteBuffer pixels, CallbackInfo ci) {
-		TextureInfoCache.INSTANCE.onTexImage2D(target, level, internalformat, width, height, border, format, type, pixels);
-	}
 
 	@Inject(method = "_deleteTexture(I)V", at = @At("TAIL"), remap = false)
-	private static void pryzma$onDeleteTexture(int id, CallbackInfo ci) {
+	private void pryzma$onDeleteTexture(int id, CallbackInfo ci) {
 		pryzma$onDeleteTexture(id);
 	}
 

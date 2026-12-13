@@ -1,7 +1,8 @@
 package net.pryzma.shader.pipeline.programs;
 
+import net.pryzma.shader.gl.PrGl;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMaps;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
@@ -9,6 +10,7 @@ import net.minecraft.client.renderer.BindGroupLayouts;
 import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL31C;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +37,7 @@ public final class PrBindings {
 	}
 
 	private static final class CanonicalHolder {
-		static final List<BindGroupLayout.UniformDescription> UNIFORMS;
+		static final List<CompiledRenderPipeline.CreateInfo.Uniform> UNIFORMS;
 		static final Object2IntMap<String> INDICES;
 
 		static {
@@ -49,14 +51,23 @@ public final class PrBindings {
 			addLayout(merged, BindGroupLayouts.GLOBALS);
 			addLayout(merged, BindGroupLayouts.FOG);
 			addLayout(merged, BindGroupLayouts.LIGHTING);
+			addLayout(merged, BindGroupLayouts.SKY_OCCLUDER_INFO);
+			addLayout(merged, BindGroupLayouts.SKY_SAMPLER);
+			addLayout(merged, BindGroupLayouts.CLOUDS_SAMPLER);
+			addLayout(merged, BindGroupLayouts.WATER_MASK_SAMPLER);
+			addLayout(merged, BindGroupLayouts.GLINT_SAMPLER);
+			addLayout(merged, BindGroupLayouts.DISSOLVE_MASK_SAMPLER);
 
-			List<BindGroupLayout.UniformDescription> list = List.copyOf(merged.values());
-			Object2IntOpenHashMap<String> indices = new Object2IntOpenHashMap<>(list.size());
+			List<CompiledRenderPipeline.CreateInfo.Uniform> list = new ArrayList<>(merged.size());
+			Object2IntOpenHashMap<String> indices = new Object2IntOpenHashMap<>(merged.size());
 			indices.defaultReturnValue(-1);
-			for (int i = 0; i < list.size(); i++) {
-				indices.put(list.get(i).name(), i);
+			int binding = 0;
+			for (BindGroupLayout.UniformDescription desc : merged.values()) {
+				list.add(new CompiledRenderPipeline.CreateInfo.Uniform(desc.name(), -1, binding, desc.type(), desc.gpuFormat()));
+				indices.put(desc.name(), binding);
+				binding++;
 			}
-			UNIFORMS = list;
+			UNIFORMS = List.copyOf(list);
 			INDICES = Object2IntMaps.unmodifiable(indices);
 		}
 
@@ -67,7 +78,7 @@ public final class PrBindings {
 		}
 	}
 
-	public static List<BindGroupLayout.UniformDescription> canonicalUniforms() {
+	public static List<CompiledRenderPipeline.CreateInfo.Uniform> canonicalUniforms() {
 		return CanonicalHolder.UNIFORMS;
 	}
 
@@ -91,14 +102,14 @@ public final class PrBindings {
 		bindUniformBlocks(program, SODIUM_GLOBALS, "u_Globals");
 
 		int previousProgram = GL20C.glGetInteger(GL20C.GL_CURRENT_PROGRAM);
-		GlStateManager._glUseProgram(program);
+		PrGl._glUseProgram(program);
 		try {
 			bindSamplers(program, ALBEDO_TEXTURE, "tex", "texture", "gtexture", "u_MainSampler", "Sampler0", "u_BlockTex");
 			bindSamplers(program, OVERLAY_TEXTURE, "iris_overlay", "Sampler1");
 			bindSamplers(program, LIGHTMAP_TEXTURE, "lightmap", "Sampler2", "u_LightTex");
-			bindSamplers(program, AUX_TEXTURE, "CloudFaces", "u_SectionTimeInfo");
+			bindSamplers(program, AUX_TEXTURE, "CloudFaces", "u_SectionTimeInfo", "TerrainVertexBuffer");
 		} finally {
-			GlStateManager._glUseProgram(previousProgram);
+			PrGl._glUseProgram(previousProgram);
 		}
 	}
 
@@ -113,9 +124,9 @@ public final class PrBindings {
 
 	private static void bindSamplers(int program, int binding, String... names) {
 		for (String name : names) {
-			int location = GlStateManager._glGetUniformLocation(program, name);
+			int location = PrGl._glGetUniformLocation(program, name);
 			if (location >= 0) {
-				GlStateManager._glUniform1i(location, binding);
+				PrGl._glUniform1i(location, binding);
 			}
 		}
 	}

@@ -1,7 +1,7 @@
 package net.pryzma.shader.gl.program;
 
+import net.pryzma.shader.gl.PrGl;
 import com.google.common.collect.ImmutableList;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.pryzma.shader.gl.image.ImageBinding;
 import net.pryzma.shader.gl.image.ImageHolder;
@@ -61,12 +61,12 @@ public class ProgramImages {
 
 		@Override
 		public boolean hasImage(String name) {
-			return GlStateManager._glGetUniformLocation(program, name) != -1;
+			return PrGl._glGetUniformLocation(program, name) != -1;
 		}
 
 		@Override
 		public void addTextureImage(IntSupplier textureID, InternalTextureFormat internalFormat, String name) {
-			int location = GlStateManager._glGetUniformLocation(program, name);
+			int location = PrGl._glGetUniformLocation(program, name);
 
 			if (location == -1) {
 				return;

@@ -1,13 +1,16 @@
 package net.pryzma.shader.pbr;
 
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.backend.opengl.GlTexture;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.pryzma.shader.PryzmaShaders;
 import net.pryzma.shader.gl.ShaderRenderSystem;
 import net.pryzma.shader.gl.state.StateUpdateNotifiers;
 import net.pryzma.shader.gl.texture.TextureType;
+import net.pryzma.shader.pbr.texture.PBRAtlasTexture;
 import net.pryzma.shader.pipeline.WorldRenderingPipeline;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import org.jetbrains.annotations.Nullable;
 
 public class TextureTracker {
@@ -19,7 +22,7 @@ public class TextureTracker {
 		StateUpdateNotifiers.bindTextureNotifier = listener -> bindTextureListener = listener;
 	}
 
-	private final Int2ObjectMap<AbstractTexture> textures = new Int2ObjectOpenHashMap<>();
+	private final Int2ObjectMap<Object> textures = new Int2ObjectOpenHashMap<>();
 	private final int[] shaderTextures = new int[16];
 
 	private boolean lockBindCallback;
@@ -27,26 +30,39 @@ public class TextureTracker {
 	private TextureTracker() {
 	}
 
-	public static int getTextureId(AbstractTexture texture) {
+	public static int getTextureId(Object texture) {
 		if (texture == null) {
 			return 0;
 		}
-		if (texture.getTexture() instanceof com.mojang.renderpearl.backend.opengl.GlTexture glTex) {
+		if (texture instanceof PBRAtlasTexture pbrAtlas) {
+			return pbrAtlas.getId();
+		}
+		if (texture instanceof GlTexture glTex) {
 			return glTex.glId();
 		}
+		if (texture instanceof TextureHandle handle) {
+			var view = handle.textureView();
+			if (view != null && view.texture() instanceof GlTexture glTex) {
+				return glTex.glId();
+			}
+		}
 		return 0;
+	}
+
+	public static int getTextureId(GpuTexture texture) {
+		return texture instanceof GlTexture glTex ? glTex.glId() : 0;
 	}
 
 	public int getShaderTexture(int unit) {
 		return unit >= 0 && unit < shaderTextures.length ? shaderTextures[unit] : 0;
 	}
 
-	public void trackTexture(int id, AbstractTexture texture) {
+	public void trackTexture(int id, Object texture) {
 		textures.put(id, texture);
 	}
 
 	@Nullable
-	public AbstractTexture getTexture(int id) {
+	public Object getTexture(int id) {
 		return textures.get(id);
 	}
 

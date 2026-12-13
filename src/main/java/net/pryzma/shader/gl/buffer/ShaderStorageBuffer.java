@@ -1,5 +1,6 @@
 package net.pryzma.shader.gl.buffer;
 
+import net.pryzma.shader.gl.PrGl;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import net.pryzma.shader.gl.GLDebug;
 import net.pryzma.shader.gl.ShaderRenderSystem;
@@ -53,8 +54,8 @@ public class ShaderStorageBuffer {
 		if (!info.relative()) return;
 
 		ShaderRenderSystem.deleteBuffers(id);
-		int newId = GlStateManager._glGenBuffers();
-		GlStateManager._glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, newId);
+		int newId = PrGl._glGenBuffers();
+		PrGl._glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, newId);
 
 		// Calculation time
 		long newWidth = (long) (width * info.scaleX());
@@ -71,7 +72,7 @@ public class ShaderStorageBuffer {
 	}
 
 	public void createStatic() {
-		GlStateManager._glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, getId());
+		PrGl._glBindBuffer(GL43C.GL_SHADER_STORAGE_BUFFER, getId());
 		ShaderRenderSystem.bufferStorage(GL43C.GL_SHADER_STORAGE_BUFFER, info.size(), content == null ? 0 : GL46C.GL_DYNAMIC_STORAGE_BIT);
 		if (content != null) {
 			GL46C.glBufferSubData(GL43C.GL_SHADER_STORAGE_BUFFER, 0, content);

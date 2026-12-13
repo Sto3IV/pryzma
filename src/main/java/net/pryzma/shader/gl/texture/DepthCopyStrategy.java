@@ -1,7 +1,7 @@
 package net.pryzma.shader.gl.texture;
 
+import net.pryzma.shader.gl.PrGl;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import net.pryzma.shader.gl.ShaderRenderSystem;
 import net.pryzma.shader.gl.framebuffer.GlFramebuffer;
 import org.lwjgl.opengl.GL;
@@ -74,7 +74,7 @@ public interface DepthCopyStrategy {
 				// height
 				height);
 
-			GlStateManager._bindTexture(previousTexture);
+			PrGl._bindTexture(previousTexture);
 		}
 	}
 

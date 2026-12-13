@@ -26,10 +26,7 @@ public class MixinBiomeAmbientSoundsHandler implements BiomeAmbienceInterface {
 	private float constantMoodiness;
 
 	@SuppressWarnings("UnresolvedMixinReference")
-	@Inject(method = {
-		"method_26271",
-		"lambda$tick$1"
-	}, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getBrightness(Lnet/minecraft/world/level/LightLayer;Lnet/minecraft/core/BlockPos;)I", ordinal = 0), require = 1)
+	@Inject(method = "lambda$tick$1", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getBrightness(Lnet/minecraft/world/level/LightLayer;Lnet/minecraft/core/BlockPos;)I", ordinal = 0), require = 1)
 	private void calculateConstantMoodiness(net.minecraft.world.level.Level level, AmbientMoodSettings ambientMoodSettings, CallbackInfo ci, @Local BlockPos blockPos) {
 		int j = level.getBrightness(LightLayer.SKY, blockPos);
 		if (j > 0) {
@@ -38,7 +35,7 @@ public class MixinBiomeAmbientSoundsHandler implements BiomeAmbienceInterface {
 			this.constantMoodiness -= (float) (level.getBrightness(LightLayer.BLOCK, blockPos) - 1) / (float) ambientMoodSettings.tickDelay();
 		}
 
-		this.constantMoodiness = Mth.clamp(constantMoodiness, 0.0f, 1.0f);
+		this.constantMoodiness = Math.clamp(constantMoodiness, 0.0f, 1.0f);
 	}
 
 	@Override

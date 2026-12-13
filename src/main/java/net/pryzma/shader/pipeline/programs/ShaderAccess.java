@@ -1,7 +1,7 @@
 package net.pryzma.shader.pipeline.programs;
 
 import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.renderpearl.backend.opengl.GlProgram;
 import net.pryzma.shader.PryzmaShaders;
 import net.pryzma.shader.pipeline.ShaderRenderingPipeline;

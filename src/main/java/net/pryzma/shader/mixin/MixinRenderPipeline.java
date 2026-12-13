@@ -2,9 +2,9 @@ package net.pryzma.shader.mixin;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
-import net.minecraft.client.renderer.RenderPipelines;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.pryzma.shader.PryzmaShaders;
 import net.pryzma.shader.vertices.ImmediateState;
 import net.pryzma.shader.vertices.ShaderVertexFormats;
@@ -43,7 +43,7 @@ public class MixinRenderPipeline {
 				cir.setReturnValue(ShaderVertexFormats.TERRAIN);
 			} else if (Objects.equals(vf, DefaultVertexFormat.POSITION_TEX_LIGHTMAP_COLOR)) {
 				cir.setReturnValue(ShaderVertexFormats.GLYPH);
-			} else if (Objects.equals(vf, DefaultVertexFormat.POSITION_TEX_COLOR) && self == RenderPipelines.TEXT_SEE_THROUGH) {
+			} else if (Objects.equals(vf, DefaultVertexFormat.POSITION_TEX_COLOR) && self.getLocation().getPath().contains("see_through")) {
 				cir.setReturnValue(ShaderVertexFormats.GLYPH);
 			} else if (Objects.equals(vf, DefaultVertexFormat.ENTITY)) {
 				cir.setReturnValue(ShaderVertexFormats.ENTITY);
@@ -66,7 +66,7 @@ public class MixinRenderPipeline {
 				cir.setReturnValue(pryzma$replaceSlot0Cached(list, ShaderVertexFormats.TERRAIN));
 			} else if (Objects.equals(vf, DefaultVertexFormat.POSITION_TEX_LIGHTMAP_COLOR)) {
 				cir.setReturnValue(pryzma$replaceSlot0Cached(list, ShaderVertexFormats.GLYPH));
-			} else if (Objects.equals(vf, DefaultVertexFormat.POSITION_TEX_COLOR) && self == RenderPipelines.TEXT_SEE_THROUGH) {
+			} else if (Objects.equals(vf, DefaultVertexFormat.POSITION_TEX_COLOR) && self.getLocation().getPath().contains("see_through")) {
 				cir.setReturnValue(pryzma$replaceSlot0Cached(list, ShaderVertexFormats.GLYPH));
 			} else if (Objects.equals(vf, DefaultVertexFormat.ENTITY)) {
 				cir.setReturnValue(pryzma$replaceSlot0Cached(list, ShaderVertexFormats.ENTITY));

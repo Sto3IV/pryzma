@@ -69,7 +69,7 @@ public class PryzmaShaders {
 	public static final ShaderLogging logger = new ShaderLogging(MODNAME);
 	private static final Map<String, String> shaderPackOptionQueue = new HashMap<>();
 	// Change this for snapshots!
-	private static final String backupVersionNumber = "1.21";
+	private static final String backupVersionNumber = "26.4";
 	public static NamespacedId lastDimension = null;
 	public static boolean testing = false;
 	private static Path shaderpacksDirectory;
@@ -118,6 +118,12 @@ public class PryzmaShaders {
 		setDebug(shaderConfig.areDebugOptionsEnabled());
 	}
 
+	public static void onNonOpenGlBackend(String backendName) {
+		logger.warn("Graphics backend '{}' is active; PryzmaShaders requires OpenGL. "
+			+ "Switch Graphics API to OpenGL in Video Settings -> Other and restart to enable shaderpacks.", backendName);
+		setShadersDisabled();
+	}
+
 	/**
 	 * Called when the title screen is initialized for the first time.
 	 */
@@ -142,6 +148,12 @@ public class PryzmaShaders {
 		}
 
 		if (reloadKeybind.consumeClick()) {
+			if (!net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+				if (minecraft.player != null) {
+					minecraft.player.sendSystemMessage(Component.literal("Pryzma Shaders require OpenGL. Switch Graphics API to OpenGL in Video Settings -> Other and restart.").withStyle(ChatFormatting.YELLOW));
+				}
+				return;
+			}
 			try {
 				reload();
 
@@ -157,6 +169,12 @@ public class PryzmaShaders {
 				}
 			}
 		} else if (toggleShadersKeybind.consumeClick()) {
+			if (!net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+				if (minecraft.player != null) {
+					minecraft.player.sendSystemMessage(Component.literal("Pryzma Shaders require OpenGL. Switch Graphics API to OpenGL in Video Settings -> Other and restart.").withStyle(ChatFormatting.YELLOW));
+				}
+				return;
+			}
 			try {
 				toggleShaders(minecraft, !shaderConfig.areShadersEnabled());
 			} catch (Exception e) {
@@ -169,6 +187,12 @@ public class PryzmaShaders {
 				fallback = true;
 			}
 		} else if (shaderpackScreenKeybind.consumeClick()) {
+			if (!net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+				if (minecraft.player != null) {
+					minecraft.player.sendSystemMessage(Component.literal("Pryzma Shaders require OpenGL. Switch Graphics API to OpenGL in Video Settings -> Other and restart.").withStyle(ChatFormatting.YELLOW));
+				}
+				return;
+			}
 			minecraft.gui.setScreen(new ShaderPackScreen(null));
 		} else if (wireframeKeybind.consumeClick()) {
 			if (shaderConfig.areDebugOptionsEnabled() && minecraft.player != null && !Minecraft.getInstance().isLocalServer()) {
@@ -192,6 +216,10 @@ public class PryzmaShaders {
 	}
 
 	public static void loadShaderpack() {
+		if (!net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+			setShadersDisabled();
+			return;
+		}
 		if (shaderConfig == null) {
 			if (!initialized) {
 				throw new IllegalStateException("PryzmaShaders::loadShaderpack was called, but PryzmaShaders::onInitializeClient wasn't" +
@@ -384,6 +412,9 @@ public class PryzmaShaders {
 			PryzmaShaders.logger.fatal("Failed to save config!", e);
 		}
 
+		if (!net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+			return;
+		}
 		int success;
 		if (enable) {
 			success = GLDebug.setupDebugMessageCallback();

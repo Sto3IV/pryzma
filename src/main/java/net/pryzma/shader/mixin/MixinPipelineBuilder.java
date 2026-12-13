@@ -2,7 +2,7 @@ package net.pryzma.shader.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
-import com.mojang.renderpearl.frontend.shaders.PipelineBuilder;
+import com.mojang.blaze3d.pipeline.PipelineBuilder;
 import net.pryzma.shader.vertices.ImmediateState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

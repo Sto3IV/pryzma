@@ -24,7 +24,7 @@ import java.util.Stack;
 import java.util.function.Consumer;
 
 public final class GLDebug {
-	private static DebugState debugState;
+	private static DebugState debugState = new UnsupportedDebugState();
 
 	/**
 	 * Sets up debug callbacks
@@ -77,6 +77,9 @@ public final class GLDebug {
 	}
 
 	public static int setupDebugMessageCallback(PrintStream stream) {
+		if (!PrGl.isOpenGlActive()) {
+			return 0;
+		}
 		GLCapabilities caps = GL.getCapabilities();
 		GL46C.glEnable(GL46C.GL_DEBUG_OUTPUT_SYNCHRONOUS);
 		if (caps.OpenGL43) {
@@ -163,6 +166,9 @@ public final class GLDebug {
 	}
 
 	public static int disableDebugMessages() {
+		if (!PrGl.isOpenGlActive()) {
+			return 0;
+		}
 		GLCapabilities caps = GL.getCapabilities();
 		if (caps.OpenGL43) {
 			GL43C.glDebugMessageCallback(null, 0L);
@@ -303,7 +309,7 @@ public final class GLDebug {
 	}
 
 	public static void reloadDebugState() {
-		if (PryzmaShaders.getShaderConfig().areDebugOptionsEnabled() && (GL.getCapabilities().GL_KHR_debug || GL.getCapabilities().OpenGL43)) {
+		if (PrGl.isOpenGlActive() && PryzmaShaders.getShaderConfig().areDebugOptionsEnabled() && (GL.getCapabilities().GL_KHR_debug || GL.getCapabilities().OpenGL43)) {
 			debugState = new KHRDebugState();
 		} else {
 			debugState = new UnsupportedDebugState();

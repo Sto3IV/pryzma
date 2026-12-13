@@ -1,9 +1,9 @@
 package net.pryzma.shader.mixin.vertices;
 
+import net.pryzma.shader.gl.PrGl;
 import com.google.common.collect.ImmutableSet;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
-import com.mojang.renderpearl.api.vertex.VertexFormatElement;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormatElement;
 import net.pryzma.shader.pipeline.programs.VertexFormatExtension;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -28,7 +28,7 @@ public abstract class MixinVertexFormat implements VertexFormatExtension {
 
 		for (VertexFormatElement x : this.getElements()) {
 			var string = x.name();
-			GlStateManager._glBindAttribLocation(i, j, ATTRIBUTE_LIST.contains(string) && !isFallback ? "iris_" + string : string);
+			PrGl._glBindAttribLocation(i, j, ATTRIBUTE_LIST.contains(string) && !isFallback ? "iris_" + string : string);
 			j++;
 		}
 	}

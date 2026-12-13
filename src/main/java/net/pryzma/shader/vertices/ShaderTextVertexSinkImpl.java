@@ -1,6 +1,6 @@
 package net.pryzma.shader.vertices;
 
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.pryzma.shader.api.v0.ShaderTextVertexSink;
 import net.pryzma.shader.uniforms.CapturedRenderingState;
 import net.pryzma.shader.vertices.views.QuadView;

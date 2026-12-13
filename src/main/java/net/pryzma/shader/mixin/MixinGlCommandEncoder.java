@@ -1,6 +1,7 @@
 package net.pryzma.shader.mixin;
 
-import com.mojang.blaze3d.systems.ScissorState;
+import net.pryzma.shader.gl.PrGl;
+import com.mojang.renderpearl.util.ScissorState;
 import com.mojang.renderpearl.backend.opengl.GlCommandEncoder;
 import com.mojang.renderpearl.backend.opengl.GlRenderPass;
 import com.mojang.renderpearl.backend.opengl.GlRenderPipeline;
@@ -44,23 +45,23 @@ public class MixinGlCommandEncoder {
 	@Unique
 	private final List<PrProgram> programsToClear = new ArrayList<>();
 
-	@Redirect(method = "createRenderPass", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;_viewport(IIII)V"))
+	@Redirect(method = "createRenderPass", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL33C;glViewport(IIII)V"))
 	private void pryzma$changeViewport(int i, int j, int k, int l) {
 		if (!ShadowRenderingState.areShadowsCurrentlyBeingRendered()) {
-			GlStateManager._viewport(i, j, k, l);
+			PrGl._viewport(i, j, k, l);
 		}
 	}
 
-	@Redirect(method = "createRenderPass", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;_scissorBox(IIII)V"))
+	@Redirect(method = "createRenderPass", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL33C;glScissor(IIII)V"))
 	private void pryzma$changeScissorBox(int i, int j, int k, int l) {
 		if (ShadowRenderingState.areShadowsCurrentlyBeingRendered()) {
-			GlStateManager._scissorBox(0, 0, ShadowRenderer.RESOLUTION, ShadowRenderer.RESOLUTION);
+			PrGl._scissorBox(0, 0, ShadowRenderer.RESOLUTION, ShadowRenderer.RESOLUTION);
 		} else {
-			GlStateManager._scissorBox(i, j, k, l);
+			PrGl._scissorBox(i, j, k, l);
 		}
 	}
 
-	@Redirect(method = "createRenderPass", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/ScissorState;enable(IIII)V"))
+	@Redirect(method = "createRenderPass", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/util/ScissorState;enable(IIII)V"))
 	private void pryzma$changeScissorState(ScissorState instance, int x, int y, int width, int height) {
 		if (ShadowRenderingState.areShadowsCurrentlyBeingRendered()) {
 			instance.enable(0, 0, ShadowRenderer.RESOLUTION, ShadowRenderer.RESOLUTION);
@@ -69,16 +70,16 @@ public class MixinGlCommandEncoder {
 		}
 	}
 
-	@Redirect(method = "createRenderPass", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;_glBindFramebuffer(II)V"))
-	private void pryzma$changeFramebuffer(int i, int j) {
+	@Redirect(method = {"createRenderPass", "beginSubpass"}, at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;_glBindFramebuffer(II)V"))
+	private void pryzma$changeFramebuffer(GlStateManager stateManager, int i, int j) {
 		if (ShadowRenderingState.areShadowsCurrentlyBeingRendered() || ImmediateState.safeToMultiply) {
 			this.tempFBO = j;
 		} else {
-			GlStateManager._glBindFramebuffer(i, j);
+			stateManager._glBindFramebuffer(i, j);
 		}
 	}
 
-	@Redirect(method = "createRenderPass", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL33C;glDrawBuffers([I)V"))
+	@Redirect(method = "beginSubpass", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL33C;glDrawBuffers([I)V"))
 	private void pryzma$changeDrawBuffers(int[] buffers) {
 		if (!ShadowRenderingState.areShadowsCurrentlyBeingRendered() && !ImmediateState.safeToMultiply) {
 			GL33C.glDrawBuffers(buffers);
@@ -90,7 +91,7 @@ public class MixinGlCommandEncoder {
 		DepthColorStorage.unlockDepthColor();
 
 		if (ImmediateState.safeToMultiply && !(glRenderPass.pipeline.program() instanceof ExtendedShader)) {
-			GlStateManager._glBindFramebuffer(GL46C.GL_FRAMEBUFFER, tempFBO);
+			PrGl._glBindFramebuffer(GL46C.GL_FRAMEBUFFER, tempFBO);
 		}
 
 		if (((RenderPassInterface) glRenderPass).pryzma$getCustomPass() != null) {
@@ -103,17 +104,17 @@ public class MixinGlCommandEncoder {
 			((RenderPassInterface) glRenderPass).pryzma$getCustomPass().setupState();
 
 			if (glRenderPass.isScissorEnabled()) {
-				GlStateManager._enableScissorTest();
-				GlStateManager._scissorBox(glRenderPass.getScissorX(), glRenderPass.getScissorY(), glRenderPass.getScissorWidth(), glRenderPass.getScissorHeight());
+				PrGl._enableScissorTest();
+				PrGl._scissorBox(glRenderPass.getScissorX(), glRenderPass.getScissorY(), glRenderPass.getScissorWidth(), glRenderPass.getScissorHeight());
 			} else {
-				GlStateManager._disableScissorTest();
+				PrGl._disableScissorTest();
 			}
 
-			GlStateManager._disableDepthTest();
-			GlStateManager._depthMask(false);
-			GlStateManager._disablePolygonOffset();
-			GlStateManager._disableCull();
-			GlStateManager._colorMask(15);
+			PrGl._disableDepthTest();
+			PrGl._depthMask(false);
+			PrGl._disablePolygonOffset();
+			PrGl._disableCull();
+			PrGl._colorMask(15);
 		}
 		// Celian: Can we stop nuking GlCommandEncoder.lastPipeline on every consecutive terrain draw?
 		// Ranni: Only if you remember to refresh inverse ModelView/Proj matrices before returning, otherwise half the world forgets how to project shadows.
@@ -174,19 +175,19 @@ public class MixinGlCommandEncoder {
 	}
 
 	@Inject(
-		method = "copyTextureToBuffer(Lcom/mojang/renderpearl/api/textures/GpuTexture;Lcom/mojang/renderpearl/api/buffers/GpuBuffer;JLjava/lang/Runnable;IIIII)V",
-		at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/backend/opengl/GlStateManager;_readPixels(IIIIIIJ)V")
+		method = "copyTextureToBuffer(Lcom/mojang/renderpearl/api/textures/GpuTexture;Lcom/mojang/renderpearl/api/buffers/GpuBuffer;JIIIII)V",
+		at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL33C;glReadPixels(IIIIIIJ)V")
 	)
 	private void pryzma$ensureReadBufferBeforeCopy(
 		com.mojang.renderpearl.api.textures.GpuTexture source,
 		com.mojang.renderpearl.api.buffers.GpuBuffer destination,
-		long offset, Runnable callback, int mipLevel, int x, int y, int width, int height,
+		long offset, int mipLevel, int x, int y, int width, int height,
 		CallbackInfo ci
 	) {
-		// Vanilla 26.3 sets GL_READ_BUFFER to GL_NONE on its shared readFbo for depth copies (e.g. Distant Horizons)
+		// Vanilla sets GL_READ_BUFFER to GL_NONE on its shared readFbo for depth copies (e.g. Distant Horizons)
 		// and never restores GL_COLOR_ATTACHMENT0 for subsequent color copies (e.g. F2 screenshots).
 		if (!source.getFormat().hasDepthAspect()) {
-			GlStateManager._glReadBuffer(org.lwjgl.opengl.GL30C.GL_COLOR_ATTACHMENT0);
+			PrGl._glReadBuffer(org.lwjgl.opengl.GL30C.GL_COLOR_ATTACHMENT0);
 		}
 	}
 }

@@ -2,9 +2,9 @@
 
 package net.pryzma.shader.gl.shader;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import net.pryzma.shader.gl.GLDebug;
 import net.pryzma.shader.gl.GlResource;
+import net.pryzma.shader.gl.PrGl;
 import net.pryzma.shader.gl.ShaderRenderSystem;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -28,9 +28,9 @@ public class GlShader extends GlResource {
 	}
 
 	private static int createShader(ShaderType type, String name, String src) {
-		int handle = GlStateManager.glCreateShader(type.id);
+		int handle = PrGl.glCreateShader(type.id);
 		ShaderWorkarounds.safeShaderSource(handle, src);
-		GlStateManager.glCompileShader(handle);
+		PrGl.glCompileShader(handle);
 
 		GLDebug.nameObject(KHRDebug.GL_SHADER, handle, name + "(" + type.name().toLowerCase(Locale.ROOT) + ")");
 
@@ -40,7 +40,7 @@ public class GlShader extends GlResource {
 			LOGGER.warn("Shader compilation log for " + name + ": " + log);
 		}
 
-		int result = GlStateManager.glGetShaderi(handle, GL20C.GL_COMPILE_STATUS);
+		int result = PrGl.glGetShaderi(handle, GL20C.GL_COMPILE_STATUS);
 
 		if (result != GL20C.GL_TRUE) {
 			throw new ShaderCompileException(name, log);
@@ -59,6 +59,6 @@ public class GlShader extends GlResource {
 
 	@Override
 	protected void destroyInternal() {
-		GlStateManager.glDeleteShader(this.getGlId());
+		PrGl.glDeleteShader(this.getGlId());
 	}
 }

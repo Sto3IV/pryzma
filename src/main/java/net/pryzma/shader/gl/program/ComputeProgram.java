@@ -1,6 +1,6 @@
 package net.pryzma.shader.gl.program;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import net.pryzma.shader.gl.PrGl;
 import org.lwjgl.opengl.GL20C;
 import net.pryzma.shader.PryzmaShaders;
 import net.pryzma.shader.gl.GlResource;
@@ -65,7 +65,7 @@ public final class ComputeProgram extends GlResource {
 	}
 
 	public void use() {
-		GlStateManager._glUseProgram(getGlId());
+		PrGl._glUseProgram(getGlId());
 
 		uniforms.update();
 		samplers.update();
@@ -87,7 +87,7 @@ public final class ComputeProgram extends GlResource {
 	}
 
 	public void destroyInternal() {
-		GlStateManager.glDeleteProgram(getGlId());
+		PrGl.glDeleteProgram(getGlId());
 	}
 
 	/**

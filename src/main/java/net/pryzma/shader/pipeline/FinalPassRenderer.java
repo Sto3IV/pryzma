@@ -1,8 +1,8 @@
 package net.pryzma.shader.pipeline;
 
+import net.pryzma.shader.gl.PrGl;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.renderpearl.backend.opengl.GlTexture;
 import com.mojang.blaze3d.systems.RenderSystem;
 import it.unimi.dsi.fastutil.ints.IntList;
@@ -147,7 +147,7 @@ public class FinalPassRenderer {
 
 		this.swapPasses = swapPasses.build();
 
-		GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, 0);
+		PrGl._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, 0);
 	}
 
 	private static void setupMipmapping(RenderTarget target, boolean readFromAlt) {
@@ -179,12 +179,12 @@ public class FinalPassRenderer {
 		ShaderRenderSystem.texParameteri(target.getAltTexture(), GL20C.GL_TEXTURE_2D, GL20C.GL_TEXTURE_MIN_FILTER, filter);
 		target.invalidateMipmaps();
 
-		GlStateManager._bindTexture(0);
+		PrGl._bindTexture(0);
 	}
 
 	public void renderFinalPass() {
 		ShaderRenderSystem.disableBlend();
-		GlStateManager._depthMask(false);
+		PrGl._depthMask(false);
 
 		final com.mojang.blaze3d.pipeline.RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
 		final int baseWidth = main.width;
@@ -236,7 +236,7 @@ public class FinalPassRenderer {
 
 			if (!finalPass.mipmappedBuffers.isEmpty()) {
 				if (!ShaderRenderSystem.isDsaActive()) {
-					GlStateManager._activeTexture(GL15C.GL_TEXTURE0);
+					PrGl._activeTexture(GL15C.GL_TEXTURE0);
 				}
 
 				for (int index : finalPass.mipmappedBuffers) {
@@ -269,7 +269,7 @@ public class FinalPassRenderer {
 			ShaderRenderSystem.copyTexSubImage2D(currentColorTextureId, GL11C.GL_TEXTURE_2D, 0, 0, 0, 0, 0, baseWidth, baseHeight);
 		}
 
-		GlStateManager._activeTexture(GL15C.GL_TEXTURE0);
+		PrGl._activeTexture(GL15C.GL_TEXTURE0);
 
 		for (int i = 0; i < renderTargets.getRenderTargetCount(); i++) {
 			// Reset mipmapping states at the end of the frame.
@@ -286,25 +286,25 @@ public class FinalPassRenderer {
 				//     broke TAA on many packs and on many drivers.
 				swapPass.from.bind();
 
-				GlStateManager._bindTexture(swapPass.targetTexture);
+				PrGl._bindTexture(swapPass.targetTexture);
 				GL11C.glCopyTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, 0, 0, 0, 0, swapPass.width, swapPass.height);
 			}
 		}
 
 		// Make sure to reset the viewport to how it was before... Otherwise weird issues could occur.
 		// Also bind the "main" framebuffer if it isn't already bound.
-		GlStateManager._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, 0);
+		PrGl._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, 0);
 		GL11C.glViewport(0, 0, main.width, main.height);
 		ProgramUniforms.clearActiveUniforms();
 		ProgramSamplers.clearActiveSamplers();
-		GlStateManager._glUseProgram(0);
+		PrGl._glUseProgram(0);
 
 		for (int i = 0; i < SamplerLimits.get().getMaxTextureUnits(); i++) {
-			GlStateManager._activeTexture(GL15C.GL_TEXTURE0 + i);
-			GlStateManager._bindTexture(0);
+			PrGl._activeTexture(GL15C.GL_TEXTURE0 + i);
+			PrGl._bindTexture(0);
 		}
 
-		GlStateManager._activeTexture(GL15C.GL_TEXTURE0);
+		PrGl._activeTexture(GL15C.GL_TEXTURE0);
 	}
 
 	public void recalculateSwapPassSize() {

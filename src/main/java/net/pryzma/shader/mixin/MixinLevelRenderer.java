@@ -108,12 +108,23 @@ public class MixinLevelRenderer {
 			ci.cancel();
 		}
 	}
+
+	@Inject(method = "blitSky", at = @At("HEAD"), cancellable = true)
+	private void pryzma$skipBlitSkyWithShaders(CallbackInfo ci) {
+		if (PryzmaShaders.isPackInUseQuick()) {
+			ci.cancel();
+		}
+	}
 	@Inject(method = "render", at = @At("HEAD"), cancellable = true)
 	private void pryzma$setupPipeline(GraphicsResourceAllocator allocator, boolean tick,
 									CameraRenderState cameraRenderState, GpuBufferSlice bufferSlice,
-									Vector4f clearColor, boolean bl, boolean bl2, CallbackInfo ci) {
+									boolean renderOutline, CallbackInfo ci) {
 		if (this.viewArea == null) {
 			ci.cancel();
+			return;
+		}
+		if (!net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+			pipeline = null;
 			return;
 		}
 		ImmediateState.isRenderingLevel = true;
@@ -146,33 +157,36 @@ public class MixinLevelRenderer {
 		pipeline.setPhase(WorldRenderingPhase.NONE);
 	}
 
-	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;addSkyPass(Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder;Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;)V"))
+	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;addSkyPass(Lcom/mojang/blaze3d/framegraph/FrameGraphBuilder;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;)V"))
 	private void pryzma$renderTerrainShadows(GraphicsResourceAllocator allocator, boolean tick,
 											CameraRenderState cameraRenderState, GpuBufferSlice bufferSlice,
-											Vector4f clearColor, boolean bl, boolean bl2, CallbackInfo ci) {
+											boolean renderOutline, CallbackInfo ci) {
+		if (pipeline == null) {
+			return;
+		}
 		Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
 		pipeline.renderShadows((LevelRendererAccessor) this, camera);
 	}
 
-	@WrapOperation(method = "executeSolid", require = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;renderGroup(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayerGroup;Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/textures/GpuSampler;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Z)V"))
-	private void pryzma$beginTerrainSolidLayer(ChunkSectionsToRender instance, ChunkSectionLayerGroup group, RenderPass renderPass, GpuSampler sampler, GpuTextureView atlas, boolean renderWireframeTerrain, Operation<Void> original) {
+	@WrapOperation(method = "executeSolid", require = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;renderGroup(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayerGroup;Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/textures/GpuSampler;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;ZZ)V"))
+	private void pryzma$beginTerrainSolidLayer(ChunkSectionsToRender instance, ChunkSectionLayerGroup group, RenderPass renderPass, GpuSampler sampler, GpuTextureView atlas, ChunkSectionsToRender.ImprovedFogTextures improvedFog, boolean renderWireframeTerrain, boolean hasWaterMask, Operation<Void> original) {
 		if (pipeline != null) {
 			pipeline.setPhase(group == ChunkSectionLayerGroup.TRANSLUCENT ? WorldRenderingPhase.TERRAIN_TRANSLUCENT : WorldRenderingPhase.TERRAIN_SOLID);
 			sampler = pryzma$getTerrainSampler(sampler);
 		}
-		original.call(instance, group, renderPass, sampler, atlas, renderWireframeTerrain);
+		original.call(instance, group, renderPass, sampler, atlas, improvedFog, renderWireframeTerrain, hasWaterMask);
 		if (pipeline != null) {
 			pipeline.setPhase(WorldRenderingPhase.NONE);
 		}
 	}
 
-	@WrapOperation(method = "executeClassicTransparency", require = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;renderGroup(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayerGroup;Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/textures/GpuSampler;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Z)V"))
-	private void pryzma$beginTerrainTranslucentLayer(ChunkSectionsToRender instance, ChunkSectionLayerGroup group, RenderPass renderPass, GpuSampler sampler, GpuTextureView atlas, boolean renderWireframeTerrain, Operation<Void> original) {
+	@WrapOperation(method = "executeClassicTransparency", require = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;renderGroup(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayerGroup;Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/textures/GpuSampler;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;ZZ)V"))
+	private void pryzma$beginTerrainTranslucentLayer(ChunkSectionsToRender instance, ChunkSectionLayerGroup group, RenderPass renderPass, GpuSampler sampler, GpuTextureView atlas, ChunkSectionsToRender.ImprovedFogTextures improvedFog, boolean renderWireframeTerrain, boolean hasWaterMask, Operation<Void> original) {
 		if (pipeline != null) {
 			pipeline.setPhase(group == ChunkSectionLayerGroup.TRANSLUCENT ? WorldRenderingPhase.TERRAIN_TRANSLUCENT : WorldRenderingPhase.TERRAIN_SOLID);
 			sampler = pryzma$getTerrainSampler(sampler);
 		}
-		original.call(instance, group, renderPass, sampler, atlas, renderWireframeTerrain);
+		original.call(instance, group, renderPass, sampler, atlas, improvedFog, renderWireframeTerrain, hasWaterMask);
 		if (pipeline != null) {
 			pipeline.setPhase(WorldRenderingPhase.NONE);
 		}
@@ -215,10 +229,10 @@ public class MixinLevelRenderer {
 		}
 	}
 
-	@WrapOperation(method = "lambda$addMainPass$0", require = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;executeClassicTransparency(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;)V"))
-	private void pryzma$beginTranslucents(LevelRenderer instance, ChunkSectionsToRender chunkSectionsToRender, FeatureRenderDispatcher.PreparedFrame preparedFrame, RenderPass renderPass, Operation<Void> original, @Local(ordinal = 0) LocalRef<RenderPass> pass) {
+	@WrapOperation(method = "lambda$addMainPass$0", require = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;executeClassicTransparency(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;Z)V"))
+	private void pryzma$beginTranslucents(LevelRenderer instance, ChunkSectionsToRender chunkSectionsToRender, ChunkSectionsToRender.ImprovedFogTextures improvedFogTextures, FeatureRenderDispatcher.PreparedFrame preparedFrame, RenderPass renderPass, boolean hasWaterMask, Operation<Void> original, @Local(ordinal = 0) LocalRef<RenderPass> pass) {
 		if (pipeline == null) {
-			original.call(instance, chunkSectionsToRender, preparedFrame, renderPass);
+			original.call(instance, chunkSectionsToRender, improvedFogTextures, preparedFrame, renderPass, hasWaterMask);
 			return;
 		}
 		RenderTarget main = this.targets.main.get();
@@ -235,16 +249,19 @@ public class MixinLevelRenderer {
 		pipeline.beginTranslucents();
 
 		RenderPass newPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-			() -> "main_translucent", main.getColorTextureView(), java.util.Optional.empty(), main.getDepthTextureView(), java.util.OptionalDouble.empty());
+			() -> "main_translucent", net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH, main.getColorTextureView(), java.util.Optional.empty(), main.getDepthTextureView(), java.util.OptionalDouble.empty());
 		RenderSystem.bindDefaultUniforms(newPass);
+		if (this.targets.waterMask != null && this.targets.waterMask.get() != null) {
+			newPass.setUniform("WaterMaskSampler", this.targets.waterMask.get().getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+		}
 		pass.set(newPass);
-		original.call(instance, chunkSectionsToRender, preparedFrame, newPass);
+		original.call(instance, chunkSectionsToRender, improvedFogTextures, preparedFrame, newPass, hasWaterMask);
 	}
 
 	@Inject(method = "render", at = @At(value = "RETURN"))
 	private void pryzma$endLevelRender(GraphicsResourceAllocator allocator, boolean tick,
 									CameraRenderState cameraRenderState, GpuBufferSlice bufferSlice,
-									Vector4f clearColor, boolean bl, boolean bl2, CallbackInfo ci) {
+									boolean renderOutline, CallbackInfo ci) {
 		if (pipeline != null) {
 			Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
 			HandRenderer.INSTANCE.renderTranslucent(cameraRenderState.viewRotationMatrix, cameraRenderState.cameraEntityPartialTicks, camera, cameraRenderState, Minecraft.getInstance().gameRenderer, pipeline);
@@ -255,10 +272,12 @@ public class MixinLevelRenderer {
 		this.currentCameraRenderState = null;
 		ImmediateState.isRenderingLevel = false;
 
-		ShaderRenderSystem.restoreCullingState();
+		if (net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
+			ShaderRenderSystem.restoreCullingState();
 
-		if (PryzmaShaders.shouldActivateWireframe() && Minecraft.getInstance().isLocalServer()) {
-			ShaderRenderSystem.setPolygonMode(GL43C.GL_FILL);
+			if (PryzmaShaders.shouldActivateWireframe() && Minecraft.getInstance().isLocalServer()) {
+				ShaderRenderSystem.setPolygonMode(GL43C.GL_FILL);
+			}
 		}
 	}
 }

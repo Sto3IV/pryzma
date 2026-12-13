@@ -1,9 +1,9 @@
 package net.pryzma.shader.mixin;
 
+import net.pryzma.shader.gl.PrGl;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.backend.opengl.FrameBufferAttachment;
 import com.mojang.renderpearl.backend.opengl.GlConst;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.renderpearl.backend.opengl.GlTexture;
 import net.pryzma.shader.gl.GLDebug;
 import net.pryzma.shader.gl.ShaderRenderSystem;
@@ -61,6 +61,6 @@ public class MixinRenderTarget implements Blaze3dRenderTargetExt, RenderTargetIn
 		RenderTarget self = (RenderTarget) (Object) this;
 		var device = ShaderRenderSystem.getGlDevice();
 		var fbo = device.frameBufferCache().getFbo(device.directStateAccess(), List.of((FrameBufferAttachment) self.getColorTexture()), (FrameBufferAttachment) self.getDepthTexture());
-		GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, fbo);
+		PrGl._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, fbo);
 	}
 }

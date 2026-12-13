@@ -1,12 +1,12 @@
 package net.pryzma.shader.pbr.texture;
 
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import org.jetbrains.annotations.NotNull;
 
 public interface PBRTextureHolder {
 	@NotNull
-	AbstractTexture normalTexture();
+	TextureHandle normalTexture();
 
 	@NotNull
-	AbstractTexture specularTexture();
+	TextureHandle specularTexture();
 }

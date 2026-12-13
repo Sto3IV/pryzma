@@ -1,8 +1,11 @@
 package net.pryzma.shader.mixin;
 
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.backend.opengl.GlProgram;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.renderpearl.backend.opengl.Uniform;
+import it.unimi.dsi.fastutil.ints.Int2ReferenceMap;
+import net.pryzma.shader.gl.PrGl;
 import net.pryzma.shader.mixinterface.GlProgramBindings;
 import net.pryzma.shader.pipeline.programs.PrBindings;
 import net.pryzma.shader.pipeline.programs.PrProgram;
@@ -24,7 +27,9 @@ import java.util.Objects;
 public class MixinGlProgram implements GlProgramBindings {
 	@Shadow
 	@Final
-	private List<Uniform> uniforms;
+	private Int2ReferenceMap<Uniform> uniforms;
+	@Shadow
+	private int maxUniformBinding;
 	@Shadow
 	@Final
 	private int programId;
@@ -34,12 +39,12 @@ public class MixinGlProgram implements GlProgramBindings {
 	@Unique
 	private final Map<String, Uniform.Utb> pryzma$textureBuffers = new HashMap<>();
 	@Unique
-	private List<BindGroupLayout.UniformDescription> pryzma$lastUniformDescriptions;
+	private List<CompiledRenderPipeline.CreateInfo.Uniform> pryzma$lastUniformDescriptions;
 	@Unique
 	private int pryzma$lastPushConstantsSize = -1;
 
 	@Inject(method = "setupBindGroupLayouts", at = @At("HEAD"), cancellable = true)
-	private void pryzma$setupInitialBindings(List<BindGroupLayout.UniformDescription> descriptions, CallbackInfo ci) {
+	private void pryzma$setupInitialBindings(GlStateManager stateManager, List<CompiledRenderPipeline.CreateInfo.Uniform> descriptions, CallbackInfo ci) {
 		if ((Object) this instanceof PrProgram) {
 			pryzma$setupBindings(descriptions, 0);
 			ci.cancel();
@@ -47,7 +52,7 @@ public class MixinGlProgram implements GlProgramBindings {
 	}
 
 	@Override
-	public void pryzma$setupBindings(List<BindGroupLayout.UniformDescription> descriptions, int pushConstantsSize) {
+	public void pryzma$setupBindings(List<CompiledRenderPipeline.CreateInfo.Uniform> descriptions, int pushConstantsSize) {
 		if (this.pryzma$lastUniformDescriptions == descriptions && this.pryzma$lastPushConstantsSize == pushConstantsSize) {
 			return;
 		}
@@ -55,18 +60,17 @@ public class MixinGlProgram implements GlProgramBindings {
 		this.pryzma$lastPushConstantsSize = pushConstantsSize;
 
 		this.pushConstant = pushConstantsSize > 0 ? new Uniform.Ubo(PrBindings.PUSH_CONSTANTS) : null;
+		this.uniforms.clear();
 
-		while (this.uniforms.size() < Math.max(descriptions.size(), PrBindings.RESOURCE_COUNT)) {
-			this.uniforms.add(null);
-		}
-
-		for (int i = 0; i < this.uniforms.size(); i++) {
-			this.uniforms.set(i, null);
-		}
-
+		int maxBinding = 0;
 		for (int i = 0; i < descriptions.size(); i++) {
-			this.uniforms.set(i, pryzma$createBinding(descriptions.get(i)));
+			CompiledRenderPipeline.CreateInfo.Uniform desc = descriptions.get(i);
+			this.uniforms.put(desc.binding(), pryzma$createBinding(desc));
+			if (desc.binding() > maxBinding) {
+				maxBinding = desc.binding();
+			}
 		}
+		this.maxUniformBinding = maxBinding;
 	}
 
 	@Inject(method = "close", at = @At("HEAD"))
@@ -77,18 +81,14 @@ public class MixinGlProgram implements GlProgramBindings {
 			return;
 		}
 
-		for (int i = 0; i < this.uniforms.size(); i++) {
-			if (this.uniforms.get(i) instanceof Uniform.Utb) {
-				this.uniforms.set(i, null);
-			}
-		}
+		this.uniforms.values().removeIf(u -> u instanceof Uniform.Utb);
 
 		this.pryzma$textureBuffers.values().forEach(Uniform.Utb::close);
 		this.pryzma$textureBuffers.clear();
 	}
 
 	@Unique
-	private Uniform pryzma$createBinding(BindGroupLayout.UniformDescription description) {
+	private Uniform pryzma$createBinding(CompiledRenderPipeline.CreateInfo.Uniform description) {
 		return switch (description.type()) {
 			case UNIFORM_BUFFER -> {
 				int binding = pryzma$uniformBufferBinding(description.name());
@@ -101,9 +101,13 @@ public class MixinGlProgram implements GlProgramBindings {
 				int binding = pryzma$samplerBinding(description.name());
 				yield binding < 0 ? null : new Uniform.Sampler(binding);
 			}
+			case INPUT_ATTACHMENT -> {
+				int binding = pryzma$samplerBinding(description.name());
+				yield binding < 0 ? null : new Uniform.InputAttachment(binding);
+			}
 			case TEXEL_BUFFER -> {
 				int binding = pryzma$samplerBinding(description.name());
-				yield binding < 0 ? null : this.pryzma$textureBuffers.computeIfAbsent(description.name(), name -> new Uniform.Utb(binding, Objects.requireNonNull(description.gpuFormat())));
+				yield binding < 0 ? null : this.pryzma$textureBuffers.computeIfAbsent(description.name(), name -> new Uniform.Utb(PrGl.state(), binding, Objects.requireNonNull(description.gpuFormat())));
 			}
 		};
 	}
@@ -157,7 +161,7 @@ public class MixinGlProgram implements GlProgramBindings {
 			case "Sampler0", "u_BlockTex" -> PrBindings.ALBEDO_TEXTURE;
 			case "Sampler1" -> PrBindings.OVERLAY_TEXTURE;
 			case "Sampler2", "u_LightTex" -> PrBindings.LIGHTMAP_TEXTURE;
-			case "CloudFaces", "u_SectionTimeInfo" -> PrBindings.AUX_TEXTURE;
+			case "CloudFaces", "u_SectionTimeInfo", "TerrainVertexBuffer" -> PrBindings.AUX_TEXTURE;
 			default -> -1;
 		};
 	}

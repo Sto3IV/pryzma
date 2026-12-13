@@ -1,9 +1,11 @@
 package net.pryzma.shader.mixin;
 
+import com.llamalad7.mixinextras.sugar.Local;
 import net.pryzma.shader.PryzmaShaders;
 import net.pryzma.shader.gui.option.ShaderVideoSettings;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.DebugScreenOverlay;
+import net.minecraft.client.gui.components.debug.DebugGroupContents;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -54,28 +56,24 @@ public abstract class MixinDebugScreenOverlay {
 		return String.format("%.3f %ciB", value / 1024.0, ci.current());
 	}
 
-	@Inject(method = "extractLines", at = @At("HEAD"))
-	private void pryzma$onExtractLines(GuiGraphicsExtractor extractor, List<String> messages, boolean isRight, int y, CallbackInfo ci) {
-		if (!isRight) {
-			PryzmaShaders.getPipelineManager().getPipeline().ifPresent(pipeline -> pipeline.addDebugText(messages));
+	@Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/debug/DebugColumn;newFrame()V", ordinal = 0))
+	private void pryzma$onExtractLines(GuiGraphicsExtractor extractor, CallbackInfo ci,
+									   @Local(ordinal = 0) DebugGroupContents leftPriority,
+									   @Local(ordinal = 1) DebugGroupContents rightPriority) {
+		List<String> right = rightPriority.lines();
+		PryzmaShaders.getPipelineManager().getPipeline().ifPresent(pipeline -> pipeline.addDebugText(right));
+
+		List<String> left = leftPriority.lines();
+		left.add("[" + PryzmaShaders.MODNAME + "] Version: " + PryzmaShaders.getFormattedVersion());
+
+		if (PryzmaShaders.getShaderConfig().areShadersEnabled()) {
+			left.add("[" + PryzmaShaders.MODNAME + "] Shaderpack: " + PryzmaShaders.getCurrentPackName() + (PryzmaShaders.isFallback() ? " (fallback)" : ""));
+			PryzmaShaders.getCurrentPack().ifPresent(pack -> left.add("[" + PryzmaShaders.MODNAME + "] " + pack.getProfileInfo()));
+			left.add("[" + PryzmaShaders.MODNAME + "] Color space: " + ShaderVideoSettings.colorSpace.name());
 		} else {
-			messages.add("");
-			messages.add("[" + PryzmaShaders.MODNAME + "] Version: " + PryzmaShaders.getFormattedVersion());
-			messages.add("");
-
-			if (PryzmaShaders.getShaderConfig().areShadersEnabled()) {
-				messages.add("[" + PryzmaShaders.MODNAME + "] Shaderpack: " + PryzmaShaders.getCurrentPackName() + (PryzmaShaders.isFallback() ? " (fallback)" : ""));
-				PryzmaShaders.getCurrentPack().ifPresent(pack -> messages.add("[" + PryzmaShaders.MODNAME + "] " + pack.getProfileInfo()));
-				messages.add("[" + PryzmaShaders.MODNAME + "] Color space: " + ShaderVideoSettings.colorSpace.name());
-			} else {
-				messages.add("[" + PryzmaShaders.MODNAME + "] Shaders are disabled");
-			}
-
-			if (messages.size() >= 4) {
-				messages.add(3, "Direct Buffers: +" + pryzma$humanReadableByteCountBin(pryzma$directPool.getMemoryUsed()));
-			} else {
-				messages.add("Direct Buffers: +" + pryzma$humanReadableByteCountBin(pryzma$directPool.getMemoryUsed()));
-			}
+			left.add("[" + PryzmaShaders.MODNAME + "] Shaders are disabled");
 		}
+		left.add("Direct Buffers: +" + pryzma$humanReadableByteCountBin(pryzma$directPool.getMemoryUsed()));
 	}
 }

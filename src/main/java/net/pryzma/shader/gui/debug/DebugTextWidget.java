@@ -65,12 +65,12 @@ public class DebugTextWidget extends AbstractTextAreaWidget {
 	}
 
 	@Override
-	protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+	protected void extractContents(GuiGraphicsExtractor graphics) {
 		int top = this.getInnerTop();
 		int left = this.getInnerLeft();
 		graphics.pose().pushMatrix();
 		graphics.pose().translate((float) left, (float) top);
-		this.content.container().visitWidgets(widget -> widget.extractRenderState(graphics, mouseX, mouseY, delta));
+		this.content.container().visitWidgets(widget -> widget.extractRenderState(graphics));
 		graphics.pose().popMatrix();
 	}
 

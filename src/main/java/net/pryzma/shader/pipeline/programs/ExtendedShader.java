@@ -1,10 +1,10 @@
 package net.pryzma.shader.pipeline.programs;
 
+import net.pryzma.shader.gl.PrGl;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.renderpearl.backend.opengl.GlProgram;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
 import net.pryzma.shader.compat.SkipList;
@@ -91,12 +91,12 @@ public class ExtendedShader extends GlProgram implements PrProgram {
 			this.hasUV = true;
 		}
 
-		super.setupBindGroupLayouts(PrBindings.canonicalUniforms());
+		super.setupBindGroupLayouts(PrGl.state(), PrBindings.canonicalUniforms());
 
 		ProgramUniforms.Builder uniformBuilder = ProgramUniforms.builder(string, programId);
 		ProgramSamplers.Builder samplerBuilder = ProgramSamplers.builder(programId, ShaderSamplers.WORLD_RESERVED_TEXTURE_UNITS);
 		uniformCreator.accept(uniformBuilder);
-		this.normalMat = GlStateManager._glGetUniformLocation(programId, "iris_NormalMat");
+		this.normalMat = PrGl._glGetUniformLocation(programId, "iris_NormalMat");
 		ProgramImages.Builder builder = ProgramImages.builder(programId);
 		samplerCreator.accept(samplerBuilder, builder);
 		samplerBuilder.addDynamicSampler(TextureType.TEXTURE_2D,
@@ -116,8 +116,8 @@ public class ExtendedShader extends GlProgram implements PrProgram {
 		this.alphaTest = alphaTest.reference();
 		this.parent = parent;
 
-		this.modelViewInverse = GlStateManager._glGetUniformLocation(programId, "iris_ModelViewMatInverse");
-		this.projectionInverse = GlStateManager._glGetUniformLocation(programId, "iris_ProjMatInverse");
+		this.modelViewInverse = PrGl._glGetUniformLocation(programId, "iris_ModelViewMatInverse");
+		this.projectionInverse = PrGl._glGetUniformLocation(programId, "iris_ProjMatInverse");
 
 		this.intensitySwizzle = shaderKey.isIntensity();
 	}
@@ -127,13 +127,13 @@ public class ExtendedShader extends GlProgram implements PrProgram {
 			if (shaderKey == ShaderKey.ENTITIES_CUTOUT_GLINT_ARMOR || shaderKey == ShaderKey.HAND_CUTOUT_GLINT_ARMOR
 				|| shaderKey == ShaderKey.HAND_TRANSLUCENT_GLINT_ARMOR) {
 				return ((GpuTextureInterface) Minecraft.getInstance().getTextureManager().getTexture(
-					ItemFeatureRenderer.ENCHANTED_GLINT_ARMOR).getTexture()).pryzma$getGlId();
+					ItemFeatureRenderer.ENCHANTED_GLINT_ARMOR).textureView().texture()).pryzma$getGlId();
 			} else {
 				return ((GpuTextureInterface) Minecraft.getInstance().getTextureManager().getTexture(
-					ItemFeatureRenderer.ENCHANTED_GLINT_ITEM).getTexture()).pryzma$getGlId();
+					ItemFeatureRenderer.ENCHANTED_GLINT_ITEM).textureView().texture()).pryzma$getGlId();
 			}
 		}
-		return ((GpuTextureInterface) pipeline.getWhitePixel().getTexture()).pryzma$getGlId();
+		return ((GpuTextureInterface) pipeline.getWhitePixel().textureView().texture()).pryzma$getGlId();
 	}
 
 	public boolean isIntensitySwizzle() {
@@ -153,13 +153,13 @@ public class ExtendedShader extends GlProgram implements PrProgram {
 	}
 
 	@Override
-	public void pryzma$setupState(List<BindGroupLayout.UniformDescription> samplers) {
+	public void pryzma$setupState(List<CompiledRenderPipeline.CreateInfo.Uniform> samplers) {
 		isSetup = true;
 		ShaderRenderSystem.flushPendingMemoryBarrier();
 		DepthColorStorage.unlockDepthColor();
 
 		CapturedRenderingState.INSTANCE.setCurrentAlphaTest(alphaTest);
-		GlStateManager._glUseProgram(getProgramId());
+		PrGl._glUseProgram(getProgramId());
 
 		if (modelViewInverse > -1 || normalMat > -1) {
 			pryzma$updateModelViewUniforms();
@@ -172,7 +172,7 @@ public class ExtendedShader extends GlProgram implements PrProgram {
 		ImmediateState.usingTessellation = usesTessellation;
 
 		if (!hasUV) {
-			ShaderRenderSystem.bindTextureToUnit(GL46C.GL_TEXTURE_2D, 0, ((GpuTextureInterface) pipeline.getWhitePixel().getTexture()).pryzma$getGlId());
+			ShaderRenderSystem.bindTextureToUnit(GL46C.GL_TEXTURE_2D, 0, ((GpuTextureInterface) pipeline.getWhitePixel().textureView().texture()).pryzma$getGlId());
 		}
 
 		this.samplers.update();

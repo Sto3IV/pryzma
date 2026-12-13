@@ -24,7 +24,7 @@ public class MixinTextureManager {
 		}, gameExecutor);
 	}
 
-	@Inject(method = "dumpAllSheets(Ljava/nio/file/Path;)V", at = @At("RETURN"), require = 0)
+	@Inject(method = "dumpTextures(Ljava/nio/file/Path;)V", at = @At("RETURN"), require = 0)
 	private void pryzma$onInnerDumpTextures(Path path, CallbackInfo ci) {
 		PBRTextureManager.INSTANCE.dumpTextures(path);
 	}

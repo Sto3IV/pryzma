@@ -3,7 +3,7 @@ package net.pryzma.shader.pbr.format;
 import net.pryzma.shader.gl.ShaderRenderSystem;
 import net.pryzma.shader.pbr.mipmap.CustomMipmapGenerator;
 import net.pryzma.shader.pbr.texture.PBRType;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
 
@@ -44,8 +44,8 @@ public interface TextureFormat {
 	 */
 	boolean canInterpolateValues(PBRType pbrType);
 
-	default void setupTextureParameters(PBRType pbrType, AbstractTexture texture) {
-		if (!canInterpolateValues(pbrType) && texture.getTexture() instanceof com.mojang.renderpearl.backend.opengl.GlTexture glTexture) {
+	default void setupTextureParameters(PBRType pbrType, TextureHandle texture) {
+		if (!canInterpolateValues(pbrType) && texture.textureView().texture() instanceof com.mojang.renderpearl.backend.opengl.GlTexture glTexture) {
 			int glId = glTexture.glId();
 			int minFilter = ShaderRenderSystem.getTexParameteri(glId, GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER);
 			// Non-mipped filters begin at 0x2600 whereas mipped filters begin at 0x2700,

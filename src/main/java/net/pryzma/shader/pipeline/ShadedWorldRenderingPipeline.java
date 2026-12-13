@@ -1,13 +1,13 @@
 package net.pryzma.shader.pipeline;
 
+import net.pryzma.shader.gl.PrGl;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.backend.opengl.GlProgram;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.renderpearl.backend.opengl.GlTexture;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL13C;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
@@ -96,8 +96,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
@@ -149,7 +148,7 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 	private final CompositeRenderer compositeRenderer;
 	private final FinalPassRenderer finalPassRenderer;
 	private final CustomTextureManager customTextureManager;
-	private final DynamicTexture whitePixel;
+	private final NativeImageBackedSingleColorTexture whitePixel;
 	private final FrameUpdateNotifier updateNotifier;
 	private final CenterDepthSampler centerDepthSampler;
 	private final ColorSpaceConverter colorSpaceConverter;
@@ -300,12 +299,12 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 		);
 
 		// Don't clobber anything in texture unit 0. It probably won't cause issues, but we're just being cautious here.
-		GlStateManager._activeTexture(GL20C.GL_TEXTURE2);
+		PrGl._activeTexture(GL20C.GL_TEXTURE2);
 
 		customTextureManager = new CustomTextureManager(programSet.getPackDirectives(), programSet.getPack().getCustomTextureDataMap(), programSet.getPack().getExtendedCustomTextureDataMap(), programSet.getPack().getCustomNoiseTexture());
 		whitePixel = new NativeImageBackedSingleColorTexture(255, 255, 255, 255);
 
-		GlStateManager._activeTexture(GL20C.GL_TEXTURE0);
+		PrGl._activeTexture(GL20C.GL_TEXTURE0);
 
 		BufferFlipper flipper = new BufferFlipper();
 
@@ -842,15 +841,15 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 	public void onSetShaderTexture(int id) {
 		if (shouldBindPBR && isRenderingWorld) {
 			PBRTextureHolder pbrHolder = PBRTextureManager.INSTANCE.getOrLoadHolder(id);
-			currentNormalTexture = ((GlTexture) pbrHolder.normalTexture().getTexture()).glId();
-			currentSpecularTexture = ((GlTexture) pbrHolder.specularTexture().getTexture()).glId();
+			currentNormalTexture = ((GlTexture) pbrHolder.normalTexture().textureView().texture()).glId();
+			currentSpecularTexture = ((GlTexture) pbrHolder.specularTexture().textureView().texture()).glId();
 
 			TextureFormat textureFormat = TextureFormatLoader.getFormat();
 			if (textureFormat != null) {
-				int previousBinding = GlStateManager._getInteger(org.lwjgl.opengl.GL11C.GL_TEXTURE_BINDING_2D);
+				int previousBinding = PrGl._getInteger(org.lwjgl.opengl.GL11C.GL_TEXTURE_BINDING_2D);
 				textureFormat.setupTextureParameters(PBRType.NORMAL, pbrHolder.normalTexture());
 				textureFormat.setupTextureParameters(PBRType.SPECULAR, pbrHolder.specularTexture());
-				GlStateManager._bindTexture(previousBinding);
+				PrGl._bindTexture(previousBinding);
 			}
 
 			PBRTextureManager.notifyPBRTexturesChanged();
@@ -872,7 +871,7 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 		}
 
 		// Make sure we're using texture unit 0 for this.
-		GlStateManager._activeTexture(GL13C.GL_TEXTURE0);
+		PrGl._activeTexture(GL13C.GL_TEXTURE0);
 		Vector4f emptyClearColor = new Vector4f(1.0F);
 
 		GLDebug.pushGroup(100, "Clear textures");
@@ -895,10 +894,10 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 				// Clear depth first, regardless of any color clearing.
 				// Minecraft 26.3 uses reversed-Z and leaves glClearDepth at 0.0; clear the forward-Z shadow
 				// depth attachment directly to 1.0 via glClearBufferfv so vanilla's global clearDepth is untouched.
-				GlStateManager._disableScissorTest();
-				GlStateManager._depthMask(true);
+				PrGl._disableScissorTest();
+				PrGl._depthMask(true);
 				shadowRenderTargets.getDepthSourceFb().bind();
-				GlStateManager._clearBuffer(1.0);
+				PrGl._clearBuffer(1.0);
 
 				ImmutableList<ClearPass> passes;
 
@@ -994,7 +993,7 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 		//
 		// If we forget to do this, then weird lines appear at the top of the screen and the right of the screen
 		// on Sildur's Vibrant Shaders.
-		GlStateManager._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, 0);
+		PrGl._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, 0);
 		GL11C.glViewport(0, 0, main.width, main.height);
 		isMainBound = true;
 
@@ -1095,7 +1094,7 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 		// Not good!
 
 		// Reset shader or whatever...
-		GlStateManager._glUseProgram(0);
+		PrGl._glUseProgram(0);
 	}
 
 	@Override
@@ -1240,19 +1239,19 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 		//
 		// Without this code, there will be weird issues when reloading certain shaderpacks.
 		for (int i = 0; i < 16; i++) {
-			GlStateManager._activeTexture(GL13C.GL_TEXTURE0 + i);
+			PrGl._activeTexture(GL13C.GL_TEXTURE0 + i);
 			ShaderRenderSystem.unbindAllSamplers();
-			GlStateManager._bindTexture(0);
+			PrGl._bindTexture(0);
 		}
 
 		// Set the active texture unit to unit 0
 		//
 		// This seems to be what most code expects. It's a sane default in any case.
-		GlStateManager._activeTexture(GL13C.GL_TEXTURE0);
+		PrGl._activeTexture(GL13C.GL_TEXTURE0);
 
 		for (int i = 0; i < 12; i++) {
-			GlStateManager._activeTexture(GL13C.GL_TEXTURE0 + i);
-			GlStateManager._bindTexture(0);
+			PrGl._activeTexture(GL13C.GL_TEXTURE0 + i);
+			PrGl._bindTexture(0);
 		}
 
 		if (shadowCompositeRenderer != null) {
@@ -1269,9 +1268,9 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 
 		horizonRenderer.destroy();
 
-		GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, 0);
-		GlStateManager._glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, 0);
-		GlStateManager._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, 0);
+		PrGl._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, 0);
+		PrGl._glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, 0);
+		PrGl._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, 0);
 
 		renderTargets.destroy();
 
@@ -1305,7 +1304,7 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 		return sunPathRotation;
 	}
 
-	public AbstractTexture getWhitePixel() {
+	public TextureHandle getWhitePixel() {
 		return whitePixel;
 	}
 
@@ -1352,7 +1351,7 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 
 	/** Points the normals and specular samplers at the neutral maps of an untextured surface. */
 	public void useNeutralPbrTextures() {
-		onSetShaderTexture(((GlTexture) whitePixel.getTexture()).glId());
+		onSetShaderTexture(((GlTexture) whitePixel.textureView().texture()).glId());
 	}
 
 	/** The Farlands LOD's part of this pipeline, null while the option is off. */

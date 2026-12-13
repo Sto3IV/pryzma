@@ -1,9 +1,9 @@
 package net.pryzma.shader.pipeline;
 
+import net.pryzma.shader.gl.PrGl;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import net.pryzma.shader.features.FeatureFlags;
@@ -179,7 +179,7 @@ public class CompositeRenderer {
 		this.passes = passes.build();
 		this.flippedAtLeastOnceFinal = flippedAtLeastOnce.build();
 
-		GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, 0);
+		PrGl._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, 0);
 	}
 
 	private boolean hasComputes(ComputeSource[][] computes) {
@@ -277,7 +277,7 @@ public class CompositeRenderer {
 			if (!renderPass.mipmappedBuffers.isEmpty()) {
 				boolean dsa = ShaderRenderSystem.isDsaActive();
 				if (!dsa) {
-					GlStateManager._activeTexture(GL15C.GL_TEXTURE0);
+					PrGl._activeTexture(GL15C.GL_TEXTURE0);
 				}
 
 				for (int index : renderPass.mipmappedBuffers) {
@@ -323,19 +323,19 @@ public class CompositeRenderer {
 
 		// Make sure to reset the viewport to how it was before... Otherwise weird issues could occur.
 		// Also bind the "main" framebuffer if it isn't already bound.
-		GlStateManager._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, 0);
+		PrGl._glBindFramebuffer(GL30C.GL_FRAMEBUFFER, 0);
 		GL11C.glViewport(0, 0, main.width, main.height);
 		ProgramUniforms.clearActiveUniforms();
 		ProgramSamplers.clearActiveSamplers();
-		GlStateManager._glUseProgram(0);
+		PrGl._glUseProgram(0);
 
 		// NB: Unbinding all of these textures is necessary for proper shaderpack reloading.
 		for (int i = 0; i < SamplerLimits.get().getMaxTextureUnits(); i++) {
-			GlStateManager._activeTexture(GL15C.GL_TEXTURE0 + i);
-			GlStateManager._bindTexture(0);
+			PrGl._activeTexture(GL15C.GL_TEXTURE0 + i);
+			PrGl._bindTexture(0);
 		}
 
-		GlStateManager._activeTexture(GL15C.GL_TEXTURE0);
+		PrGl._activeTexture(GL15C.GL_TEXTURE0);
 
 		GLDebug.popGroup();
 	}
