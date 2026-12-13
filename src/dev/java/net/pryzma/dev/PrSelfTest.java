@@ -326,6 +326,8 @@ public final class PrSelfTest {
             case "clickpack" -> clickPack(mc, a[1], a.length > 2 && "double".equals(a[2]));
             case "realclickpack" -> realClickPack(mc, a[1]);
             case "zoom" -> PrZoom.KEY.setDown("on".equals(a[1]));
+            case "walk" -> mc.options.keyUp.setDown("on".equals(a[1]));
+            case "bobview" -> mc.options.bobView().set("on".equals(a[1]));
             case "use" -> mc.options.keyUse.setDown("on".equals(a[1]));
             case "slot" -> mc.player.getInventory().setSelectedSlot(Integer.parseInt(a[1]));
             case "view" -> mc.options.setCameraType(switch (a[1]) {
