@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -34,10 +35,12 @@ abstract class LevelRendererDetailMixin {
     @Unique private double pryzma$camY;
     @Unique private double pryzma$camZ;
     @Unique private boolean pryzma$sectionFar;
+    @Unique private int pryzma$truncatedIndexCount = -1;
 
     @Inject(method = "extractSectionDrawGroups", at = @At("HEAD"))
     private void prSnapshotDetailCamera(boolean translucent, List<?> sectionInfos, Map<?, ?> drawGroups,
             CallbackInfoReturnable<Integer> cir) {
+        this.pryzma$truncatedIndexCount = -1;
         int dist = PryzmaConfig.prDetailDistance;
         if (dist <= 0) {
             this.pryzma$detailDistSq = 0.0;
@@ -70,13 +73,27 @@ abstract class LevelRendererDetailMixin {
             target = "Lnet/minecraft/client/renderer/chunk/SectionMesh;getSectionDraw(Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;)Lnet/minecraft/client/renderer/chunk/SectionMesh$SectionDraw;"))
     private SectionMesh.SectionDraw prTruncateFarDetails(SectionMesh mesh, ChunkSectionLayer layer,
             Operation<SectionMesh.SectionDraw> original) {
+        this.pryzma$truncatedIndexCount = -1;
         SectionMesh.SectionDraw draw = original.call(mesh, layer);
         if (draw != null && this.pryzma$sectionFar && !draw.hasCustomIndexBuffer() && mesh instanceof IPrCompiledMesh compiled) {
             SectionMesh.SectionDraw coreDraw = compiled.pryzma$getCoreDraw(layer);
             if (coreDraw != null) {
-                return coreDraw == IPrCompiledMesh.EMPTY_DRAW ? null : coreDraw;
+                if (coreDraw == IPrCompiledMesh.EMPTY_DRAW) {
+                    return null;
+                }
+                // MC 26.4 derives bakedQuadsOffset from draw.indexCount() / 6 * vertexBufferFaceSize;
+                // keep the full SectionDraw for offset calculation and truncate only the submitted IndexedDraw.
+                this.pryzma$truncatedIndexCount = coreDraw.indexCount();
             }
         }
         return draw;
+    }
+
+    @ModifyArg(method = "extractSectionDrawGroups", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/DynamicGpuData$IndexedDraw;<init>(IIIII)V"), index = 0)
+    private int prTruncateIndexedDrawCount(int indexCount) {
+        int truncated = this.pryzma$truncatedIndexCount;
+        this.pryzma$truncatedIndexCount = -1;
+        return truncated >= 0 ? truncated : indexCount;
     }
 }

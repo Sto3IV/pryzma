@@ -1,9 +1,9 @@
 package net.pryzma.farlands;
 
 public final class FarlandsSettings {
-   public static volatile boolean enabled = true;
-   public static volatile int lodChunks = 128;
-   public static volatile int requestedLodChunks = 128;
+   public static volatile boolean enabled = false;
+   public static volatile int lodChunks = 0;
+   public static volatile int requestedLodChunks = 0;
    public static volatile int serverLodLimit = Integer.MAX_VALUE;
    public static volatile FarlandsSettings.Quality quality = FarlandsSettings.Quality.HIGH;
    public static volatile int threads = defaultThreads();
