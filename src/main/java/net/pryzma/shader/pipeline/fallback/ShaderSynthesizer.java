@@ -71,11 +71,11 @@ public class ShaderSynthesizer {
 				vec4 Color;
 				vec2 UV0;
 				ivec2 UV2;
-				vec3 pryzma_unpackPos(int packed) {
-				    return vec3((packed & 0xFF) - 7, ((packed >> 8) & 0xFF) - 7, ((packed >> 16) & 0xFF) - 7) / 15.0;
+				vec3 pryzma_unpackPos(int pr_packed) {
+				    return vec3((pr_packed & 0xFF) - 7, ((pr_packed >> 8) & 0xFF) - 7, ((pr_packed >> 16) & 0xFF) - 7) / 15.0;
 				}
-				vec4 pryzma_unpackUnorm(uint packed) {
-				    return vec4(packed & 0xFFu, (packed >> 8u) & 0xFFu, (packed >> 16u) & 0xFFu, (packed >> 24u) & 0xFFu) / 255.0;
+				vec4 pryzma_unpackUnorm(uint pr_packed) {
+				    return vec4(pr_packed & 0xFFu, (pr_packed >> 8u) & 0xFFu, (pr_packed >> 16u) & 0xFFu, (pr_packed >> 24u) & 0xFFu) / 255.0;
 				}
 				void pryzma_decodeTerrain() {
 				    int faceID = gl_VertexID >> 2;

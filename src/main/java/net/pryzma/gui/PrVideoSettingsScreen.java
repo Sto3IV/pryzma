@@ -25,6 +25,8 @@ import net.pryzma.shader.gui.screen.ShaderPackScreen;
  */
 public final class PrVideoSettingsScreen extends PrScreen {
     private static final int VERSION_COLOR = 0xFFA0A0A0;
+    private static final int RESTART_REQUIRED_COLOR = 0xFFDF5050;
+    private static final Component RESTART_REQUIRED = Component.translatable("options.restartRequired");
 
     private int mipmapsApplied;
     private AbstractWidget guiScale;
@@ -126,6 +128,13 @@ public final class PrVideoSettingsScreen extends PrScreen {
         g.text(font, version, 2, height - 10, VERSION_COLOR);
         String mc = "Minecraft " + SharedConstants.getCurrentVersion().name();
         g.text(font, mc, width - font.width(mc) - 2, height - 10, VERSION_COLOR);
+        if (minecraft.options.isRestartRequiredToApplyVideoSettings()) {
+            int msgW = font.width(RESTART_REQUIRED);
+            int leftBound = 2 + font.width(version) + 8;
+            int rightBound = width - font.width(mc) - 10;
+            int msgY = (width / 2 - msgW / 2 > leftBound && width / 2 + msgW / 2 < rightBound) ? height - 10 : height - 20;
+            g.centeredText(font, RESTART_REQUIRED, width / 2, msgY, RESTART_REQUIRED_COLOR);
+        }
     }
 
     /** Vanilla applies a new mipmap level when its video settings close; so does this screen. */
