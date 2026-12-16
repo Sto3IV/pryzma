@@ -282,6 +282,7 @@ public final class PryzmaConfig {
                 file = dir.resolve("optionsof.txt");
                 legacyPrefix = "of";
             } else {
+                syncFarlandsSettings();
                 return;
             }
         }

@@ -40,7 +40,7 @@ public final class FarlandsConfig {
 
    static {
       Builder b = new Builder();
-      ENABLED = b.define("enabled", true);
+      ENABLED = b.define("enabled", false);
       LOD_DISTANCE = b.defineInRange("lodDistance", 128, 16, 512);
       QUALITY = b.defineEnum("quality", FarlandsSettings.Quality.HIGH);
       THREADS = b.defineInRange("generationThreads", FarlandsSettings.defaultThreads(), 1, FarlandsSettings.maxThreads());
