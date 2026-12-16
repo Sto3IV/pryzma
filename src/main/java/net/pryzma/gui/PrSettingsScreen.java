@@ -14,6 +14,7 @@ import net.minecraft.client.Options;
 import net.minecraft.client.TextureFilteringMethod;
 import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.client.PrioritizeChunkUpdates;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -40,6 +41,9 @@ final class PrSettingsScreen extends PrScreen {
             this.title = title;
         }
     }
+
+    private static final int RESTART_REQUIRED_COLOR = 0xFFDF5050;
+    private static final Component RESTART_REQUIRED = Component.translatable("options.restartRequired");
 
     private final Page page;
 
@@ -377,6 +381,14 @@ final class PrSettingsScreen extends PrScreen {
                         window.setPreferredFullscreenVideoMode(mode);
                     }
                 });
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
+        if (page == Page.OTHER && minecraft.options.isRestartRequiredToApplyVideoSettings()) {
+            g.centeredText(font, RESTART_REQUIRED, width / 2, bottomY() - 14, RESTART_REQUIRED_COLOR);
+        }
     }
 
     @Override

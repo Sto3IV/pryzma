@@ -147,18 +147,18 @@ public final class TerrainVertexPullingTransformer {
 		}
 		tree.parseAndInjectNodes(t, ASTInjectionPoint.BEFORE_FUNCTIONS,
 			"""
-				vec3 pryzma_unpackTerrainPos(int packed) {
-				    return vec3((packed & 0xFF) - 7, ((packed >> 8) & 0xFF) - 7, ((packed >> 16) & 0xFF) - 7) / 15.0;
+				vec3 pryzma_unpackTerrainPos(int pr_packed) {
+				    return vec3((pr_packed & 0xFF) - 7, ((pr_packed >> 8) & 0xFF) - 7, ((pr_packed >> 16) & 0xFF) - 7) / 15.0;
 				}
 				""",
 			"""
-				vec4 pryzma_unpackUnorm4x8(uint packed) {
-				    return vec4(packed & 0xFFu, (packed >> 8u) & 0xFFu, (packed >> 16u) & 0xFFu, (packed >> 24u) & 0xFFu) / 255.0;
+				vec4 pryzma_unpackUnorm4x8(uint pr_packed) {
+				    return vec4(pr_packed & 0xFFu, (pr_packed >> 8u) & 0xFFu, (pr_packed >> 16u) & 0xFFu, (pr_packed >> 24u) & 0xFFu) / 255.0;
 				}
 				""",
 			"""
-				vec4 pryzma_unpackSnorm4x8(uint packed) {
-				    ivec4 b = ivec4(int(packed & 0xFFu), int((packed >> 8u) & 0xFFu), int((packed >> 16u) & 0xFFu), int((packed >> 24u) & 0xFFu));
+				vec4 pryzma_unpackSnorm4x8(uint pr_packed) {
+				    ivec4 b = ivec4(int(pr_packed & 0xFFu), int((pr_packed >> 8u) & 0xFFu), int((pr_packed >> 16u) & 0xFFu), int((pr_packed >> 24u) & 0xFFu));
 				    b -= ivec4(greaterThanEqual(b, ivec4(128))) * 256;
 				    return clamp(vec4(b) / 127.0, -1.0, 1.0);
 				}
