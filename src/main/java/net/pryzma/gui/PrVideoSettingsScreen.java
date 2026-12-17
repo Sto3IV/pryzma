@@ -16,7 +16,6 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.neoforged.fml.ModList;
 import net.pryzma.Pryzma;
-import net.pryzma.shader.gl.PrGl;
 import net.pryzma.shader.gui.screen.ShaderPackScreen;
 
 /**
@@ -39,7 +38,12 @@ public final class PrVideoSettingsScreen extends PrScreen {
     }
 
     @Override
-    protected void init() {
+    protected String screenTitleKey() {
+        return "options.videoTitle";
+    }
+
+    @Override
+    protected void initContent() {
         toChild = false;
         Options o = minecraft.options;
         List<AbstractWidget> cells = grid(
@@ -56,8 +60,8 @@ public final class PrVideoSettingsScreen extends PrScreen {
         PrButton itemsBtn = new PrButton(225, cellX(7), cellY(7), 150, Component.translatable("pr.options.items"),
                 b -> open(PrSettingsScreen.Page.ITEMS));
         itemsBtn.setTooltipKey("pr.options.items");
-        addRenderableWidget(itemsBtn);
-        addRenderableWidget(new PrButton(220, cellX(11), cellY(11), 150, Component.translatable("pr.options.quickInfo"),
+        addContentWidget(itemsBtn);
+        addContentWidget(new PrButton(220, cellX(11), cellY(11), 150, Component.translatable("pr.options.quickInfo"),
                 b -> open(PrSettingsScreen.Page.QUICK_INFO)));
         int y = cellY(12);
         int left = width / 2 - 155;
@@ -68,31 +72,35 @@ public final class PrVideoSettingsScreen extends PrScreen {
             shadersBtn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
                 Component.literal("Shaders require OpenGL or Vulkan. Switch Graphics API in Other... and restart.")));
         }
-        addRenderableWidget(shadersBtn);
-        addRenderableWidget(new PrButton(202, right, y, 150, Component.translatable("pr.options.quality"),
+        addContentWidget(shadersBtn);
+        addContentWidget(new PrButton(202, right, y, 150, Component.translatable("pr.options.quality"),
                 b -> open(PrSettingsScreen.Page.QUALITY)));
         y += 21;
-        addRenderableWidget(new PrButton(201, left, y, 150, Component.translatable("pr.options.details"),
+        addContentWidget(new PrButton(201, left, y, 150, Component.translatable("pr.options.details"),
                 b -> open(PrSettingsScreen.Page.DETAILS)));
-        addRenderableWidget(new PrButton(212, right, y, 150, Component.translatable("pr.options.performance"),
+        addContentWidget(new PrButton(212, right, y, 150, Component.translatable("pr.options.performance"),
                 b -> open(PrSettingsScreen.Page.PERFORMANCE)));
         y += 21;
-        addRenderableWidget(new PrButton(211, left, y, 150, Component.translatable("pr.options.animations"),
+        addContentWidget(new PrButton(211, left, y, 150, Component.translatable("pr.options.animations"),
                 b -> open(PrSettingsScreen.Page.ANIMATIONS)));
-        addRenderableWidget(new PrButton(222, right, y, 150, Component.translatable("pr.options.other"),
+        addContentWidget(new PrButton(222, right, y, 150, Component.translatable("pr.options.other"),
                 b -> open(PrSettingsScreen.Page.OTHER)));
-        addRenderableWidget(new PrButton(200, width / 2 - 100, bottomY(), 200, CommonComponents.GUI_DONE, b -> onClose()));
+        addContentWidget(new PrButton(200, width / 2 - 100, bottomY(), 200, CommonComponents.GUI_DONE, b -> onClose()));
+    }
+
+    @Override
+    void openChildScreen(Screen child) {
+        toChild = true;
+        super.openChildScreen(child);
     }
 
     private void open(PrSettingsScreen.Page page) {
-        toChild = true;
-        minecraft.gui.setScreen(new PrSettingsScreen(page, this));
+        openChildScreen(new PrSettingsScreen(page, this));
     }
 
     /** The shader pack screen of the Pryzma Shaders; it returns here. */
     private void openShaders() {
-        toChild = true;
-        minecraft.gui.setScreen(new ShaderPackScreen(this));
+        openChildScreen(new ShaderPackScreen(this));
     }
 
     /** 1.x: right-click lowers GUI Scale, wrapping from Auto to the largest scale that fits. */

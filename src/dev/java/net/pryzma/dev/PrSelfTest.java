@@ -27,6 +27,7 @@ import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.core.BlockPos;
@@ -46,6 +47,8 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.pryzma.PryzmaConfig;
 import net.pryzma.detail.PrDetailClassifier;
+import net.pryzma.gui.PrScreen;
+import net.pryzma.gui.PrVideoSettingsScreen;
 import net.pryzma.gui.PrZoom;
 import net.pryzma.farlands.client.FarlandsClient;
 import net.pryzma.shader.PryzmaShaders;
@@ -145,6 +148,24 @@ public final class PrSelfTest {
     private boolean sweepRestoreGuiScale;
     private boolean sweepExpectSubScreen;
 
+    // Automated all-language search UI + clickability + CJK cross-language sweep
+    private static final String[] PRYZMA_MC264_LANGS = {
+            "bg_bg", "ca_es", "cs_cz", "de_ch", "de_de",
+            "en_gb", "en_pt", "en_ud", "en_us",
+            "es_ar", "es_cl", "es_es", "es_mx", "es_ve",
+            "et_ee", "fa_ir", "fi_fi", "fr_ca", "fr_fr",
+            "hu_hu", "id_id", "it_it", "ja_jp", "ko_kr",
+            "lb_lu", "lol_us", "lzh", "nl_nl", "no_no",
+            "pl_pl", "pt_br", "pt_pt", "ro_ro", "ru_ru",
+            "sk_sk", "sv_se", "th_th", "tr_tr", "uk_ua",
+            "vi_vn", "zh_cn", "zh_hk", "zh_tw"
+    };
+    private int langSweepIndex;
+    private int langSweepPhase; // 0=idle, 1=open+idleShot, 2=clickSearch+type+clickResult+searchShot, 3=closeSearch+next
+    private String langSweepQuery;
+    private int langSweepPassed;
+    private int langSweepFailed;
+
     private PrSelfTest(List<String> steps) {
         this.steps = steps;
     }
@@ -184,6 +205,10 @@ public final class PrSelfTest {
         }
         if (sweepPhase > 0) {
             tickSweep(mc);
+            return;
+        }
+        if (langSweepPhase > 0) {
+            tickLangSweep(mc);
             return;
         }
         if (reloading) {
@@ -286,6 +311,21 @@ public final class PrSelfTest {
                 sweepIndex = 0;
                 sweepPhase = 1;
                 LOG.info("PRYZMA-SELFTEST starting sweep '{}'", sweepPrefix);
+            }
+            case "lang" -> switchLanguage(mc, arg);
+            case "searchopen" -> clickHeaderSearchButton(mc, true);
+            case "searchclose" -> clickHeaderSearchButton(mc, false);
+            case "type" -> typeIntoScreen(mc, arg);
+            case "hoverresult" -> hoverSearchResult(mc, Integer.parseInt(a[1]));
+            case "clickresult" -> clickSearchResult(mc, Integer.parseInt(a[1]));
+            case "langsweep" -> {
+                langSweepQuery = arg.isEmpty() ? "霧" : arg;
+                langSweepIndex = 0;
+                langSweepPassed = 0;
+                langSweepFailed = 0;
+                langSweepPhase = 1;
+                LOG.info("PRYZMA-SELFTEST starting langsweep across {} languages with query '{}'",
+                        PRYZMA_MC264_LANGS.length, langSweepQuery);
             }
             case "hover" -> {
                 Screen screen = mc.gui.screen();
@@ -823,6 +863,178 @@ public final class PrSelfTest {
                 sweepPhase = 1;
             }
             default -> sweepPhase = 0;
+        }
+    }
+
+    private static void switchLanguage(Minecraft mc, String code) {
+        mc.getLanguageManager().setSelected(code);
+        mc.options.languageCode = code;
+        mc.getLanguageManager().onResourceManagerReload(mc.getResourceManager());
+        LOG.info("PRYZMA-SELFTEST switched language to {}", code);
+    }
+
+    private static AbstractWidget findHeaderIconButton(Screen screen) {
+        int expectedX = screen.width / 2 + 135;
+        for (GuiEventListener child : screen.children()) {
+            if (child instanceof AbstractWidget w && w.isVisible() && w.active
+                    && w.getWidth() == 20 && w.getHeight() == 20
+                    && Math.abs(w.getX() - expectedX) <= 2 && w.getY() <= 14) {
+                return w;
+            }
+        }
+        return null;
+    }
+
+    private static void clickHeaderSearchButton(Minecraft mc, boolean expectOpen) {
+        Screen screen = mc.gui.screen();
+        if (!(screen instanceof PrScreen pr)) {
+            throw new IllegalStateException("current screen is not PrScreen: " + screen);
+        }
+        AbstractWidget btn = findHeaderIconButton(screen);
+        if (btn == null) {
+            throw new IllegalStateException("search header button not found/visible on " + screen.getClass().getSimpleName());
+        }
+        clickWidgetSingle(mc, screen, btn, InputConstants.MOUSE_BUTTON_LEFT);
+        if (pr.isSearchActive() != expectOpen) {
+            throw new IllegalStateException("expected searchActive=" + expectOpen + " after click, got " + pr.isSearchActive());
+        }
+        LOG.info("PRYZMA-SELFTEST header click OK -> searchActive={}", pr.isSearchActive());
+    }
+
+    private static void typeIntoScreen(Minecraft mc, String text) {
+        Screen screen = mc.gui.screen();
+        if (screen == null) {
+            throw new IllegalStateException("no screen open for type");
+        }
+        for (int i = 0; i < text.length(); ) {
+            int cp = text.codePointAt(i);
+            i += Character.charCount(cp);
+            screen.charTyped(new CharacterEvent(cp));
+        }
+        if (screen instanceof PrScreen pr) {
+            LOG.info("PRYZMA-SELFTEST typed '{}' -> query='{}' matches={}", text, pr.getSearchQuery(), pr.getSearchMatchCount());
+        }
+    }
+
+    private static List<AbstractWidget> searchResultWidgets(Screen screen) {
+        List<AbstractWidget> out = new ArrayList<>();
+        for (GuiEventListener child : screen.children()) {
+            if (child instanceof AbstractWidget w && w.isVisible() && w.getWidth() == 150 && w.getHeight() == 20 && w.getY() >= 24) {
+                out.add(w);
+            }
+        }
+        return out;
+    }
+
+    private static void hoverSearchResult(Minecraft mc, int idx) {
+        Screen screen = mc.gui.screen();
+        if (screen == null) return;
+        List<AbstractWidget> list = searchResultWidgets(screen);
+        if (idx < 0 || idx >= list.size()) {
+            throw new IllegalArgumentException("search result index " + idx + " out of bounds (" + list.size() + ")");
+        }
+        AbstractWidget target = list.get(idx);
+        double scale = mc.getWindow().getGuiScale();
+        double x = target.getX() + target.getWidth() / 2.0;
+        double y = target.getY() + target.getHeight() / 2.0;
+        SDLMouse.SDL_WarpMouseInWindow(mc.getWindow().handle(), (float) (x * scale), (float) (y * scale));
+        mc.mouseHandler.onMove(mc.getWindow().handle(), x * scale, y * scale, 0, 0);
+    }
+
+    private static void clickSearchResult(Minecraft mc, int idx) {
+        Screen screen = mc.gui.screen();
+        if (screen == null) return;
+        List<AbstractWidget> list = searchResultWidgets(screen);
+        if (idx < 0 || idx >= list.size()) {
+            throw new IllegalArgumentException("search result index " + idx + " out of bounds (" + list.size() + ")");
+        }
+        AbstractWidget target = list.get(idx);
+        String before = target.getMessage().getString();
+        clickWidgetSingle(mc, screen, target, InputConstants.MOUSE_BUTTON_LEFT);
+        String after = target.getMessage().getString();
+        LOG.info("PRYZMA-SELFTEST clickresult[{}] '{}' -> '{}' changed={}", idx, before, after, !before.equals(after));
+    }
+
+    private void tickLangSweep(Minecraft mc) {
+        if (langSweepIndex >= PRYZMA_MC264_LANGS.length) {
+            switchLanguage(mc, "en_us");
+            LOG.info("PRYZMA-SELFTEST LANGSWEEP_DONE total={} passed={} failed={}",
+                    PRYZMA_MC264_LANGS.length, langSweepPassed, langSweepFailed);
+            langSweepPhase = 0;
+            return;
+        }
+        String code = PRYZMA_MC264_LANGS[langSweepIndex];
+        switch (langSweepPhase) {
+            case 1 -> {
+                switchLanguage(mc, code);
+                mc.gui.setScreen(new PrVideoSettingsScreen(null));
+                parkMouse(mc);
+                Screen screen = mc.gui.screen();
+                int titleW = mc.font.width(screen.getTitle());
+                int gapToSearchBtn = 135 - (titleW / 2);
+                LOG.info("PRYZMA-SELFTEST LANG_IDLE lang={} title='{}' titleW={} gapToBtn={}px",
+                        code, screen.getTitle().getString(), titleW, gapToSearchBtn);
+                pendingShot = "lang_idle_" + code;
+                langSweepPhase = 2;
+            }
+            case 2 -> {
+                try {
+                    Screen screen = mc.gui.screen();
+                    if (!(screen instanceof PrScreen pr)) {
+                        throw new IllegalStateException("not PrScreen");
+                    }
+                    // 1. Real click on the 20x20 search icon button
+                    clickHeaderSearchButton(mc, true);
+                    // 2. Real char-by-char CJK cross-language typing via CharacterEvent
+                    typeIntoScreen(mc, langSweepQuery);
+                    int matches = pr.getSearchMatchCount();
+                    if (matches <= 0) {
+                        throw new IllegalStateException("0 matches for cross-language query '" + langSweepQuery + "'");
+                    }
+                    // 3. Find first active non-nav toggle button and verify real click toggles it, then restore
+                    List<AbstractWidget> results = searchResultWidgets(screen);
+                    boolean toggled = false;
+                    for (AbstractWidget w : results) {
+                        if (w.active && !w.getMessage().getString().endsWith("...")
+                                && !(w instanceof net.minecraft.client.gui.components.AbstractSliderButton)) {
+                            String before = w.getMessage().getString();
+                            clickWidgetSingle(mc, screen, w, InputConstants.MOUSE_BUTTON_LEFT);
+                            String after = w.getMessage().getString();
+                            toggled = !before.equals(after);
+                            // Restore original state by cycling back (or leave toggled cleanly if 3-state, click back)
+                            for (int r = 0; r < 6 && !w.getMessage().getString().equals(before); r++) {
+                                clickWidgetSingle(mc, screen, w, InputConstants.MOUSE_BUTTON_LEFT);
+                            }
+                            LOG.info("PRYZMA-SELFTEST LANG_SEARCH lang={} query='{}' matches={} clicked='{}'->'{}' toggled={}",
+                                    code, langSweepQuery, matches, before, after, toggled);
+                            break;
+                        }
+                    }
+                    if (!toggled) {
+                        throw new IllegalStateException("no toggleable result changed state on click");
+                    }
+                    hoverSearchResult(mc, 0);
+                    pendingShot = "lang_search_" + code;
+                    langSweepPassed++;
+                } catch (Exception e) {
+                    LOG.error("PRYZMA-SELFTEST LANG_FAIL lang={}: {}", code, e.toString());
+                    langSweepFailed++;
+                }
+                langSweepPhase = 3;
+            }
+            case 3 -> {
+                try {
+                    if (mc.gui.screen() instanceof PrScreen pr && pr.isSearchActive()) {
+                        clickHeaderSearchButton(mc, false);
+                    }
+                } catch (Exception e) {
+                    LOG.error("PRYZMA-SELFTEST LANG_CLOSE_FAIL lang={}: {}", code, e.toString());
+                    langSweepFailed++;
+                }
+                langSweepIndex++;
+                langSweepPhase = 1;
+            }
+            default -> langSweepPhase = 0;
         }
     }
 

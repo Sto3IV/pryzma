@@ -470,7 +470,7 @@ public class ShaderPackSelectionList extends ShaderObjectSelectionList<ShaderPac
 
 			int color;
 			if (shadersEnabled && this.isApplied()) {
-				color = 0xFFFFB92B;
+				color = 0xFFFFC857;
 			} else if (!shadersEnabled && !mouseOver) {
 				color = 0xFFA2A2A2;
 			} else if (mouseOver || this.isSelected()) {
