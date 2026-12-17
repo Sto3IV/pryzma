@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueOutput;
 
 /**
- * Client-side facts about one entity that OptiFine rules read: where it spawned (random textures and
+ * Client-side facts about one entity that pack-format rules read: where it spawned (random textures and
  * models match {@code biomes} and {@code heights} against the spawn point, not the current one),
  * cached NBT and the block it stands on, and the {@code var.*} values of CEM animations.
  */

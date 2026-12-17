@@ -4,7 +4,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Time-based approach towards a target colour, so crossing a biome border blends the sky, fog and
- * underwater colours over about a second instead of switching them (OptiFine's colour fader).
+ * underwater colours over about a second instead of switching them (smooth biome/underwater colour fader).
  */
 final class PrColorFader {
     private Vec3 color;

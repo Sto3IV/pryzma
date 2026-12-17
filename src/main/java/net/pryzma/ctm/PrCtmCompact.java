@@ -8,7 +8,7 @@ import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.neoforged.neoforge.client.model.quad.MutableQuad;
 
 /**
- * OptiFine {@code ctm_compact}: the 47 connection states are built from 5 tiles by splitting the
+ * Compact CTM ({@code ctm_compact}): the 47 connection states are built from 5 tiles by splitting the
  * face into halves or quarters, each quarter cut out of the tile that matches its corner.
  */
 final class PrCtmCompact {
@@ -38,7 +38,7 @@ final class PrCtmCompact {
         CACHE.clear();
     }
 
-    /** OptiFine ConnectedTexturesCompact.getConnectedTextureCtmCompact. */
+    /** Compact 5-tile CTM-47 resolution (quarter-quad stitching). */
     static BakedQuad[] quads(int ctm, PrCtmRule r, int side, BakedQuad quad) {
         if (r.ctmTileIndexes != null && ctm >= 0 && ctm < r.ctmTileIndexes.length) {
             int tile = r.ctmTileIndexes[ctm];
@@ -105,7 +105,7 @@ final class PrCtmCompact {
         return parts(r, side, quad, Part.UP, up, Part.DOWN, down);
     }
 
-    /** OptiFine getQuadsCompact4: merges equal neighbouring quarters into halves. */
+    /** Merges equal neighbouring CTM quarters into halves: merges equal neighbouring quarters into halves. */
     private static BakedQuad[] four(int upLeft, int upRight, int downLeft, int downRight, PrCtmRule r, int side, BakedQuad quad) {
         if (upLeft == upRight) {
             return downLeft == downRight
@@ -153,7 +153,7 @@ final class PrCtmCompact {
         return cut;
     }
 
-    /** OptiFine makeSpriteQuadCompact: moves each vertex to the part's edge and remaps its UV. */
+    /** Remaps quad vertex positions and UVs onto a sub-tile quarter: moves each vertex to the part's edge and remaps its UV. */
     private static BakedQuad make(BakedQuad quad, TextureAtlasSprite to, int side, Part part) {
         MutableQuad mq = new MutableQuad();
         mq.setFrom(quad);

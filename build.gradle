@@ -17,27 +17,11 @@ base {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
-// Pryzma 1.x shipped a ModLauncher ITransformationService that swapped whole vanilla
-// classes (srg/ payload, libs/pryzma-loader.jar). None of it is part of 2.0: the files
-// that still sit on disk are excluded here so they are neither compiled nor packaged.
 sourceSets {
     main {
-        java {
-            exclude 'net/pryzma/neoforge/**'
-        }
         resources {
             srcDir 'src/generated/resources'
             exclude '**/*.bbmodel', 'src/generated/**/.cache'
-            exclude 'srg/**', 'pryzma/**', 'files.txt', 'patch.cfg', 'patch2.cfg', 'META-INF/services/**'
-            // Moved next to its loader: net/pryzma/core/match/flattening_ids.txt.
-            exclude 'flattening_ids.txt'
-            // Superseded by assets/pryzma/lang/*.json and assets/pryzma/ctm_default/**.
-            exclude 'assets/minecraft/optifine/lang/**', 'assets/minecraft/optifine/ctm/**'
-        }
-    }
-    test {
-        java {
-            exclude 'net/pryzma/neoforge/**'
         }
     }
     // Scripted in-game self-test (net.pryzma.dev). Loaded only by the runSelftest run,

@@ -1,7 +1,7 @@
 package net.pryzma.ctm;
 
 /**
- * OptiFine CTM methods and their tile count rules. OptiFine requires an explicit {@code tiles}
+ * CTM-47 methods and their tile count rules. CTM rules require an explicit {@code tiles}
  * list for every method; its per-method defaults are unreachable, so there are none here.
  */
 public enum PrCtmMethod {

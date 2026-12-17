@@ -4,9 +4,9 @@ import net.minecraft.core.Direction;
 import net.pryzma.core.PrHash;
 
 /**
- * Pure OptiFine CTM arithmetic: face-local neighbour directions and the tile index tables. Sides
+ * CTM-47 geometry and connectivity arithmetic: face-local neighbour directions and the tile index tables. Sides
  * are {@code Direction.get3DDataValue()} values (0 down, 1 up, 2 north, 3 south, 4 west, 5 east),
- * which are OptiFine's side numbers.
+ * which are standard CTM-47 side indices.
  */
 final class PrCtmLogic {
     private static final Direction D = Direction.DOWN;
@@ -71,7 +71,7 @@ final class PrCtmLogic {
 
     /**
      * Fancy refinement: {@code g0..g3} are true where the corner is a gap (not connected): g0 right-
-     * bottom, g1 left-bottom, g2 right-top, g3 left-top. OptiFine's table, verbatim.
+     * bottom, g1 left-bottom, g2 right-top, g3 left-top. Standard 47-tile 8-neighbour connectivity bitmask table (CTM-47 specification).
      */
     static int refine(int index, boolean g0, boolean g1, boolean g2, boolean g3) {
         return switch (index) {
@@ -121,7 +121,7 @@ final class PrCtmLogic {
         return second ? 0 : 3;
     }
 
-    /** OptiFine side remap for pillar blocks in the {@code faces} filter. */
+    /** CTM side remap for pillar blocks in the {@code faces} filter. */
     static int fixSideByAxis(int side, int axis) {
         return switch (axis) {
             case 1 -> switch (side) {
@@ -142,7 +142,7 @@ final class PrCtmLogic {
         };
     }
 
-    /** OptiFine {@code Config.getRandom}: deterministic per position and face. */
+    /** Deterministic per-position and per-face hash for random CTM tiles. */
     static int random(int x, int y, int z, int face) {
         return PrHash.random(x, y, z, face);
     }

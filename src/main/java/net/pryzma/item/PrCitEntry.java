@@ -20,7 +20,7 @@ final class PrCitEntry {
     final Map<String, ItemModel> subTextures;
     final Identifier plainTexture;
     final Map<String, Identifier> plainTextures;
-    /** Glint texture width in pixels; the glint is scaled by it as in OptiFine. */
+    /** Glint texture width in pixels; the glint is scaled by it per classic pack-format rules. */
     final int width;
     /** Texture models wrapped around the item models they replace; render thread only. */
     private final Map<ItemModel, ItemModel> wrapped = new IdentityHashMap<>();

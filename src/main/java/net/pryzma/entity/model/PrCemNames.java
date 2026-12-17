@@ -6,7 +6,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The {@code .jem} names of a model layer, the scheme OptiFine packs and EMF use: the layer's model
+ * The {@code .jem} names of a model layer, the scheme classic resource packs and EMF use: the layer's model
  * path, {@code _<layer>} for layers other than {@code main}, a few historical renames, and fallback
  * names tried in order ({@code player_slim} falls back to {@code player}, cart variants to
  * {@code minecart} ...). The part name table is looked up under {@link #mapId}.

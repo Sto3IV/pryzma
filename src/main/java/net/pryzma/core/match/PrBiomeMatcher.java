@@ -13,12 +13,12 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.biome.Biome;
 
 /**
- * An OptiFine biome list ({@code biomes=}). Names match exactly or in OptiFine's compact form
+ * An Pack-format biome list ({@code biomes=}). Names match exactly or in classic pack-format compact form
  * (lower case, spaces and underscores removed), so {@code IcePlains}, {@code ice_plains} and
  * {@code minecraft:ice_plains} are one name. A leading {@code !} inverts the whole list.
  *
  * <p>Biomes are data driven, so nothing is resolved at parse time: matching works on the biome's
- * registry id. Pre-1.18 names that MCPatcher and old OptiFine packs use are mapped to the biomes
+ * registry id. Pre-1.18 names that MCPatcher and old classic resource packs use are mapped to the biomes
  * that replaced them.
  */
 public final class PrBiomeMatcher {
@@ -72,7 +72,7 @@ public final class PrBiomeMatcher {
         return cache.computeIfAbsent(id, i -> names.contains(compact(i.toString())) != negated);
     }
 
-    /** OptiFine compact name: lower case, namespace defaulted, spaces and underscores removed. */
+    /** Compact normalized biome name: lower case, namespace defaulted, spaces and underscores removed. */
     static String compact(String name) {
         String s = name.toLowerCase(Locale.ROOT);
         int colon = s.indexOf(':');

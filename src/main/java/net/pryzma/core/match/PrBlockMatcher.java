@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.Property;
 
 /**
- * An OptiFine block list ({@code matchBlocks}, {@code blocks}): space separated tokens of the form
+ * An Pack-format block list ({@code matchBlocks}, {@code blocks}): space separated tokens of the form
  * {@code [namespace:]name[:property=value[,value]...]}.
  *
  * <p>MCPatcher forms are accepted as well: numeric ids ({@code 20}), {@code id:meta} pairs

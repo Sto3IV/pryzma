@@ -3,7 +3,7 @@ package net.pryzma.lightmap;
 import net.pryzma.core.res.PrImage;
 
 /**
- * An OptiFine lightmap image, pre-split into float RGB.
+ * An custom pack lightmap image, pre-split into float RGB.
  *
  * <p>Layout: rows 0-15 are the sky light levels, rows 16-31 the block light levels; a 64 px tall
  * image repeats both blocks in rows 32-63 for night vision. The horizontal axis is sampled

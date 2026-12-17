@@ -19,7 +19,7 @@ import net.pryzma.core.res.PrPaths;
 import net.pryzma.core.res.PrProperties;
 
 /**
- * One OptiFine sky layer ({@code sky/world<N>/sky<i>.properties}): a cube-mapped texture (3x2 faces)
+ * One Custom pack sky layer ({@code sky/world<N>/sky<i>.properties}): a cube-mapped texture (3x2 faces)
  * shown between fade times, optionally rotating with the sun, filtered by weather, day number,
  * biome and height.
  */
@@ -141,7 +141,7 @@ final class PrSkyLayer {
         return -1;
     }
 
-    /** OptiFine axis: {@code x y z} in pack space becomes {@code (z, y, -x)}. */
+    /** Pack-format sky rotation axis: {@code x y z} in pack space becomes {@code (z, y, -x)}. */
     static float[] parseAxis(String s, Consumer<String> warn) {
         if (s == null) {
             return DEFAULT_AXIS;
@@ -218,7 +218,7 @@ final class PrSkyLayer {
         return Math.clamp(b, 0.0F, 1.0F);
     }
 
-    /** Biome / height filter, eased over {@code transition} seconds as OptiFine's SmoothFloat does. */
+    /** Biome / height filter, eased over {@code transition} seconds using exponential smoothing. */
     float positionBrightness(Level level, BlockPos camera) {
         if (biomes == null && heights == null) {
             return 1.0F;
@@ -243,7 +243,7 @@ final class PrSkyLayer {
         return smoothValue;
     }
 
-    /** OptiFine SmoothFloat step, frame-rate independent. */
+    /** Frame-rate-independent exponential smoothing step. */
     static float smooth(float previous, float target, float dt, float fadeSeconds) {
         if (dt <= 0.0F) {
             return previous;
@@ -271,7 +271,7 @@ final class PrSkyLayer {
         pose.rotate(new Quaternionf().rotationAxis(angle, axis[0], axis[1], axis[2]));
     }
 
-    /** Emits the six cube faces; the texture is a 3x2 grid of faces, OptiFine face order. */
+    /** Emits the six cube faces; the texture is a 3x2 grid of faces, standard sky-box cube face order. */
     static void emitCube(PoseStack pose, VertexConsumer buffer) {
         pose.pushPose();
         pose.rotate(new Quaternionf().rotationX((float) Math.toRadians(90.0F)));
