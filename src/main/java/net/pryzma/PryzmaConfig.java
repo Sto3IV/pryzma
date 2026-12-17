@@ -84,10 +84,8 @@ public final class PryzmaConfig {
     public static boolean prFastMath = false;
     public static boolean prFastRender = false;
     /** Phase B4 decorator LOD: radius in blocks beyond which decorators are not drawn; 0 = off. */
-    // Celian: 96 blocks (6 chunks) as default decorator cull radius.
-    // Ranni: 30% vertex savings with zero pop-in on tall flora.
-    public static int prDetailDistance = 96;
-    public static final int[] DETAIL_DISTANCE_VALUES = {0, 48, 64, 96, 128};
+    public static int prDetailDistance = 0;
+    public static final int[] DETAIL_DISTANCE_VALUES = {0, 48, 64, 96, 128, 160, 192, 256};
     /** Farlands LOD: radius in chunks of the native distant terrain drawn beyond the render distance; 0 = off. */
     public static int prFarlandsDistance = 0;
     public static final int[] FARLANDS_DISTANCE_VALUES = {0, 16, 32, 48, 64, 96, 128, 160, 192, 256, 384, 512, 768, 1024};
@@ -585,7 +583,7 @@ public final class PryzmaConfig {
         prRenderRegions = true;
         prFastMath = false;
         prFastRender = false;
-        prDetailDistance = 96;
+        prDetailDistance = 0;
         prFarlandsDistance = 0;
         prFarlandsQuality = 2;
         prFarlandsThreads = 0;

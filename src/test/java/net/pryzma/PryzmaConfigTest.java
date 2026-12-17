@@ -68,10 +68,13 @@ class PryzmaConfigTest {
     void detailDistanceIsOffByDefaultAndAcceptsOnlyItsSteps() {
         int saved = PryzmaConfig.prDetailDistance;
         try {
-            assertEquals(96, saved, "B4 ships at 96 blocks by default");
+            assertEquals(0, saved, "Detail Distance ships OFF by default");
             PryzmaConfig.apply(Map.of("prDetailDistance", "64"));
             assertEquals(64, PryzmaConfig.prDetailDistance);
             assertEquals("64", PryzmaConfig.snapshot().get("prDetailDistance"));
+            PryzmaConfig.apply(Map.of("prDetailDistance", "256"));
+            assertEquals(256, PryzmaConfig.prDetailDistance);
+            assertEquals("256", PryzmaConfig.snapshot().get("prDetailDistance"));
             PryzmaConfig.apply(Map.of("prDetailDistance", "50"));
             assertEquals(0, PryzmaConfig.prDetailDistance, "an unknown value falls back to off");
         } finally {
