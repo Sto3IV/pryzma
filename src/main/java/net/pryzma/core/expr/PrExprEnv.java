@@ -5,7 +5,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.pryzma.Pryzma;
 
 /**
- * The world state that OptiFine's built-in expression functions read: {@code time},
+ * The world state that built-in pack expression functions read: {@code time},
  * {@code day_time}, {@code day_count}, the clock of {@code smooth()} and the frame counter that
  * throttles {@code print()}. Tests supply their own; the game uses {@link #minecraft()}.
  */

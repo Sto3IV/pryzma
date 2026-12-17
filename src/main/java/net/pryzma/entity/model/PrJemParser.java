@@ -17,8 +17,8 @@ import net.minecraft.resources.Identifier;
 import net.pryzma.core.res.PrPaths;
 
 /**
- * Parser of OptiFine {@code .jem} / {@code .jpm} custom entity models, following OptiFine's
- * {@code CustomEntityModelParser} and {@code PlayerItemParser}:
+ * Parser of CEM {@code .jem} / {@code .jpm} custom entity models, following the classic
+ * custom entity model pack specification:
  *
  * <ul>
  *   <li>per top-level entry: {@code baseId} copies the keys of an earlier entry with that
@@ -26,7 +26,7 @@ import net.pryzma.core.res.PrPaths;
  *       present win, {@code id} is never copied</li>
  *   <li>{@code invertAxis} negates the named axes of {@code translate} and {@code rotate} and
  *       mirrors box coordinates ({@code x = -x - width})</li>
- *   <li>a box uses {@code textureOffset} (sizes truncated to whole pixels, as OptiFine does) or
+ *   <li>a box uses {@code textureOffset} (sizes truncated to whole pixels, per pack-format rules) or
  *       face rectangles {@code uvDown uvUp uvNorth uvSouth uvWest uvEast} (legacy
  *       {@code uvFront uvBack uvLeft uvRight} fill missing north, south, west, east)</li>
  *   <li>EMF extensions: per-axis growth {@code sizeAddX/Y/Z} or {@code sizesAdd}</li>
@@ -175,7 +175,7 @@ public final class PrJemParser {
         if (faces != null) {
             return new PrJem.Box(c[0], c[1], c[2], c[3], c[4], c[5], gx, gy, gz, 0.0F, 0.0F, faces);
         }
-        // OptiFine truncates the sizes of texture-offset boxes to whole pixels.
+        // Texture-offset box dimensions are truncated to whole pixels per CEM pack spec.
         return new PrJem.Box(c[0], c[1], c[2], (int) c[3], (int) c[4], (int) c[5], gx, gy, gz, offset[0], offset[1], null);
     }
 
@@ -195,7 +195,7 @@ public final class PrJemParser {
         return any ? uvs : null;
     }
 
-    /** OptiFine {@code CustomEntityModelParser.getResourceLocation}, in the model's namespace. */
+    /** CEM texture path resolution, in the model's namespace. */
     static Identifier resolve(Identifier model, String base, String path, String extension) {
         String p = path.trim();
         if (!p.endsWith(extension)) {

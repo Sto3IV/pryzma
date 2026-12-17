@@ -8,7 +8,7 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 
 /**
- * OptiFine zoom: while the key (C) is held with no screen open, the field of view shrinks four
+ * Smooth camera zoom: while the key (C) is held with no screen open, the field of view shrinks four
  * times and the smooth camera is on; releasing it restores the player's own smooth camera.
  */
 public final class PrZoom {

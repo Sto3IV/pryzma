@@ -5,7 +5,7 @@ import net.minecraft.client.server.IntegratedServer;
 import net.pryzma.PryzmaConfig;
 
 /**
- * Smooth World as OptiFine defines it: on a single-core machine the integrated server runs below
+ * Smooth World behavior: on a single-core machine the integrated server runs below
  * the render thread so frames stay even; with more cores both keep their usual priorities.
  */
 public final class PrServerPriority {

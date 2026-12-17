@@ -179,7 +179,7 @@ final class PrFunctions {
 
     /**
      * {@code smooth([id,] value[, fadeUp[, fadeDown]])}: a number literal as first argument is an
-     * explicit id; otherwise the call gets its own id and the arguments shift by one, as in OptiFine.
+     * explicit id; otherwise the call gets its own id and the arguments shift by one, per classic pack-format rules.
      */
     private static PrExpr.F smooth(PrExpr[] args, PrExprEnv env) {
         if (args[0] instanceof PrExpr.Constant id && args.length >= 2) {

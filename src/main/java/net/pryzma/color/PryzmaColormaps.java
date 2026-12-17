@@ -32,7 +32,7 @@ import net.pryzma.core.res.PrProperties;
 import net.pryzma.core.res.PrResources;
 
 /**
- * OptiFine / MCPatcher custom colours: {@code color.properties} and {@code colormap/}.
+ * Classic resource-pack custom colours: {@code color.properties} and {@code colormap/}.
  *
  * <p>All state lives in one immutable {@link Data} snapshot built on the reload worker and swapped
  * in on the render thread, so chunk-build threads never observe a half-loaded palette. Block
@@ -334,7 +334,7 @@ public final class PryzmaColormaps {
 
     /**
      * Overworld sky colour: the colormap replaces the biome sky tint while vanilla's time of day and
-     * weather factor ({@code vanilla / (0.5, 0.66275, 1)}) is kept, as in OptiFine.
+     * weather factor ({@code vanilla / (0.5, 0.66275, 1)}) is kept, per classic pack-format rules.
      */
     public static Vec3 skyColor(Vec3 vanilla, ClientLevel level, double x, double y, double z) {
         if (!active()) {

@@ -15,11 +15,11 @@ import net.pryzma.core.res.PrProperties;
 import net.pryzma.core.res.PrResources;
 
 /**
- * One OptiFine colormap.
+ * One pack-format colormap.
  *
  * <ul>
  *   <li>{@code vanilla}: x = 1 - temperature, y = 1 - temperature * downfall (the grass.png scheme)</li>
- *   <li>{@code grid}: x = OptiFine biome id, y = block height - {@code yOffset}, optionally jittered
+ *   <li>{@code grid}: x = legacy biome grid index, y = block height - {@code yOffset}, optionally jittered
  *       per column by {@code yVariance}</li>
  *   <li>{@code fixed}: a single {@code color}</li>
  * </ul>
@@ -193,7 +193,7 @@ public final class PrColormap {
     private int grid(Biome biome, int x, int y, int z) {
         int cy = y - yOffset;
         if (yVariance > 0) {
-            // OptiFine writes "x << 16 + z", which Java parses as x << (16 + z); packs are tuned to it.
+            // Classic pack colormaps expect bit-shift precedence x << (16 + z) for column jitter.
             int seed = x << 16 + z;
             int range = yVariance * 2 + 1;
             cy += (PrHash.intHash(seed) & 0xFF) % range - yVariance;
@@ -201,7 +201,7 @@ public final class PrColormap {
         return image.getClamped(PrBiomes.gridId(biome), cy) & 0xFFFFFF;
     }
 
-    /** Average over a square of columns at {@code pos}'s height, as OptiFine's smooth sampling does. */
+    /** Average over a square of columns at {@code pos}'s height, using smooth neighbourhood averaging. */
     public int smooth(BlockAndTintGetter level, BlockPos pos, int radius) {
         if (format == Format.FIXED) {
             return color;

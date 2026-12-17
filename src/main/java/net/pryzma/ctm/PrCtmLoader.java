@@ -19,7 +19,7 @@ import net.pryzma.core.res.PrResources;
 /**
  * Collects the CTM rules of the current resource packs and the tile textures they need.
  *
- * <p>Order follows OptiFine: the highest priority pack first, files by path inside a pack, and
+ * <p>Priority order: the highest priority pack first, files by path inside a pack, and
  * Pryzma's built-in glass, bookshelf and sandstone rules last, and only for textures that no pack
  * replaces.
  */

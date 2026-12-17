@@ -45,7 +45,7 @@ public final class PrCemPart extends ModelPart {
     /**
      * Custom parts keep their pose when vanilla resets a model ({@code HierarchicalModel} resets
      * every part each frame): their pose belongs to the {@code .jem} and its animations, as in
-     * OptiFine, which skips {@code loadPose} for custom parts.
+     * classic CEM behavior, which skips {@code loadPose} for custom parts.
      */
     @Override
     public void loadPose(PartPose pose) {

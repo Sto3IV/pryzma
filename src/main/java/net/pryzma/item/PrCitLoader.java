@@ -26,7 +26,7 @@ import net.pryzma.core.res.PrResources;
  * rules in OptiFine order, the pack-local model JSONs they reach, the block atlas sprites of item
  * rules and the plain textures (and glint widths) of armor, elytra and enchantment rules.
  *
- * <p>Rules come in OptiFine's per-pack order: a file that exists in several packs yields a rule
+ * <p>Rules come in highest-priority-pack-first order: a file that exists in several packs yields a rule
  * per copy, the higher pack's first, so a lower pack's rule still applies where the higher one
  * does not match.
  */

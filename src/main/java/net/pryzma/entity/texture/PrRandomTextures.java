@@ -16,7 +16,7 @@ import net.pryzma.core.res.PrResources;
 import net.pryzma.entity.PrRandomProperties;
 
 /**
- * Loader of OptiFine random entity textures. A texture {@code textures/<path>.png} varies through
+ * Loader of Random entity textures. A texture {@code textures/<path>.png} varies through
  * {@code optifine/random/<path>.properties} or numbered files {@code optifine/random/<path>2.png ...};
  * the MCPatcher-era layout maps {@code textures/entity/<path>} to {@code optifine/mob/<path>}
  * ({@code mcpatcher/mob/} is read as the same tree). Overlay textures such as {@code spider_eyes}
@@ -98,7 +98,7 @@ public final class PrRandomTextures {
         return path.startsWith(from) ? texture.withPath(to + path.substring(from.length())) : null;
     }
 
-    /** OptiFine {@code getLocationIndexed}: {@code a.png} to {@code a2.png}, {@code a1.png} to {@code a1.2.png}. */
+    /** Indexed variant path resolution: {@code a.png} to {@code a2.png}, {@code a1.png} to {@code a1.2.png}. */
     static Identifier indexed(Identifier location, int index) {
         String path = location.getPath();
         int dot = path.lastIndexOf('.');

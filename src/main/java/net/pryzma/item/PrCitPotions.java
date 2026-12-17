@@ -107,7 +107,7 @@ final class PrCitPotions {
     }
 
     /**
-     * OptiFine's damage of a potion item: 0 without a potion, the legacy value (with the splash
+     * Legacy potion damage mapping: 0 without a potion, the legacy value (with the splash
      * bit for splash potions) for a vanilla potion, -1 for any other.
      */
     static int damage(String potionId, boolean splash) {

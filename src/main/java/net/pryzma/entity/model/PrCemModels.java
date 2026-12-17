@@ -217,7 +217,7 @@ public final class PrCemModels {
         return null;
     }
 
-    /** OptiFine variant numbering: {@code creeper} to {@code creeper2}, {@code name1} to {@code name1.2}. */
+    /** Pack-format variant numbering: {@code creeper} to {@code creeper2}, {@code name1} to {@code name1.2}. */
     static String indexed(String name, int index) {
         boolean digit = !name.isEmpty() && Character.isDigit(name.charAt(name.length() - 1));
         return name + (digit ? "." : "") + index;
@@ -250,7 +250,7 @@ public final class PrCemModels {
 
     // ------------------------------------------------------------------ variants
 
-    /** OptiFine names the model of an entity after its id, with the same renames as the layers. */
+    /** Entity model filenames follow entity ids, with the same renames as the layers. */
     static String entityName(Identifier entityId) {
         return switch (entityId.getPath()) {
             case "ender_dragon" -> "dragon";

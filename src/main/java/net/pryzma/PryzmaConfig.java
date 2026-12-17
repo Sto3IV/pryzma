@@ -263,7 +263,7 @@ public final class PryzmaConfig {
 
     // ---------------------------------------------------------------- persistence
 
-    /** Loads {@code optionspr.txt} from {@code dir}, falling back to the 1.x and OptiFine files. */
+    /** Loads {@code optionspr.txt} from {@code dir}, falling back to legacy config files if present. */
     public static void load(Path dir) {
         loadFile(dir);
     }

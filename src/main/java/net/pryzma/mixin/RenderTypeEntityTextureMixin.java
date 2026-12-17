@@ -14,7 +14,7 @@ import net.pryzma.entity.texture.PrEntityTextures;
 /**
  * Every entity render type factory maps its texture through {@link PrEntityTextures#remap}, which
  * picks the random variant of the entity being rendered and, in the emissive pass, its emissive
- * texture (OptiFine's {@code RenderType.getCustomTexture}). One-argument overloads that delegate to
+ * texture (entity custom render-layer texture resolution). One-argument overloads that delegate to
  * the two-argument ones are left alone so a texture is mapped exactly once.
  */
 @Mixin(RenderTypes.class)
@@ -40,7 +40,7 @@ abstract class RenderTypeEntityTextureMixin {
         return PrEntityTextures.remap(texture);
     }
 
-    /** OptiFine draws the emissive layer of a solid entity with cutout, so transparent pixels stay empty. */
+    /** Draws the emissive layer of a solid entity with cutout, so transparent pixels stay empty. */
     @Inject(method = "entitySolid(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/rendertype/RenderType;", at = @At("HEAD"), cancellable = true)
     private static void prEmissiveSolid(Identifier texture, CallbackInfoReturnable<RenderType> cir) {
         if (PrEntityTextures.isEmissivePass()) {

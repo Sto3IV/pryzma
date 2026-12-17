@@ -40,9 +40,9 @@ import net.pryzma.PryzmaConfig;
 import net.pryzma.core.res.PrResources;
 
 /**
- * OptiFine custom skies: {@code optifine/sky/world<N>/sky<i>.properties} layers, drawn between the
- * sunrise glow and the sun as in OptiFine, rotating with the celestial angle. {@code world0} is the
- * overworld and every dimension OptiFine counts as such; {@code world1} is the End.
+ * Custom pack skies: {@code optifine/sky/world<N>/sky<i>.properties} layers, drawn between the
+ * sunrise glow and the sun per classic pack-format rules, rotating with the celestial angle. {@code world0} is the
+ * overworld and overworld-like dimensions; {@code world1} is the End.
  */
 public final class PryzmaSky {
     private static final Pattern LAYER = Pattern.compile("optifine/sky/world(-?\\d+)/sky(\\d+)\\.properties");
@@ -112,7 +112,7 @@ public final class PryzmaSky {
         data = d;
     }
 
-    /** OptiFine dimension id: Nether -1, End 1, everything else 0. */
+    /** Pack-format dimension index: Nether -1, End 1, everything else 0. */
     static int worldId(Level level) {
         if (level.dimension() == Level.NETHER) {
             return -1;
@@ -124,7 +124,7 @@ public final class PryzmaSky {
         return PryzmaConfig.prCustomSky && data.worlds().containsKey(worldId(level));
     }
 
-    /** Vanilla stars are hidden where custom layers draw the night sky, as in OptiFine. */
+    /** Vanilla stars are hidden where custom layers draw the night sky, per classic pack-format rules. */
     public static boolean starsVisible(Level level) {
         return PryzmaConfig.prStars && !hasLayers(level);
     }

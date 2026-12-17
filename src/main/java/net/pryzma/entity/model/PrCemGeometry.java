@@ -13,7 +13,7 @@ import net.minecraft.core.Direction;
 
 /**
  * Geometry of CEM boxes, face for face as vanilla's {@code ModelPart.Cube} (texture-offset boxes)
- * and OptiFine's face-UV cube build it, including the mirrored variants. Positions are in model
+ * and pack-format face-UV cube build it, including the mirrored variants. Positions are in model
  * pixels (1/16 block), texture coordinates normalised by the part's texture size.
  */
 public final class PrCemGeometry {
@@ -62,7 +62,7 @@ public final class PrCemGeometry {
             out.add(quad(new float[][] {p4, p5, p6, p7}, u + d + w + d, v + d, u + d + w + d + w, v + d + h, texWidth, texHeight, mirror, Direction.SOUTH));
             return out;
         }
-        // OptiFine's face-UV cube: model space is upside down and mirrored in x, so the face drawn
+        // pack-format face-UV cube: model space is upside down and mirrored in x, so the face drawn
         // at the world bottom is the one named up, and east / west swap.
         addReversed(out, new float[][] {p5, p4, p0, p1}, f[1], texWidth, texHeight, mirror, Direction.DOWN);
         addReversed(out, new float[][] {p2, p3, p7, p6}, f[0], texWidth, texHeight, mirror, Direction.UP);

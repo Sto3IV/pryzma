@@ -17,7 +17,7 @@ import net.pryzma.core.res.PrPaths;
 import net.pryzma.core.res.PrResources;
 
 /**
- * OptiFine custom lightmaps ({@code optifine/lightmap/world<N>.png}, plus {@code _rain} and
+ * Custom pack lightmaps ({@code optifine/lightmap/world<N>.png}, plus {@code _rain} and
  * {@code _thunder} variants), evaluated without flicker.
  *
  * <p>Why other implementations strobe, and what this one does instead:
@@ -32,7 +32,7 @@ import net.pryzma.core.res.PrResources;
  *       where vanilla uploads its own lightmap, before any geometry is drawn.</li>
  * </ul>
  *
- * Dimension ids follow OptiFine: the Nether is -1, the End 1, every other dimension 0.
+ * Pack-format dimension indices: the Nether is -1, the End 1, every other dimension 0.
  */
 public final class PryzmaLightmap {
     private static final String PREFIX = "optifine/lightmap/world";
@@ -48,7 +48,7 @@ public final class PryzmaLightmap {
     private PryzmaLightmap() {
     }
 
-    /** Clear/rain/thunder images of one dimension; rain and thunder fall back as in OptiFine. */
+    /** Clear/rain/thunder images of one dimension; rain and thunder fall back per classic pack-format rules. */
     public record Set(PrLightmapImage clear, PrLightmapImage rain, PrLightmapImage thunder) {
         static Set of(PrLightmapImage clear, PrLightmapImage rain, PrLightmapImage thunder) {
             if (rain != null || thunder != null) {
@@ -187,7 +187,7 @@ public final class PryzmaLightmap {
         return combine(nightVision, darkLight, gamma, !nvRows);
     }
 
-    /** OptiFine sun position: 0 at night, 1 at full day, 1 during a lightning flash. */
+    /** Normalized sun position for lightmap sampling: 0 at night, 1 at full day, 1 during a lightning flash. */
     static float sunPosition(float skyDarken, boolean lightningFlash) {
         return lightningFlash ? 1.0F : Math.clamp(1.1666666F * (skyDarken - 0.2F), 0.0F, 1.0F);
     }
@@ -209,7 +209,7 @@ public final class PryzmaLightmap {
         return img.hasNightVision() || nightVision <= 0.0F;
     }
 
-    /** OptiFine combination: sky + block - darkness, then the brightness (gamma) curve. */
+    /** Lightmap channel combination: sky + block - darkness, then the brightness (gamma) curve. */
     private static int[] combine(float nightVision, float darkLight, float gammaOption, boolean vanillaNightVision) {
         float gamma = Math.clamp(gammaOption, 0.0F, 1.0F);
         int[] out = new int[256];

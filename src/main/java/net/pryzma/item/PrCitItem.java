@@ -7,7 +7,7 @@ import net.minecraft.resources.Identifier;
 public interface PrCitItem {
     Identifier item();
 
-    /** OptiFine's damage: the damage value, or a potion's legacy value; negative for a potion without one. */
+    /** Item damage / legacy potion value: the damage value, or a potion's legacy value; negative for a potion without one. */
     int damage();
 
     int maxDamage();

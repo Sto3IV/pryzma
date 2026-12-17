@@ -88,7 +88,7 @@ final class PrCitStack implements PrCitItem {
         return enchantmentLevels[index];
     }
 
-    /** Enchantments, or the stored ones of an enchanted book, as OptiFine reads them. */
+    /** Enchantments, or the stored ones of an enchanted book, including stored enchantments on enchanted books. */
     private void readEnchantments() {
         if (enchantmentIds != null) {
             return;
