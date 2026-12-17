@@ -96,7 +96,22 @@ final class PrTooltips {
             String[] words = raw.split(" ");
             StringBuilder sb = new StringBuilder();
             for (String word : words) {
-                if (sb.length() == 0) {
+                if (font.width(word) > maxLineWidth) {
+                    if (sb.length() > 0) {
+                        wrapped.add(sb.toString());
+                        sb = new StringBuilder();
+                    }
+                    StringBuilder chunk = new StringBuilder();
+                    for (int idx = 0; idx < word.length(); idx++) {
+                        char ch = word.charAt(idx);
+                        if (chunk.length() > 0 && font.width(chunk.toString() + ch) > maxLineWidth) {
+                            wrapped.add(chunk.toString());
+                            chunk = new StringBuilder();
+                        }
+                        chunk.append(ch);
+                    }
+                    sb = chunk;
+                } else if (sb.length() == 0) {
                     sb.append(word);
                 } else {
                     String test = sb + " " + word;
