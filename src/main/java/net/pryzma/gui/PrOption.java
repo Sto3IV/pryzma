@@ -29,9 +29,9 @@ public abstract sealed class PrOption permits PrOption.Cycle, PrOption.Slider {
     /** {@code "<caption>: "}, the prefix of every 1.x option label. */
     String caption() {
         if ("options.graphics".equals(key)) {
-            String label = I18n.get("options.graphics");
-            if (label.equals("options.graphics")) {
-                label = net.minecraft.client.Minecraft.getInstance().options.languageCode.startsWith("ru") ? "Графика" : "Graphics";
+            String label = I18n.get("pr.options.GRAPHICS");
+            if (label.equals("pr.options.GRAPHICS")) {
+                label = "Graphics";
             }
             return label + ": ";
         }
@@ -42,10 +42,6 @@ public abstract sealed class PrOption permits PrOption.Cycle, PrOption.Slider {
         if ("pr.options.MIPMAP_TYPE".equals(key)) {
             boolean ru = net.minecraft.client.Minecraft.getInstance().options.languageCode.startsWith("ru");
             return ru ? "Тип: " : "Type: ";
-        }
-        if ("pr.options.WINDOW_MODE".equals(key)) {
-            boolean ru = net.minecraft.client.Minecraft.getInstance().options.languageCode.startsWith("ru");
-            return ru ? "Тип окна: " : "Window Type: ";
         }
         return I18n.get(key) + ": ";
     }

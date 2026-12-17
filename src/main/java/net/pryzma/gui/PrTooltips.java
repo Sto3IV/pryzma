@@ -19,6 +19,7 @@ final class PrTooltips {
     private static final int PANEL = 0xE0000000;
     private static final int TEXT = 0xFFDDDDDD;
     private static final int WARNING = 0xFFFF2020;
+    private static final int BREADCRUMB = 0xFF7CCEF0;
 
     private final Screen screen;
     private int lastX;
@@ -31,6 +32,12 @@ final class PrTooltips {
 
     /** @param keyOf tooltip key of a widget, or {@code null} when it has none */
     void render(GuiGraphicsExtractor g, int x, int y, List<AbstractWidget> widgets, Function<AbstractWidget, String> keyOf) {
+        render(g, x, y, widgets, keyOf, null);
+    }
+
+    /** Renders tooltip with an optional category breadcrumb line (used in search results). */
+    void render(GuiGraphicsExtractor g, int x, int y, List<AbstractWidget> widgets,
+                Function<AbstractWidget, String> keyOf, Function<AbstractWidget, String> breadcrumbOf) {
         if (DELAY_MS > 0 && (Math.abs(x - lastX) > 5 || Math.abs(y - lastY) > 5)) {
             lastX = x;
             lastY = y;
@@ -42,14 +49,20 @@ final class PrTooltips {
         }
         AbstractWidget hovered = widgetAt(widgets, x, y);
         String key = hovered == null ? null : keyOf.apply(hovered);
+        String breadcrumb = (hovered == null || breadcrumbOf == null) ? null : breadcrumbOf.apply(hovered);
         List<String> rawLines = key == null ? List.of() : lines(key);
-        if (rawLines.isEmpty()) {
+        if (rawLines.isEmpty() && (breadcrumb == null || breadcrumb.isEmpty())) {
             return;
         }
 
         net.minecraft.client.gui.Font font = screen.getMinecraft().font;
         int maxAllowedLineWidth = Math.max(200, Math.min(320, screen.width - 32));
-        List<String> lines = wrapLines(font, rawLines, maxAllowedLineWidth);
+        List<String> lines = new ArrayList<>();
+        boolean hasBreadcrumb = breadcrumb != null && !breadcrumb.isEmpty();
+        if (hasBreadcrumb) {
+            lines.add(breadcrumb);
+        }
+        lines.addAll(wrapLines(font, rawLines, maxAllowedLineWidth));
         if (lines.size() > MAX_LINES) {
             lines = new ArrayList<>(lines.subList(0, MAX_LINES));
             lines.set(MAX_LINES - 1, lines.get(MAX_LINES - 1) + " ...");
@@ -62,7 +75,7 @@ final class PrTooltips {
         int panelWidth = Math.min(Math.max(200, maxTextWidth + 14), screen.width - 16);
         int panelHeight = 8 + lines.size() * 11;
         int x1 = Math.max(8, Math.min(screen.width / 2 - panelWidth / 2, screen.width - panelWidth - 8));
-        
+
         // Position panel at top or bottom half opposite to the hovered cursor so it never covers the button
         int y1;
         if (y < screen.height / 2) {
@@ -77,7 +90,8 @@ final class PrTooltips {
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
             if (!line.isEmpty()) {
-                g.text(font, line, x1 + 7, y1 + 5 + i * 11, line.endsWith("!") ? WARNING : TEXT, true);
+                int color = (i == 0 && hasBreadcrumb) ? BREADCRUMB : (line.endsWith("!") ? WARNING : TEXT);
+                g.text(font, line, x1 + 7, y1 + 5 + i * 11, color, true);
             }
         }
     }
@@ -96,7 +110,23 @@ final class PrTooltips {
             String[] words = raw.split(" ");
             StringBuilder sb = new StringBuilder();
             for (String word : words) {
-                if (sb.length() == 0) {
+                if (font.width(word) > maxLineWidth) {
+                    // CJK/Thai/long token without spaces: break cleanly by character width
+                    if (sb.length() > 0) {
+                        wrapped.add(sb.toString());
+                        sb = new StringBuilder();
+                    }
+                    StringBuilder chunk = new StringBuilder();
+                    for (int idx = 0; idx < word.length(); idx++) {
+                        char ch = word.charAt(idx);
+                        if (chunk.length() > 0 && font.width(chunk.toString() + ch) > maxLineWidth) {
+                            wrapped.add(chunk.toString());
+                            chunk = new StringBuilder();
+                        }
+                        chunk.append(ch);
+                    }
+                    sb = chunk;
+                } else if (sb.length() == 0) {
                     sb.append(word);
                 } else {
                     String test = sb + " " + word;
