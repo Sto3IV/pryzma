@@ -5,7 +5,7 @@ import java.util.function.Consumer;
 
 /**
  * Blend modes of enchantment layers ({@code blend=}), with the GL factors and the colour rule of
- * OptiFine's {@code Blender}: the layer's strength goes into alpha, into RGB, or into both.
+ * CIT enchantment layer blend mode: the layer's strength goes into alpha, into RGB, or into both.
  */
 public enum PrCitBlend {
     ALPHA(0x0302, 0x0303, Strength.ALPHA),
@@ -42,7 +42,7 @@ public enum PrCitBlend {
         };
     }
 
-    /** OptiFine {@code Blender.parseBlend}: missing or unknown means {@code add}. */
+    /** Blend mode parser: missing or unknown means {@code add}. */
     static PrCitBlend parse(String text, Consumer<String> warn) {
         if (text == null) {
             return ADD;

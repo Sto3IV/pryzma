@@ -11,7 +11,7 @@ public record PrImage(int width, int height, int[] argb) {
         return argb[y * width + x];
     }
 
-    /** Pixel with coordinates clamped to the image, as OptiFine's colormap lookups do. */
+    /** Pixel with coordinates clamped to the image, with edge-clamped pixel coordinates. */
     public int getClamped(int x, int y) {
         x = x < 0 ? 0 : Math.min(x, width - 1);
         y = y < 0 ? 0 : Math.min(y, height - 1);

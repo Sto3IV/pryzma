@@ -22,7 +22,7 @@ import net.pryzma.core.res.PrPaths;
 import net.pryzma.core.res.PrProperties;
 
 /**
- * One OptiFine CTM properties file. Parsed on the atlas worker; the sprite fields are bound once
+ * One CTM-47 properties file. Parsed on the atlas worker; the sprite fields are bound once
  * the block atlas is stitched, after which the rule is immutable and shared by all build threads.
  */
 public final class PrCtmRule {
@@ -76,7 +76,7 @@ public final class PrCtmRule {
     final PrBlockMatcher connectBlocks;
     final List<Identifier> connectTiles;
     final int tintIndex;
-    /** {@code null} means untinted, as OptiFine's default of air. */
+    /** {@code null} means untinted, as untinted default. */
     final BlockState tintBlock;
     final Layer layer;
 
@@ -177,7 +177,7 @@ public final class PrCtmRule {
 
     /**
      * Parses and validates a rule. Warnings name the file; an invalid file yields empty, exactly
-     * where OptiFine would drop it.
+     * where strict pack parsers discard the rule.
      *
      * @param spriteExists tells whether a sprite name already exists in the atlas ({@code matchTiles}
      *                     auto-detection from the file name)
@@ -193,7 +193,7 @@ public final class PrCtmRule {
             return Optional.empty();
         }
         // An absent list is null and matches anything; a list naming only unknown blocks is
-        // present but empty and matches nothing, as in OptiFine.
+        // present but empty and matches nothing, per classic pack-format rules.
         String metadata = p.get("metadata");
         String blockList = p.get("matchBlocks");
         b.matchBlocks = blockList == null ? null : PrBlockMatcher.parse(blockList, metadata, w);
@@ -284,7 +284,7 @@ public final class PrCtmRule {
         b.tintIndex = p.getInt("tintIndex", -1);
         String tintBlock = p.get("tintBlock");
         if (tintBlock != null) {
-            // OptiFine: one block, its default state; block properties in the name are ignored.
+            // Single block name uses its default state; block properties in the name are ignored.
             PrBlockMatcher tint = PrBlockMatcher.parse(tintBlock, null, w);
             if (tint.blocks().size() == 1) {
                 b.tintBlock = tint.blocks().iterator().next().defaultBlockState();
@@ -501,7 +501,7 @@ public final class PrCtmRule {
         return indexes;
     }
 
-    /** OptiFine matches the chunk layer names; an unknown name keeps the default. */
+    /** Matches chunk render layer names; an unknown name keeps the default. */
     private static Layer parseLayer(String name) {
         return switch (name.trim().toLowerCase(Locale.ROOT)) {
             case "solid" -> Layer.SOLID;
@@ -513,7 +513,7 @@ public final class PrCtmRule {
         };
     }
 
-    /** OptiFine ConnectedParser.parseIntList: non-negative numbers and ascending ranges; the rest is skipped. */
+    /** Integer/range list parser (pack-format rules): non-negative numbers and ascending ranges; the rest is skipped. */
     static int[] parseIntList(String text) {
         if (text == null) {
             return null;
@@ -542,7 +542,7 @@ public final class PrCtmRule {
         return values.stream().mapToInt(Integer::intValue).toArray();
     }
 
-    /** Splits on {@code -} dropping empty parts, as OptiFine's StringTokenizer-based tokenize does. */
+    /** Splits on {@code -} dropping empty parts, dropping empty segments. */
     private static String[] dashParts(String token) {
         return Arrays.stream(token.split("-")).filter(s -> !s.isEmpty()).toArray(String[]::new);
     }

@@ -43,7 +43,7 @@ import net.pryzma.color.PrBiomes;
 /**
  * Connected textures engine. Rules come from {@link PrCtmSpriteSource} while the block atlas is
  * stitched; once models are baked they are bound to sprites, indexed, and every block model they
- * can affect is wrapped in a {@link PrCtmModel}. Evaluation follows OptiFine's ConnectedTextures
+ * can affect is wrapped in a {@link PrCtmModel}. Evaluation follows the CTM-47 pack specification
  * step for step so existing packs connect exactly as they were drawn.
  */
 public final class PryzmaCtm {
@@ -340,7 +340,7 @@ public final class PryzmaCtm {
         };
     }
 
-    /** OptiFine getQuads: {@code <default>} keeps the quad, {@code <skip>} passes to the next rule. */
+    /** CTM quad resolution: {@code <default>} keeps the quad, {@code <skip>} passes to the next rule. */
     static BakedQuad[] tileAt(PrCtmRule r, int index, BakedQuad quad) {
         if (r.tileKeep[index]) {
             return new BakedQuad[] {quad};
@@ -381,7 +381,7 @@ public final class PryzmaCtm {
                 o.getZ() + a.getStepZ() + b.getStepZ() + c.getStepZ());
     }
 
-    /** OptiFine getConnectedTextureCtmIndex, including inner seams and the Fancy corner pass. */
+    /** CTM-47 index resolution, including inner seams and the Fancy corner pass. */
     static int ctmIndex(PrCtmRule r, PrCtmContext ctx, int side, TextureAtlasSprite icon) {
         BlockPos.MutableBlockPos m = SCRATCH.get();
         Direction[] dirs = PrCtmLogic.SIDES[side];
@@ -441,7 +441,7 @@ public final class PryzmaCtm {
         return r.tileKeep[i] ? KEEP : r.tileSprites[i];
     }
 
-    /** OptiFine h+v: the horizontal tile unless it is the lone tile, else the vertical one shifted to tiles 4-6. */
+    /** CTM h+v mode: the horizontal tile unless it is the lone tile, else the vertical one shifted to tiles 4-6. */
     private static int horizontalVertical(PrCtmRule r, PrCtmContext ctx, int side, int axis, TextureAtlasSprite icon) {
         int h = horizontalIndex(r, ctx, side, axis, icon);
         Object th = tileId(r, h);
@@ -528,7 +528,7 @@ public final class PryzmaCtm {
         return null;
     }
 
-    /** Adds one overlay tile; {@code <skip>} adds nothing, and so does {@code <default>}, as in OptiFine. */
+    /** Adds one overlay tile; {@code <skip>} adds nothing, and so does {@code <default>}, per classic pack-format rules. */
     private static void addOverlay(PrCtmRule r, PrCtmContext ctx, BakedQuad quad, int sideSlot, int tile) {
         TextureAtlasSprite sprite = r.tileSprites[tile];
         if (sprite == null) {
@@ -548,7 +548,7 @@ public final class PryzmaCtm {
         ctx.addOverlay(sideSlot, overlay);
     }
 
-    /** OptiFine getConnectedTextureOverlay: 17 tiles, edges drawn where a different block borders this one. */
+    /** CTM overlay pass: 17 tiles, edges drawn where a different block borders this one. */
     private static BakedQuad[] overlay(PrCtmRule r, PrCtmContext ctx, int side, TextureAtlasSprite icon, BakedQuad quad, int sideSlot) {
         if (!PrQuads.isFullQuad(quad)) {
             return null;
@@ -580,7 +580,7 @@ public final class PryzmaCtm {
             addOverlay(r, ctx, quad, sideSlot, 13);
             return null;
         }
-        // Corners: 0 right-bottom, 1 left-bottom, 2 right-top, 3 left-top (OptiFine's EDGES order).
+        // Corners: 0 right-bottom, 1 left-bottom, 2 right-top, 3 left-top (standard CTM-47 corner order).
         boolean[] e = {
                 overlayNeighbour(r, ctx, offset(m, ctx.pos, dirs[1], dirs[2]).immutable(), front, side, icon),
                 overlayNeighbour(r, ctx, offset(m, ctx.pos, dirs[0], dirs[2]).immutable(), front, side, icon),
@@ -646,7 +646,7 @@ public final class PryzmaCtm {
         return null;
     }
 
-    /** OptiFine isNeighbourOverlay: a different, full-cube block whose face towards us is exposed. */
+    /** Overlay neighbour test: a different, full-cube block whose face towards us is exposed. */
     private static boolean overlayNeighbour(PrCtmRule r, PrCtmContext ctx, BlockPos pos, Direction front, int side,
             TextureAtlasSprite icon) {
         BlockState neighbour = ctx.level.getBlockState(pos);
@@ -670,7 +670,7 @@ public final class PryzmaCtm {
         return !isNeighbour(r, ctx, neighbour, side, icon);
     }
 
-    /** OptiFine isNeighbourMatching: a block this rule applies to, with an exposed face. */
+    /** Matching-block neighbour test: a block this rule applies to, with an exposed face. */
     private static boolean overlayMatching(PrCtmRule r, PrCtmContext ctx, BlockPos pos, Direction front, int side,
             TextureAtlasSprite icon) {
         BlockState neighbour = ctx.level.getBlockState(pos);
@@ -755,7 +755,7 @@ public final class PryzmaCtm {
         return out;
     }
 
-    /** Pillar axis in OptiFine numbering: 0 = Y, 1 = Z, 2 = X. */
+    /** Pillar axis in CTM pillar axis numbering: 0 = Y, 1 = Z, 2 = X. */
     private static int pillarAxis(BlockState state) {
         if (!(state.getBlock() instanceof RotatedPillarBlock) || !state.hasProperty(RotatedPillarBlock.AXIS)) {
             return 0;
@@ -776,7 +776,7 @@ public final class PryzmaCtm {
     }
 
     /**
-     * OptiFine skipConnectedTexture: the top/bottom edge of a pane or bar is hidden where the pane
+     * Adjacent pane/bar top-bottom seam culling: the top/bottom edge of a pane or bar is hidden where the pane
      * above/below continues on the same side, so stacked panes read as one sheet.
      */
     private static boolean skipPaneEdge(PrCtmContext ctx, BakedQuad quad) {

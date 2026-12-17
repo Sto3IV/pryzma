@@ -25,7 +25,7 @@ import net.pryzma.Pryzma;
 import net.pryzma.PryzmaConfig;
 
 /**
- * OptiFine-compatible Natural Textures engine.
+ * Natural Textures engine supporting classic pack rules.
  * Eliminates repeating grid patterns by deterministically rotating/flipping quad UVs based on block world position.
  */
 public final class PrNaturalTextures {

@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 import net.pryzma.Pryzma;
 
 /**
- * MCPatcher / OptiFine 1.12 block ids. {@code flattening_ids.txt} maps every numeric id and
+ * Classic resource-pack 1.12 block ids. {@code flattening_ids.txt} maps every numeric id and
  * metadata of the pre-flattening game to the block state that replaced it, so packs that still
  * say {@code matchBlocks=95} with {@code metadata=0} keep working.
  */

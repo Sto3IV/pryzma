@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * OptiFine integer range lists: {@code "1-3 5 7-9"}. The signed form also accepts negative bounds,
+ * Pack-format integer range lists: {@code "1-3 5 7-9"}. The signed form also accepts negative bounds,
  * written either bare ({@code -64-0}) or bracketed ({@code (-64)-(-1)}).
  */
 public final class PrRangeList {
@@ -93,12 +93,12 @@ public final class PrRangeList {
         String a = token.substring(0, dash);
         String b = token.substring(dash + 1);
         int lo = parseNonNegative(a);
-        // "5-" means "5 and above", as in OptiFine's metadata and damage ranges.
+        // "5-" means "5 and above", per classic pack-format rules's metadata and damage ranges.
         int hi = b.isEmpty() ? Integer.MAX_VALUE : parseNonNegative(b);
         return lo < 0 || hi < 0 ? null : ordered(lo, hi);
     }
 
-    /** OptiFine's RangeInt swaps reversed bounds: {@code 100-99} is 99..100. */
+    /** Reversed range bounds are normalized by swapping: {@code 100-99} is 99..100. */
     private static int[] ordered(int a, int b) {
         return new int[] {Math.min(a, b), Math.max(a, b)};
     }

@@ -22,7 +22,7 @@ import net.pryzma.core.PrHash;
 import net.pryzma.core.expr.PrExpr;
 
 /**
- * The entity parameters of CEM animations, with the definitions of OptiFine's
+ * The entity parameters of CEM animations, with the definitions of classic pack-format
  * {@code RenderEntityParameterFloat} and {@code RenderEntityParameterBool}.
  */
 final class PrCemParams {

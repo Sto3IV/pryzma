@@ -31,7 +31,7 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 import net.pryzma.core.PrHash;
 
 /**
- * {@link PrEntityInfo} views of entities and block entities with OptiFine's definitions
+ * {@link PrEntityInfo} views of entities and block entities with classic pack-format parameter definitions
  * ({@code RandomEntity}, {@code RandomTileEntity}). One mutable view per kind is reused on the
  * render thread.
  */
@@ -53,7 +53,7 @@ public final class PrEntityInfos {
         return BLOCK_ENTITY;
     }
 
-    /** OptiFine's random id of an entity: the low 31 bits of the UUID's least significant half. */
+    /** Deterministic 31-bit entity variant seed: the low 31 bits of the UUID's least significant half. */
     public static int randomId(UUID uuid) {
         return (int) (uuid.getLeastSignificantBits() & 0x7FFFFFFFL);
     }

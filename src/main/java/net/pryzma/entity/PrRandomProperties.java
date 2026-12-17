@@ -18,8 +18,8 @@ import net.pryzma.core.match.PrRangeList;
 import net.pryzma.core.res.PrProperties;
 
 /**
- * OptiFine random entity rules ({@code optifine/random/**.properties}, {@code optifine/mob/**},
- * {@code optifine/cem/<entity>.properties}) with the semantics of OptiFine's
+ * Random entity rules ({@code optifine/random/**.properties}, {@code optifine/mob/**},
+ * {@code optifine/cem/<entity>.properties}) with the semantics of classic pack-format
  * {@code RandomEntityProperties} / {@code RandomEntityRule}.
  *
  * <p>Either numbered variants with no rules (uniform choice by random id), or rules
@@ -83,7 +83,7 @@ public final class PrRandomProperties<T> {
 
     /**
      * Parses the rules of one properties file. Returns {@code null} when the file defines no rule
-     * or any rule is invalid, which is when OptiFine discards the whole file.
+     * or any rule is invalid, in which case the rule file is discarded.
      *
      * @param keys         resource keys, e.g. {@code textures, skins} or {@code models}
      * @param makeResource variant index to resource; {@code null} marks a missing variant
@@ -212,7 +212,7 @@ public final class PrRandomProperties<T> {
                 if (weights.length > resources.length) {
                     weights = Arrays.copyOf(weights, resources.length);
                 } else if (weights.length < resources.length) {
-                    // OptiFine pads missing weights with the average of the given ones.
+                    // Missing weights default to the average of specified weights.
                     int average = weights.length == 0 ? 1 : Arrays.stream(weights).sum() / weights.length;
                     int given = weights.length;
                     weights = Arrays.copyOf(weights, resources.length);
@@ -349,7 +349,7 @@ public final class PrRandomProperties<T> {
     private static final Rule.Profession[] INVALID_PROFESSIONS = new Rule.Profession[0];
     private static final DyeColor[] INVALID_COLORS = new DyeColor[0];
 
-    /** OptiFine {@code parseIntList}: numbers and ascending {@code a-b} intervals, space or comma separated. */
+    /** Integer/range list parser: numbers and ascending {@code a-b} intervals, space or comma separated. */
     static int[] parseIntList(String text, Consumer<String> warn) {
         List<Integer> out = new ArrayList<>();
         for (String token : text.trim().split("[ ,]+")) {

@@ -3,8 +3,8 @@ package net.pryzma.core.res;
 import net.minecraft.resources.Identifier;
 
 /**
- * OptiFine resource path rules. Paths inside {@code .properties} files are resolved with
- * {@link #resolve}, which reproduces OptiFine's {@code TextureUtils.fixResourcePath}:
+ * Classic resource-pack path resolution rules. Paths inside {@code .properties} files are resolved with
+ * {@link #resolve}, which implements the classic resource-pack relative path specification:
  *
  * <ul>
  *   <li>{@code assets/minecraft/x} → {@code x}</li>
@@ -60,7 +60,7 @@ public final class PrPaths {
     }
 
     /**
-     * OptiFine {@code fixTextureName} (colormap sources): like {@link #resolveLocation}, but a bare
+     * Colormap texture path resolution (pack-format specification): like {@link #resolveLocation}, but a bare
      * name that is not rooted in {@code textures/} or {@code optifine/} is taken relative to the
      * properties file.
      */

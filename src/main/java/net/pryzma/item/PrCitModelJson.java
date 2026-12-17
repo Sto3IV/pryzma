@@ -20,7 +20,7 @@ import net.pryzma.core.res.PrResources;
 /**
  * CIT model files. A model named by a rule may live beside the properties
  * ({@code optifine/cit/.../x.json}, read as is) or be a regular model ({@code item/x}, read from
- * {@code models/}). Pack-local models refer to their neighbours with OptiFine paths
+ * {@code models/}). Pack-local models refer to their neighbours with pack-relative paths
  * ({@code "parent": "./x"}, {@code "layer0": "./item/x"}); those are resolved here, in the JSON,
  * so the vanilla model code sees ordinary locations.
  */
@@ -28,7 +28,7 @@ final class PrCitModelJson {
     private PrCitModelJson() {
     }
 
-    /** Whether the model's JSON lives in the pack's OptiFine tree rather than under {@code models/}. */
+    /** Whether the model's JSON lives in the pack's pack {@code optifine/} tree rather than under {@code models/}. */
     static boolean isLocal(Identifier model) {
         return PrPaths.isOptifine(model);
     }

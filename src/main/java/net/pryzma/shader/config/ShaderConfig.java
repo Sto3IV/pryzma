@@ -83,7 +83,7 @@ public class ShaderConfig {
 
 	/**
 	 * First start without a settings file: the selection made for Pryzma ({@code config/pryzma-shaders.properties}) or for
-	 * OptiFine and Pryzma's previous engine ({@code optionsshaders.txt}, {@code OFF} meaning none) carries over.
+	 * Previous shader configuration files ({@code optionsshaders.txt}, {@code OFF} meaning none) carries over.
 	 */
 	private void importLegacySelection() {
 		Path legacyConfig = propertiesPath.resolveSibling("iris.properties");

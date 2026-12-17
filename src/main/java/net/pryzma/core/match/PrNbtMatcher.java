@@ -18,8 +18,8 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 
 /**
- * One OptiFine NBT condition ({@code nbt.<path>=<value>}, {@code components.<path>=<value>}) with
- * the semantics of OptiFine's {@code NbtTagValue}: a dot-separated path where {@code *} matches any
+ * One Pack-format NBT condition ({@code nbt.<path>=<value>}, {@code components.<path>=<value>}) with
+ * the semantics of classic pack-format NBT path matcher: a dot-separated path where {@code *} matches any
  * child and list children are addressed by index or {@code count}; a value that is an exact text,
  * {@code pattern:}/{@code ipattern:} wildcards, {@code regex:}/{@code iregex:}, {@code range:}
  * integers or {@code exists:true|false}, optionally negated with {@code !} and compared {@code raw:}
@@ -180,7 +180,7 @@ public final class PrNbtMatcher {
                 if (number != Integer.MIN_VALUE) {
                     return range.contains(number);
                 }
-                // A text tag holding a number is compared by value, as in OptiFine.
+                // A text tag holding a number is compared by value, per classic pack-format rules.
                 return matchesValue(raw ? tag.toString() : text(tag, false));
             default:
                 return matchesValue(raw ? tag.toString() : text(tag, hexColor));
@@ -264,7 +264,7 @@ public final class PrNbtMatcher {
         return def;
     }
 
-    /** Concatenation of every {@code "text":"..."} value, as OptiFine flattens JSON chat components. */
+    /** Concatenation of every {@code "text":"..."} value, flattening JSON text components. */
     static String mergedJsonText(String json) {
         StringBuilder out = new StringBuilder();
         String token = "\"text\":\"";
@@ -295,7 +295,7 @@ public final class PrNbtMatcher {
         return out.toString();
     }
 
-    /** OptiFine {@code StrUtils.equalsMask}: {@code *} any run, {@code ?} any single character. */
+    /** Wildcard glob matcher: {@code *} matches any run, {@code ?} matches any single character. */
     static boolean wildcard(String text, String mask) {
         int t = 0;
         int m = 0;
@@ -321,7 +321,7 @@ public final class PrNbtMatcher {
         return m == mask.length();
     }
 
-    /** OptiFine {@code Config.tokenize(path, ".")}: empty segments are dropped. */
+    /** Dot-separated path tokenizer dropping empty segments. */
     private static String[] tokenize(String path) {
         List<String> out = new ArrayList<>();
         for (String s : path.split("\\.")) {
@@ -332,7 +332,7 @@ public final class PrNbtMatcher {
         return out.toArray(new String[0]);
     }
 
-    /** Java string escapes (newline, tab, backslash, four-digit unicode, ...), as OptiFine unescapes values. */
+    /** Java string escapes (newline, tab, backslash, four-digit unicode, ...), following standard Java escape sequences. */
     static String unescapeJava(String s) {
         if (s.indexOf('\\') < 0) {
             return s;

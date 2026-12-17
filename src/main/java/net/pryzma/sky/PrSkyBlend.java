@@ -17,7 +17,7 @@ import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 
-/** OptiFine sky layer blend modes, with OptiFine's exact blend factors and brightness channel. */
+/** Custom sky layer blend modes with standard pack-format blend factors and brightness channel. */
 public enum PrSkyBlend {
     ALPHA(new BlendFunction(BlendFactor.SRC_ALPHA, BlendFactor.ONE_MINUS_SRC_ALPHA), false),
     ADD(new BlendFunction(BlendFactor.SRC_ALPHA, BlendFactor.ONE), false),

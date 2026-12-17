@@ -4,10 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Parser for the OptiFine expression language used by CEM animations ({@code .jem}
+ * Parser for the pack expression language used by CEM animations ({@code .jem}
  * {@code animations}) and shader packs ({@code uniform.*}, {@code variable.*}).
  *
- * <p>Grammar, precedence and typing follow OptiFine's {@code ExpressionParser} exactly:
+ * <p>Grammar, precedence and typing follow the CEM/shader pack expression specification:
  * identifiers start with a letter and may contain {@code _ : .}; numbers start with a digit; binary
  * operators bind {@code * / %} (11) over {@code + -} (10) over comparisons (8) over {@code == !=}
  * (7) over {@code &&} (3) over {@code ||} (2); unary {@code - + !} apply to the next operand only;
@@ -324,12 +324,12 @@ public final class PrExprParser {
         }
     }
 
-    /** OptiFine {@code MathUtils.toRad}, operation order kept so results match bit for bit. */
+    /** Degrees-to-radians conversion matching classic pack-expression precision. */
     static float toRad(float deg) {
         return deg / 180.0F * (float) Math.PI;
     }
 
-    /** OptiFine {@code MathUtils.toDeg}. */
+    /** Radians-to-degrees conversion for pack expressions. */
     static float toDeg(float rad) {
         return rad * 180.0F / (float) Math.PI;
     }

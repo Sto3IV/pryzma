@@ -19,7 +19,7 @@ import net.pryzma.core.res.PrProperties;
 
 /**
  * One Custom Item Textures rule ({@code optifine/cit/**.properties}, also read from
- * {@code mcpatcher/cit/}), parsed and matched with the semantics of OptiFine's
+ * {@code mcpatcher/cit/}), parsed and matched with the semantics of classic pack-format
  * {@code CustomItemProperties}: {@code type}, {@code items}/{@code matchItems} (the file name when
  * absent), {@code texture}/{@code tile}/{@code source} (the file name when neither a texture nor
  * a model is given), {@code texture.<name>} and {@code model.<name>} for override sub-models,
@@ -29,7 +29,7 @@ import net.pryzma.core.res.PrProperties;
  * settings {@code blend}, {@code speed}, {@code rotation}, {@code layer}, {@code duration},
  * {@code weight}.
  *
- * <p>Deviations, each one reviving a rule OptiFine would silently drop: namespaced texture and
+ * <p>Deviations, each one reviving a rule strict parsers drop: namespaced texture and
  * model names are taken as written, enchantment ids are not limited to vanilla ones,
  * {@code items} also restricts an enchantment rule, and a few more legacy {@code nbt.} paths map
  * to components. CIT Resewn's {@code useGlint} and {@code blur} are read for enchantment layers.
@@ -43,7 +43,7 @@ public final class PrCitRule {
         ANY, MAIN, OFF
     }
 
-    /** OptiFine's order: layer ascending, weight descending, then directory and file name. */
+    /** Rule precedence: layer ascending, weight descending, then directory and file name. */
     public static final Comparator<PrCitRule> ORDER = (a, b) -> {
         if (a.layer != b.layer) {
             return Integer.compare(a.layer, b.layer);
@@ -69,7 +69,7 @@ public final class PrCitRule {
             Map.entry(66, "impaling"), Map.entry(67, "riptide"), Map.entry(68, "channeling"),
             Map.entry(70, "mending"), Map.entry(71, "vanishing_curse"));
 
-    /** Legacy {@code nbt.} paths and the component paths that replaced them; OptiFine maps the first two. */
+    /** Legacy {@code nbt.} paths and the component paths that replaced them; supporting both legacy and component paths. */
     private static final Map<String, String> NBT_COMPONENTS = Map.of(
             "display.Name", "minecraft:custom_name",
             "display.Lore", "minecraft:lore",
@@ -168,7 +168,7 @@ public final class PrCitRule {
         boolean blur;
     }
 
-    /** The rule of one properties file, or {@code null} when OptiFine would reject it (the reason goes to {@code warn}). */
+    /** The rule of one properties file, or {@code null} when strict pack-format rules reject it (the reason goes to {@code warn}). */
     public static PrCitRule parse(PrProperties p, Consumer<String> warn) {
         Builder b = new Builder();
         b.location = p.location();
@@ -289,7 +289,7 @@ public final class PrCitRule {
             }
         }
         if (enchantmentLevels != null) {
-            // OptiFine checks the level of every enchantment on the item, not only the named ones.
+            // Checks the level of every enchantment on the item, not only the named ones.
             boolean any = false;
             for (int i = 0; i < item.enchantments() && !any; i++) {
                 any = enchantmentLevels.contains(item.enchantmentLevel(i));
@@ -413,7 +413,7 @@ public final class PrCitRule {
     }
 
     /**
-     * OptiFine's CIT range list: space separated {@code n}, {@code a-b}, {@code a-} (up to 65535)
+     * CIT integer/range list: space separated {@code n}, {@code a-b}, {@code a-} (up to 65535)
      * and {@code -b} (from 0), non-negative; any malformed token drops the whole condition.
      */
     static PrRangeList parseRanges(String text, Consumer<String> warn) {
@@ -470,7 +470,7 @@ public final class PrCitRule {
 
     /**
      * {@code components.*} conditions; without any, every {@code nbt.*} key must map to a
-     * component or the rule is invalid (an empty array), as in OptiFine.
+     * component or the rule is invalid (an empty array), per classic pack-format rules.
      */
     private static PrNbtMatcher[] parseComponents(PrProperties p, Consumer<String> warn) {
         Map<String, String> components = p.withPrefix("components.");
@@ -502,7 +502,7 @@ public final class PrCitRule {
         return mapped;
     }
 
-    /** OptiFine {@code fixNamespaces}: {@code ~} stands for {@code minecraft:}, a bare component id gets it. */
+    /** Namespace normalization: {@code ~} stands for {@code minecraft:}, a bare component id gets it. */
     static String fixNamespaces(String path) {
         path = path.replace("~", "minecraft:");
         if (path.startsWith("*")) {
@@ -540,8 +540,8 @@ public final class PrCitRule {
     // ------------------------------------------------------------------ paths
 
     /**
-     * OptiFine {@code fixTextureName} + {@code getTextureLocation}: the {@code .png} a texture
-     * name refers to. Names resolve like other OptiFine paths; a bare name not rooted in
+     * CIT texture path resolution: the {@code .png} a texture
+     * name refers to. Names resolve like other pack-relative paths; a bare name not rooted in
      * {@code textures/} or {@code optifine/} is taken relative to the properties file.
      */
     static Identifier textureFile(String text, String basePath) {
@@ -560,7 +560,7 @@ public final class PrCitRule {
         return file == null ? null : PrPaths.logical(file);
     }
 
-    /** OptiFine {@code fixModelName}: {@code item/} and {@code block/} models stay vanilla. */
+    /** CIT model path resolution: {@code item/} and {@code block/} models stay vanilla. */
     static Identifier modelLocation(String text, String basePath) {
         Identifier id = Identifier.tryParse(fixName(PrPaths.stripExtension(text.trim(), ".json"), basePath, true));
         return id == null ? null : PrPaths.logical(id);

@@ -1,8 +1,8 @@
 package net.pryzma.core.expr;
 
 /**
- * A compiled OptiFine expression (CEM animations, custom shader uniforms). Expressions are typed
- * exactly as in OptiFine: float, boolean or float vector, with no implicit conversion between them.
+ * A compiled pack expression (CEM animations, custom shader uniforms). Expressions are typed
+ * exactly per classic pack-format rules: float, boolean or float vector, with no implicit conversion between them.
  */
 public sealed interface PrExpr permits PrExpr.F, PrExpr.B, PrExpr.V {
     enum Type {
