@@ -18,9 +18,9 @@ import net.pryzma.core.expr.PrExprParser;
 import net.pryzma.entity.PrEntityData;
 
 /**
- * Applies a {@link PrJem} to a baked vanilla layer (OptiFine {@code CustomEntityModels.modifyModel}):
+ * Applies a {@link PrJem} to a baked vanilla layer (CEM model layer modification):
  * the tree is rebuilt as {@link PrCemPart}s under the same names, every {@code .jem} entry finds its
- * entity part through the OptiFine part name table, a replacing entry ({@code attach} false) clears
+ * entity part through the CEM part-alias table, a replacing entry ({@code attach} false) clears
  * that part's own boxes and the children that are not entity parts themselves, and the custom part
  * is added as a child named {@code CEM-<part>}. Animations are compiled against the finished tree.
  */
@@ -108,7 +108,7 @@ final class PrCemBuilder {
         target.children.keySet().removeIf(childName -> !entityParts.contains(childName) && !childName.startsWith("CEM-"));
     }
 
-    /** An entity part by OptiFine name ({@code leg1}), vanilla name ({@code right_hind_leg}) or {@code root}. */
+    /** An entity part by CEM alias ({@code leg1}), vanilla name ({@code right_hind_leg}) or {@code root}. */
     private ModelPart entityPart(String optifineName) {
         if (optifineName == null) {
             return null;
@@ -124,7 +124,7 @@ final class PrCemBuilder {
         return found != null || vanilla.equals(optifineName) ? found : findChild(root, optifineName);
     }
 
-    /** OptiFine {@code getChildModelDeep}: direct children first, then each child's subtree in order. */
+    /** Depth-first model part lookup: direct children first, then each child's subtree in order. */
     static ModelPart findChild(ModelPart part, String childName) {
         ModelPart direct = part.children.get(childName);
         if (direct != null) {
@@ -139,7 +139,7 @@ final class PrCemBuilder {
         return null;
     }
 
-    /** OptiFine {@code getChildDeepById}: a custom part with {@code .jem} id {@code id} below {@code part}. */
+    /** Depth-first custom part lookup by {@code .jem} id: a custom part with {@code .jem} id {@code id} below {@code part}. */
     static ModelPart findById(ModelPart part, String id) {
         for (ModelPart child : part.children.values()) {
             if (child instanceof PrCemPart p && id.equals(p.id)) {
@@ -210,7 +210,7 @@ final class PrCemBuilder {
         };
     }
 
-    /** OptiFine {@code ModelResolver.getModelRenderer}, plus vanilla part names as EMF accepts them. */
+    /** Model part resolver by pack-format part alias, plus vanilla part names as EMF accepts them. */
     private ModelPart part(String partName, PrCemPart self, ModelPart target) {
         if (partName.indexOf(':') >= 0) {
             String[] path = partName.split(":");
@@ -276,7 +276,7 @@ final class PrCemBuilder {
                             PrCemContext.renderer.shadowStrength = v;
                         }
                     });
-            // OptiFine-only renderer fields; kept readable and writable so packs using them still load.
+            // Legacy CEM renderer fields; kept readable and writable so packs using them still load.
             case "leash_offset_x", "leash_offset_y", "leash_offset_z", "shadow_offset_x", "shadow_offset_z" -> Variable.of(() -> 0.0F, v -> { });
             default -> null;
         };

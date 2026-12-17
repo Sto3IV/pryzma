@@ -9,7 +9,7 @@ import net.pryzma.core.res.PrProperties;
  * drawn ({@code useGlint}), how several matching effects combine ({@code method}: {@code average}
  * weighs them by enchantment level, {@code layered} stacks them at full strength, {@code cycle}
  * shows one at a time), how many are drawn ({@code cap}) and the cross-fade of the cycle in
- * seconds ({@code fade}). OptiFine reads only {@code useGlint}; the rest is MCPatcher's format.
+ * seconds ({@code fade}). Classic packs commonly set {@code useGlint}; the rest is MCPatcher's format.
  */
 public record PrCitGlobal(boolean useGlint, Method method, int cap, float fade) {
     public enum Method {

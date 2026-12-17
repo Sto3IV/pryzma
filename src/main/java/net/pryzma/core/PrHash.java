@@ -1,11 +1,11 @@
 package net.pryzma.core;
 
-/** OptiFine's deterministic hashes, shared by CTM, colormaps, random entities and expressions. */
+/** Deterministic 32-bit hashes for pack rules, shared by CTM, colormaps, random entities and expressions. */
 public final class PrHash {
     private PrHash() {
     }
 
-    /** OptiFine {@code Config.intHash} (Thomas Wang's integer hash). */
+    /** Thomas Wang's 32-bit integer hash for deterministic pack-rule indexing. */
     public static int intHash(int x) {
         x = x ^ 61 ^ x >> 16;
         x += x << 3;
@@ -14,7 +14,7 @@ public final class PrHash {
         return x ^ x >> 15;
     }
 
-    /** OptiFine {@code Config.getRandom(BlockPos, face)}: deterministic per position and face. */
+    /** Deterministic per-position and per-face integer hash for random tile selection. */
     public static int random(int x, int y, int z, int face) {
         int r = intHash(face + 37);
         r = intHash(r + x);

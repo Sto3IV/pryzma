@@ -7,7 +7,7 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * What an OptiFine random entity / model rule may ask about the thing being rendered (OptiFine's
+ * What an Random entity / model rule may ask about the thing being rendered (classic pack-format
  * {@code IRandomEntity}). Values that do not apply are {@code null} or {@code -1}.
  */
 public interface PrEntityInfo {

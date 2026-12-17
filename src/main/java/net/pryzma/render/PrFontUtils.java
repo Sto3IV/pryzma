@@ -22,14 +22,14 @@ import net.pryzma.PryzmaConfig;
 import net.pryzma.mixin.MinecraftAccessor;
 
 /**
- * Manages custom font routing, legacy MCPatcher / OptiFine HD bitmap font mapping,
+ * Manages custom font routing, legacy Classic resource-pack HD bitmap font mapping,
  * resource pack font filtering when custom fonts are disabled, and live font reloading.
  */
 public final class PrFontUtils {
     private PrFontUtils() {}
 
     /**
-     * Resolves high-definition bitmap font textures (OptiFine / MCPatcher formats)
+     * Resolves high-definition bitmap font textures (Classic resource-pack formats)
      * when Custom Fonts is enabled.
      *
      * <p>Checks {@code assets/<namespace>/optifine/font/...} and {@code assets/<namespace>/mcpatcher/font/...}.

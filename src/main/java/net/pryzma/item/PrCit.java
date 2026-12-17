@@ -127,7 +127,7 @@ public final class PrCit {
     // ------------------------------------------------------------------ armor and elytra
 
     /**
-     * OptiFine {@code getCustomArmorTexture}: {@code texture.<name>} where {@code <name>} is the
+     * CIT custom armor texture lookup: {@code texture.<name>} where {@code <name>} is the
      * vanilla layer's file name ({@code diamond_layer_1}, {@code leather_layer_2_overlay}), else
      * {@code texture}.
      */

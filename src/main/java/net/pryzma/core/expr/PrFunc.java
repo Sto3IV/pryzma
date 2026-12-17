@@ -8,7 +8,7 @@ import java.util.Map;
 import net.pryzma.core.expr.PrExpr.Type;
 
 /**
- * The built-in functions and operators of the OptiFine expression language with their signatures:
+ * The built-in functions and operators of the pack expression language with their signatures:
  * fixed leading parameters, a repeated group and fixed trailing parameters, optionally capped.
  */
 enum PrFunc {

@@ -6,7 +6,7 @@ import java.util.Map;
 import net.minecraft.resources.Identifier;
 
 /**
- * A parsed OptiFine {@code .jem} custom entity model: the model texture and size, the shadow size
+ * A parsed CEM {@code .jem} custom entity model: the model texture and size, the shadow size
  * and one {@link Part} per entity part it replaces or attaches to. Coordinates are final, with
  * {@code invertAxis} already applied and rotations converted to radians.
  */

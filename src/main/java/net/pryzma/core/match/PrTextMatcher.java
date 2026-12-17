@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
 /**
- * OptiFine text value matching ({@code name=} and NBT string values):
+ * Pack-format text value matching ({@code name=} and NBT string values):
  * {@code pattern:} / {@code ipattern:} with {@code *} and {@code ?} wildcards, {@code regex:} /
  * {@code iregex:}, otherwise exact equality. The {@code i} forms ignore case.
  */

@@ -3,7 +3,7 @@ package net.pryzma.entity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 
-/** World conditions of OptiFine rules: moon phase, time of day and weather. */
+/** World conditions of pack-format rules: moon phase, time of day and weather. */
 public interface PrWorldInfo {
     enum Weather {
         CLEAR, RAIN, THUNDER
@@ -45,7 +45,7 @@ public interface PrWorldInfo {
             if (level == null) {
                 return Weather.CLEAR;
             }
-            // OptiFine Weather.getWeather: thunder, then rain, above half strength.
+            // Weather classification for pack rules: thunder, then rain, above half strength.
             if (level.getThunderLevel(0.0F) > 0.5F) {
                 return Weather.THUNDER;
             }

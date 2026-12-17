@@ -12,7 +12,7 @@ import java.util.Set;
 import net.minecraft.resources.Identifier;
 
 /**
- * One parsed OptiFine / MCPatcher {@code .properties} file.
+ * One parsed Classic resource-pack {@code .properties} file.
  *
  * <p>Parsing follows {@link Properties#load(Reader)} (escapes, continuations, {@code =} or
  * {@code :} separators) because that is what OptiFine uses, with two corrections taken from CIT
@@ -193,13 +193,13 @@ public final class PrProperties {
         return v == null ? def : v;
     }
 
-    /** OptiFine {@code parseInt}: non-negative integers only, anything else yields {@code def}. */
+    /** Non-negative integer parser (pack-format rules): non-negative integers only, anything else yields {@code def}. */
     public int getInt(String key, int def) {
         int v = parseInt(values.get(key), -1);
         return v < 0 ? def : v;
     }
 
-    /** OptiFine {@code parseIntNeg}: any integer. */
+    /** Signed integer parser: any integer. */
     public int getIntSigned(String key, int def) {
         return parseInt(values.get(key), def);
     }
@@ -230,7 +230,7 @@ public final class PrProperties {
         return def;
     }
 
-    /** OptiFine hex colour ({@code rrggbb}); {@code def} when absent or malformed. */
+    /** Hex colour ({@code rrggbb}); {@code def} when absent or malformed. */
     public int getColor(String key, int def) {
         return parseColor(values.get(key), def);
     }

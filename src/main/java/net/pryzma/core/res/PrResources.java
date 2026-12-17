@@ -24,7 +24,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.pryzma.Pryzma;
 
 /**
- * Read access to OptiFine / MCPatcher resources for one resource reload.
+ * Read access to Classic resource-pack resources for one resource reload.
  *
  * <p>{@code optifine/} and {@code mcpatcher/} are one logical tree. When both spellings of a
  * path exist, the resource from the higher priority pack wins; inside a single pack
@@ -129,7 +129,7 @@ public final class PrResources {
     /**
      * Every copy of every logical resource below {@code optifine/<dir>} and {@code mcpatcher/<dir>}:
      * one entry per pack that provides it, highest priority pack first, then by path. This is
-     * OptiFine's per-pack loading order, where a lower pack's file still applies wherever the
+     * highest-priority-pack-first loading order, where a lower pack's file still applies wherever the
      * higher pack's file of the same name does not.
      */
     public List<Entry> listAll(String dir, String suffix) {

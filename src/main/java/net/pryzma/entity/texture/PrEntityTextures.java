@@ -18,14 +18,14 @@ import net.pryzma.entity.PrWorldInfo;
 import net.pryzma.render.PrRenderTypes;
 
 /**
- * Entity texture features at render time: OptiFine random textures and emissive textures.
+ * Entity texture features at render time: random entity textures and emissive textures.
  *
  * <p>The texture of every entity render type passes through {@link #remap} (a mixin on the
  * {@code RenderType} factories), which knows the entity or block entity being rendered from
  * {@link #begin}. Emissive textures ({@code <texture><suffix>.png}, suffix from
  * {@code optifine/emissive.properties}) are drawn by a second render of the same entity at full
  * brightness in which every texture is swapped for its emissive counterpart and all geometry
- * without one is discarded, OptiFine's two-pass scheme.
+ * without one is discarded, standard two-pass emissive overlay scheme.
  */
 public final class PrEntityTextures {
     /** Parsed resource state of one reload. */

@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * State of OptiFine's {@code smooth()}: one exponentially approaching value per id, shared by every
+ * State of Pack expression {@code smooth()} state: one exponentially approaching value per id, shared by every
  * expression that uses that id. Fade times are seconds of wall-clock time.
  */
 public final class PrSmoother {
@@ -17,7 +17,7 @@ public final class PrSmoother {
 
     /** A fresh id for a {@code smooth()} call written without one. */
     public static synchronized int nextId() {
-        // OptiFine counts automatic ids from 1 too; explicit ids in packs are small literals, so the
+        // Automatic smoother ids start at 1; explicit ids in packs are small literals, so the
         // automatic range starts high enough never to collide with them.
         return 1_000_000 + nextId++;
     }
@@ -43,7 +43,7 @@ public final class PrSmoother {
         return result;
     }
 
-    /** OptiFine {@code SmoothFloat.getSmoothValue}: a frame-rate independent exponential approach. */
+    /** Frame-rate-independent exponential smoothing step. */
     static float step(float previous, float target, float deltaSec, float fadeSec) {
         if (deltaSec <= 0.0F) {
             return previous;

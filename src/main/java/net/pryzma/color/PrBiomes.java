@@ -21,7 +21,7 @@ import net.pryzma.mixin.BiomeAccessor;
 /**
  * Biome facts the colour engines need, bound to the current client level.
  *
- * <p>Grid colormaps address biomes by OptiFine's numeric id: the vanilla biomes in the fixed
+ * <p>Grid colormaps address biomes by legacy biome index: the vanilla biomes in the fixed
  * order below, then every other registered biome in registry order. The order is part of the
  * pack format and must not change.
  */
@@ -83,7 +83,7 @@ public final class PrBiomes {
         return new Snapshot(level, ids, registry.getValue(Biomes.PLAINS), registry.getValue(Biomes.SWAMP), registry.getValue(Biomes.MANGROVE_SWAMP));
     }
 
-    /** OptiFine grid column of {@code biome}; unknown biomes fall back to plains (1). */
+    /** Colormap grid column of {@code biome}; unknown biomes fall back to plains (1). */
     public static int gridId(Biome biome) {
         Integer id = current().gridIds.get(biome);
         return id == null ? 1 : id;
@@ -94,7 +94,7 @@ public final class PrBiomes {
         return biome != null && (biome == s.swamp || biome == s.mangroveSwamp);
     }
 
-    /** OptiFine {@code fixBiome}: swamps borrow plains colours while "Swamp Colors" is off. */
+    /** Swamp biome tint fallback: swamps borrow plains colours while "Swamp Colors" is off. */
     public static Biome colorBiome(Biome biome) {
         if (!PryzmaConfig.prSwampColors && isSwamp(biome)) {
             Biome plains = current().plains;

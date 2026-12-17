@@ -9,7 +9,7 @@ import org.joml.Matrix4f;
  * The F3 text cache frame state tracker.
  */
 public final class PrF3RenderCache {
-    /** OptiFine's interval: the text refreshes ten times a second. */
+    /** Refresh interval: the text refreshes ten times a second. */
     public static final long TTL_NANOS = 100_000_000L;
 
     /** Off: vanilla draws the text every frame. The self-test compares the two. */
