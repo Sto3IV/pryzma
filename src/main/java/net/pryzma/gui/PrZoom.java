@@ -12,7 +12,7 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
  * times and the smooth camera is on; releasing it restores the player's own smooth camera.
  */
 public final class PrZoom {
-    public static final KeyMapping KEY = new KeyMapping("pr.key.zoom", InputConstants.KEY_C, KeyMapping.Category.MISC);
+    public static final KeyMapping KEY = new KeyMapping("pr.key.zoom", InputConstants.KEY_C, KeyMapping.Category.MOVEMENT);
 
     private static boolean zooming;
     private static boolean savedSmoothCamera;

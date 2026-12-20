@@ -13,7 +13,7 @@ public class MixinWindow {
 	private GpuDebugOptions pryzma$enableDebugContext(GpuDebugOptions original) {
 		if (PryzmaShaders.getShaderConfig().areDebugOptionsEnabled()) {
 			PryzmaShaders.logger.info("GPU debug context activated.");
-			return new GpuDebugOptions(Math.max(original.logLevel(), 1), true, true, true, original.shaderDebug(), original.strictValidation());
+			return new GpuDebugOptions(Math.max(original.logLevel(), 1), true, true, original.shaderDebug(), original.strictValidation());
 		}
 		return original;
 	}

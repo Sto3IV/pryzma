@@ -69,7 +69,7 @@ public class PryzmaShaders {
 	public static final ShaderLogging logger = new ShaderLogging(MODNAME);
 	private static final Map<String, String> shaderPackOptionQueue = new HashMap<>();
 	// Change this for snapshots!
-	private static final String backupVersionNumber = "26.4";
+	private static final String backupVersionNumber = "26.4.1";
 	public static NamespacedId lastDimension = null;
 	public static boolean testing = false;
 	private static Path shaderpacksDirectory;
