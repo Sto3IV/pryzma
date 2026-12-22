@@ -260,13 +260,14 @@ Pryzma is officially distributed exclusively on [GitHub Releases](https://github
 
 <p align="center">
   <img src="./badges/10_available_for_neoforge.png" alt="Available For NeoForge">
-  <img src="./badges/01_shaders_support_included.png" alt="Shaders support included">
   <img src="./badges/02_native_shaders_support.png" alt="Native shaders support">
+  <img src="./badges/11_iris_shaderpacks_supported.png" alt="Iris shaderpacks supported">
   <br>
   <img src="./badges/06_optifine_packs_supported.png" alt="OptiFine packs supported">
   <img src="./badges/07_mcpatcher_format_supported.png" alt="MCPatcher format supported">
   <img src="./badges/05_pryzma_required.png" alt="Pryzma required">
   <br>
+  <img src="./badges/01_shaders_support_included.png" alt="Shaders support included">
   <img src="./badges/03_iris_incompatible.png" alt="Iris incompatible">
   <img src="./badges/04_sodium_embeddium_incompatible.png" alt="Sodium/Embeddium incompatible">
   <br>
