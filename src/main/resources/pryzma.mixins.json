@@ -61,7 +61,6 @@
     "PaintingRendererMixin",
     "ParticleEngineMixin",
     "PauseScreenMixin",
-    "QuickInfoCountersMixin",
     "RedStoneWireBlockMixin",
     "RenderTypeEntityTextureMixin",
     "SectionBufferBuilderAccessor",

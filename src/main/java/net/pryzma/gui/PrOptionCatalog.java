@@ -87,9 +87,6 @@ final class PrOptionCatalog {
         nav(list, "pr.options.other", "options.videoTitle", null,
                 new String[]{"other", "vulkan", "opengl", "api", "fullscreen", "window", "autosave", "その他", "其他", "прочее"},
                 s -> s.openChildScreen(new PrSettingsScreen(PrSettingsScreen.Page.OTHER, s)));
-        nav(list, "pr.options.quickInfo", "options.videoTitle", null,
-                new String[]{"quick info", "hud", "f3", "fps counter", "overlay", "座標", "坐标", "фпс"},
-                s -> s.openChildScreen(new PrSettingsScreen(PrSettingsScreen.Page.QUICK_INFO, s)));
         nav(list, "pr.options.items", "options.videoTitle", null,
                 new String[]{"items", "glint", "dropped", "shadow", "アイテム", "物品", "предметы"},
                 s -> s.openChildScreen(new PrSettingsScreen(PrSettingsScreen.Page.ITEMS, s)));
@@ -268,27 +265,6 @@ final class PrOptionCatalog {
         vanillaOpt(list, "options.graphicsApi", other, null, o -> o.preferredGraphicsBackend(),
                 "graphics api", "vulkan", "opengl", "backend", "renderer", "gpu", "グラフィックスapi", "图形api", "вулкан", "графический api");
 
-        // --- Quick Info ---
-        String qi = "pr.options.quickInfoTitle";
-        opt(list, "pr.options.QUICK_INFO", qi, null, mc -> PrOptions.QUICK_INFO, "quick info", "hud", "overlay", "f3");
-        opt(list, "pr.options.QUICK_INFO_FPS", qi, null, mc -> PrOptions.QUICK_INFO_FPS, "fps", "framerate", "quick info");
-        opt(list, "pr.options.QUICK_INFO_CHUNKS", qi, null, mc -> PrOptions.QUICK_INFO_CHUNKS, "chunks", "quick info");
-        opt(list, "pr.options.QUICK_INFO_ENTITIES", qi, null, mc -> PrOptions.QUICK_INFO_ENTITIES, "entities", "quick info");
-        opt(list, "pr.options.QUICK_INFO_PARTICLES", qi, null, mc -> PrOptions.QUICK_INFO_PARTICLES, "particles", "quick info");
-        opt(list, "pr.options.QUICK_INFO_UPDATES", qi, null, mc -> PrOptions.QUICK_INFO_UPDATES, "chunk updates", "quick info");
-        opt(list, "pr.options.QUICK_INFO_GPU", qi, null, mc -> PrOptions.QUICK_INFO_GPU, "gpu load", "quick info");
-        opt(list, "pr.options.QUICK_INFO_POS", qi, null, mc -> PrOptions.QUICK_INFO_POS, "coordinates", "position", "xyz", "座標", "坐标", "координаты");
-        opt(list, "pr.options.QUICK_INFO_BIOME", qi, null, mc -> PrOptions.QUICK_INFO_BIOME, "biome", "バイオーム");
-        opt(list, "pr.options.QUICK_INFO_FACING", qi, null, mc -> PrOptions.QUICK_INFO_FACING, "facing", "direction", "方角");
-        opt(list, "pr.options.QUICK_INFO_LIGHT", qi, null, mc -> PrOptions.QUICK_INFO_LIGHT, "light", "明るさ", "освещённость");
-        opt(list, "pr.options.QUICK_INFO_MEMORY", qi, null, mc -> PrOptions.QUICK_INFO_MEMORY, "memory", "ram", "メモリ", "память");
-        opt(list, "pr.options.QUICK_INFO_NATIVE_MEMORY", qi, null, mc -> PrOptions.QUICK_INFO_NATIVE_MEMORY, "native memory", "vram");
-        opt(list, "pr.options.QUICK_INFO_TARGET_BLOCK", qi, null, mc -> PrOptions.QUICK_INFO_TARGET_BLOCK, "target block");
-        opt(list, "pr.options.QUICK_INFO_TARGET_FLUID", qi, null, mc -> PrOptions.QUICK_INFO_TARGET_FLUID, "target fluid");
-        opt(list, "pr.options.QUICK_INFO_TARGET_ENTITY", qi, null, mc -> PrOptions.QUICK_INFO_TARGET_ENTITY, "target entity");
-        opt(list, "pr.options.QUICK_INFO_LABELS", qi, null, mc -> PrOptions.QUICK_INFO_LABELS, "labels", "compact", "detailed");
-        opt(list, "pr.options.QUICK_INFO_BACKGROUND", qi, null, mc -> PrOptions.QUICK_INFO_BACKGROUND, "background", "translucent");
-
         // --- Items ---
         String items = "pr.options.itemsTitle";
         opt(list, "pr.options.DROPPED_ITEMS", items, null, mc -> PrOptions.DROPPED_ITEMS,
@@ -345,7 +321,7 @@ final class PrOptionCatalog {
 
     /**
      * Synchronizes dependent widget enabled states (AF/Mipmap, Cloud Height, DH/Fog/Farlands,
-     * Fullscreen Resolution, Quick Info sub-toggles) across any screen or live search grid.
+     * Fullscreen Resolution) across any screen or live search grid.
      */
     static void refreshDependentStates(Minecraft mc, List<AbstractWidget> widgets, Map<AbstractWidget, String> vanillaKeys) {
         if (mc == null || mc.options == null) {
@@ -423,8 +399,6 @@ final class PrOptionCatalog {
                         || opt == PrOptions.FARLANDS_FOG || opt == PrOptions.FARLANDS_SCALE_MOD_FOG) {
                     b.active = !dhActive;
                     b.refresh();
-                } else if (opt.key().startsWith("pr.options.QUICK_INFO_")) {
-                    b.active = PryzmaConfig.prQuickInfo;
                 }
             } else if (w instanceof PrButton pb && pb.id == 215) {
                 pb.active = true;

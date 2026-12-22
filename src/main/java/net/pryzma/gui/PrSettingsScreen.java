@@ -21,7 +21,6 @@ final class PrSettingsScreen extends PrScreen {
         ANIMATIONS("pr.options.animationsTitle"),
         PERFORMANCE("pr.options.performanceTitle"),
         OTHER("pr.options.otherTitle"),
-        QUICK_INFO("pr.options.quickInfoTitle"),
         FARLANDS("pr.options.farlandsTitle"),
         ITEMS("pr.options.itemsTitle");
 
@@ -140,19 +139,6 @@ final class PrSettingsScreen extends PrScreen {
                     onClose();
                 }));
             }
-            case QUICK_INFO -> {
-                grid(PrOptions.QUICK_INFO, PrOptions.QUICK_INFO_FPS,
-                        PrOptions.QUICK_INFO_CHUNKS, PrOptions.QUICK_INFO_ENTITIES,
-                        PrOptions.QUICK_INFO_PARTICLES, PrOptions.QUICK_INFO_UPDATES,
-                        PrOptions.QUICK_INFO_GPU, PrOptions.QUICK_INFO_POS,
-                        PrOptions.QUICK_INFO_BIOME, PrOptions.QUICK_INFO_FACING,
-                        PrOptions.QUICK_INFO_LIGHT, PrOptions.QUICK_INFO_MEMORY,
-                        PrOptions.QUICK_INFO_NATIVE_MEMORY, PrOptions.QUICK_INFO_TARGET_BLOCK,
-                        PrOptions.QUICK_INFO_TARGET_FLUID, PrOptions.QUICK_INFO_TARGET_ENTITY,
-                        PrOptions.QUICK_INFO_LABELS, PrOptions.QUICK_INFO_BACKGROUND);
-                allOnOff(PryzmaConfig::setAllQuickInfos);
-                onOptionsChanged();
-            }
             case ITEMS -> {
                 // Celian: Entity Shadows belongs here with dropped items and glint sliders, not in video root.
                 // Ranni: Swapped. Now both menus look intentional rather than accidental.
@@ -168,7 +154,7 @@ final class PrSettingsScreen extends PrScreen {
         addContentWidget(new PrButton(200, x, bottomY(), w, CommonComponents.GUI_DONE, b -> onClose()));
     }
 
-    /** "All ON" (210), "All OFF" (211) and a half-width Done, the 1.x Animations / Quick Info row. */
+    /** "All ON" (210), "All OFF" (211) and a half-width Done, the Animations bottom row. */
     private void allOnOff(java.util.function.Consumer<Boolean> apply) {
         int left = width / 2 - 155;
         addContentWidget(new PrButton(210, left, bottomY(), 70, Component.translatable("pr.options.animation.allOn"), b -> {
@@ -182,7 +168,7 @@ final class PrSettingsScreen extends PrScreen {
         done(width / 2 + 5, 150);
     }
 
-    /** Quick Info, Quality, Other, Farlands and Details: dependent options only respond when their master option allows it. */
+    /** Quality, Other, Farlands and Details: dependent options only respond when their master option allows it. */
     @Override
     void onOptionsChanged() {
         PrOptionCatalog.refreshDependentStates(minecraft, widgets(), vanillaKeys);

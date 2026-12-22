@@ -7,7 +7,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
-import net.neoforged.neoforge.client.event.RegisterHudLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
@@ -29,7 +28,6 @@ import net.pryzma.entity.model.PrCemContext;
 import net.pryzma.ctm.PrCtmSpriteSource;
 import net.pryzma.ctm.PryzmaCtm;
 import net.pryzma.gui.PrOptions;
-import net.pryzma.gui.PrQuickInfo;
 import net.pryzma.gui.PrVideoSettingsScreen;
 import net.pryzma.gui.PrZoom;
 import net.pryzma.shader.platform.ShaderForgeHelpers;
@@ -73,16 +71,12 @@ public final class PryzmaClient {
             ShaderForgeHelpers.KEYLIST.forEach(event::register);
             ShaderForgeHelpers.KEYLIST.clear();
         });
-        modBus.addListener(RegisterHudLayersEvent.class, event -> event.registerAboveAll(
-                Identifier.fromNamespaceAndPath(Pryzma.MODID, "quick_info"), PrQuickInfo::render));
         gameBus.addListener(ViewportEvent.ComputeFov.class, PrZoom::onComputeFov);
         gameBus.addListener(ScreenEvent.Opening.class, PryzmaClient::onScreenOpening);
         gameBus.addListener(ServerStartedEvent.class, event -> PrServerPriority.apply());
         gameBus.addListener(ServerTickEvent.Post.class, PrWorldControl::onServerTick);
         gameBus.addListener(ViewportEvent.RenderFog.class, PrRenderHooks::onRenderFog);
         gameBus.addListener(RenderLevelStageEvent.AfterSky.class, PrRenderHooks::onRenderStageAfterSky);
-        gameBus.addListener(RenderFrameEvent.Pre.class, PrQuickInfo::onFrameStart);
-        gameBus.addListener(RenderFrameEvent.Post.class, PrQuickInfo::onFrameEnd);
         gameBus.addListener(RenderFrameEvent.Pre.class, event -> {
             PrDebugTracker.tick();
             PrExprEnv.MinecraftEnv.onFrame();

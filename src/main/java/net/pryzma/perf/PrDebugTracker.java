@@ -1,6 +1,9 @@
 package net.pryzma.perf;
 
+import java.lang.management.BufferPoolMXBean;
+import java.lang.management.ManagementFactory;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
@@ -10,14 +13,15 @@ import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import net.minecraft.client.Minecraft;
 
 /**
- * Figures of the F3 screen and Quick Info that vanilla does not keep: section builds and the
- * slowest frame of each second, and the GPU memory held by buffers and textures.
+ * Figures of the F3 screen that vanilla does not keep: section builds, the slowest frame of each
+ * second, native image memory, and the GPU memory held by buffers and textures.
  *
  * <p>A second is Minecraft's own FPS window: it closes when {@code Minecraft.fpsString} is
  * replaced, so both figures describe the same frames as the FPS shown beside them. Everything but
- * {@link #onSectionCompiled} runs on the render thread.
+ * {@link #onSectionCompiled} and {@link #IMAGE_BYTES} runs on the render thread.
  */
 public final class PrDebugTracker {
+    public static final AtomicLong IMAGE_BYTES = new AtomicLong();
     private static final AtomicInteger CHUNK_UPDATES_COUNTER = new AtomicInteger();
     /** Buffer target to the buffer last bound to it through GlStateManager. */
     private static final Int2IntOpenHashMap BOUND_BUFFERS = new Int2IntOpenHashMap();
@@ -120,6 +124,15 @@ public final class PrDebugTracker {
 
     public static long getGpuTextureBytes() {
         return textureBytes;
+    }
+
+    public static long getDirectMemoryBytes() {
+        for (BufferPoolMXBean pool : ManagementFactory.getPlatformMXBeans(BufferPoolMXBean.class)) {
+            if ("direct".equals(pool.getName())) {
+                return pool.getMemoryUsed();
+            }
+        }
+        return 0L;
     }
 
     /** Bytes per texel of a GL internal format, three-component formats padded as drivers store them. */

@@ -23,12 +23,6 @@ import net.minecraft.client.Minecraft;
 public final class PryzmaConfig {
     public static final String FILE_NAME = "optionspr.txt";
 
-    // Option value ids shared by the Quick Info options (Pryzma 1.x OptionValueInt ids).
-    public static final int VALUE_OFF = 3;
-    public static final int VALUE_COMPACT = 5;
-    public static final int VALUE_FULL = 6;
-    public static final int VALUE_DETAILED = 7;
-
     public static final int[] TREES_VALUES = {0, 1, 4, 2};
     public static final int[] DYNAMIC_LIGHTS_VALUES = {3, 1, 2};
     public static final int[] TELEMETRY_VALUES = {0, 1, 2};
@@ -142,25 +136,6 @@ public final class PryzmaConfig {
     public static boolean prRemoveRealms = true;
     /** Shows "Telemetry Data" and "Credits &amp; Attribution" in the options menu. False = compact 4-row grid. */
     public static boolean prTelemetryAttribution = false;
-
-    public static boolean prQuickInfo = false;
-    public static int prQuickInfoFps = VALUE_FULL;
-    public static boolean prQuickInfoChunks = true;
-    public static boolean prQuickInfoEntities = true;
-    public static boolean prQuickInfoParticles = false;
-    public static boolean prQuickInfoUpdates = true;
-    public static boolean prQuickInfoGpu = false;
-    public static int prQuickInfoPos = VALUE_COMPACT;
-    public static int prQuickInfoFacing = VALUE_OFF;
-    public static boolean prQuickInfoBiome = false;
-    public static boolean prQuickInfoLight = false;
-    public static int prQuickInfoMemory = VALUE_OFF;
-    public static int prQuickInfoNativeMemory = VALUE_OFF;
-    public static int prQuickInfoTargetBlock = VALUE_OFF;
-    public static int prQuickInfoTargetFluid = VALUE_OFF;
-    public static int prQuickInfoTargetEntity = VALUE_OFF;
-    public static int prQuickInfoLabels = VALUE_COMPACT;
-    public static boolean prQuickInfoBackground = false;
 
     public static boolean isDroppedItemsFancy() {
         if (prDroppedItems == DROPPED_ITEMS_DEFAULT) {
@@ -406,25 +381,6 @@ public final class PryzmaConfig {
         prRemoveRealms = bool(v, "prRemoveRealms", prRemoveRealms);
         prTelemetryAttribution = bool(v, "prTelemetryAttribution", prTelemetryAttribution);
         prHeldItemTooltips = bool(v, "prHeldItemTooltips", prHeldItemTooltips);
-
-        prQuickInfo = bool(v, "prQuickInfo", prQuickInfo);
-        prQuickInfoFps = quickValue(v, "prQuickInfoFps", prQuickInfoFps, false);
-        prQuickInfoChunks = bool(v, "prQuickInfoChunks", prQuickInfoChunks);
-        prQuickInfoEntities = bool(v, "prQuickInfoEntities", prQuickInfoEntities);
-        prQuickInfoParticles = bool(v, "prQuickInfoParticles", prQuickInfoParticles);
-        prQuickInfoUpdates = bool(v, "prQuickInfoUpdates", prQuickInfoUpdates);
-        prQuickInfoGpu = bool(v, "prQuickInfoGpu", prQuickInfoGpu);
-        prQuickInfoPos = quickValue(v, "prQuickInfoPos", prQuickInfoPos, false);
-        prQuickInfoFacing = quickValue(v, "prQuickInfoFacing", prQuickInfoFacing, false);
-        prQuickInfoBiome = bool(v, "prQuickInfoBiome", prQuickInfoBiome);
-        prQuickInfoLight = bool(v, "prQuickInfoLight", prQuickInfoLight);
-        prQuickInfoMemory = quickValue(v, "prQuickInfoMemory", prQuickInfoMemory, false);
-        prQuickInfoNativeMemory = quickValue(v, "prQuickInfoNativeMemory", prQuickInfoNativeMemory, false);
-        prQuickInfoTargetBlock = quickValue(v, "prQuickInfoTargetBlock", prQuickInfoTargetBlock, false);
-        prQuickInfoTargetFluid = quickValue(v, "prQuickInfoTargetFluid", prQuickInfoTargetFluid, false);
-        prQuickInfoTargetEntity = quickValue(v, "prQuickInfoTargetEntity", prQuickInfoTargetEntity, false);
-        prQuickInfoLabels = quickValue(v, "prQuickInfoLabels", prQuickInfoLabels, true);
-        prQuickInfoBackground = bool(v, "prQuickInfoBackground", prQuickInfoBackground);
     }
 
     /** Writes every option to {@code optionspr.txt}, atomically. */
@@ -542,24 +498,6 @@ public final class PryzmaConfig {
         m.put("prChatShadow", str(prChatShadow));
         m.put("prTelemetry", str(prTelemetry));
         m.put("prHeldItemTooltips", str(prHeldItemTooltips));
-        m.put("prQuickInfo", str(prQuickInfo));
-        m.put("prQuickInfoFps", str(prQuickInfoFps));
-        m.put("prQuickInfoChunks", str(prQuickInfoChunks));
-        m.put("prQuickInfoEntities", str(prQuickInfoEntities));
-        m.put("prQuickInfoParticles", str(prQuickInfoParticles));
-        m.put("prQuickInfoUpdates", str(prQuickInfoUpdates));
-        m.put("prQuickInfoGpu", str(prQuickInfoGpu));
-        m.put("prQuickInfoPos", str(prQuickInfoPos));
-        m.put("prQuickInfoFacing", str(prQuickInfoFacing));
-        m.put("prQuickInfoBiome", str(prQuickInfoBiome));
-        m.put("prQuickInfoLight", str(prQuickInfoLight));
-        m.put("prQuickInfoMemory", str(prQuickInfoMemory));
-        m.put("prQuickInfoNativeMemory", str(prQuickInfoNativeMemory));
-        m.put("prQuickInfoTargetBlock", str(prQuickInfoTargetBlock));
-        m.put("prQuickInfoTargetFluid", str(prQuickInfoTargetFluid));
-        m.put("prQuickInfoTargetEntity", str(prQuickInfoTargetEntity));
-        m.put("prQuickInfoLabels", str(prQuickInfoLabels));
-        m.put("prQuickInfoBackground", str(prQuickInfoBackground));
         return m;
     }
 
@@ -633,24 +571,6 @@ public final class PryzmaConfig {
         prNaturalTextures = false;
         prEmissiveTextures = true;
         setAllAnimations(true);
-        prQuickInfo = false;
-        prQuickInfoFps = VALUE_FULL;
-        prQuickInfoChunks = true;
-        prQuickInfoEntities = true;
-        prQuickInfoParticles = false;
-        prQuickInfoUpdates = true;
-        prQuickInfoGpu = false;
-        prQuickInfoPos = VALUE_COMPACT;
-        prQuickInfoFacing = VALUE_OFF;
-        prQuickInfoBiome = false;
-        prQuickInfoLight = false;
-        prQuickInfoMemory = VALUE_OFF;
-        prQuickInfoNativeMemory = VALUE_OFF;
-        prQuickInfoTargetBlock = VALUE_OFF;
-        prQuickInfoTargetFluid = VALUE_OFF;
-        prQuickInfoTargetEntity = VALUE_OFF;
-        prQuickInfoLabels = VALUE_COMPACT;
-        prQuickInfoBackground = false;
     }
 
     /** Animations screen "All ON" / "All OFF" (the vanilla particles option is set by the caller). */
@@ -673,26 +593,6 @@ public final class PryzmaConfig {
         prDrippingWaterLava = on;
         prAnimatedTerrain = on;
         prAnimatedTextures = on;
-    }
-
-    /** Quick Info screen "All ON" / "All OFF". */
-    public static void setAllQuickInfos(boolean on) {
-        int value = on ? VALUE_FULL : VALUE_OFF;
-        prQuickInfoFps = value;
-        prQuickInfoChunks = on;
-        prQuickInfoEntities = on;
-        prQuickInfoParticles = on;
-        prQuickInfoUpdates = on;
-        prQuickInfoGpu = on;
-        prQuickInfoPos = value;
-        prQuickInfoFacing = value;
-        prQuickInfoBiome = on;
-        prQuickInfoLight = on;
-        prQuickInfoMemory = value;
-        prQuickInfoNativeMemory = value;
-        prQuickInfoTargetBlock = value;
-        prQuickInfoTargetFluid = value;
-        prQuickInfoTargetEntity = value;
     }
 
     // ---------------------------------------------------------------- parsing helpers
@@ -732,18 +632,6 @@ public final class PryzmaConfig {
             }
         }
         return allowed[0];
-    }
-
-    private static int quickValue(Map<String, String> v, String key, int def, boolean labels) {
-        String s = v.get(key);
-        if (s == null) {
-            return def;
-        }
-        int value = parseInt(s, -1);
-        boolean valid = labels
-                ? value == VALUE_COMPACT || value == VALUE_FULL || value == VALUE_DETAILED
-                : value == VALUE_OFF || value == VALUE_COMPACT || value == VALUE_FULL;
-        return valid ? value : labels ? VALUE_COMPACT : VALUE_OFF;
     }
 
     static int parseInt(String s, int def) {

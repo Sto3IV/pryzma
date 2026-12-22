@@ -31,8 +31,6 @@ import net.pryzma.util.AmdGpuDetector;
  * change needs in the 2.0 engine.
  */
 public final class PrOptions {
-    private static final int[] QUICK_OFF_COMPACT_FULL = {PryzmaConfig.VALUE_OFF, PryzmaConfig.VALUE_COMPACT, PryzmaConfig.VALUE_FULL};
-    private static final int[] QUICK_COMPACT_FULL_DETAILED = {PryzmaConfig.VALUE_COMPACT, PryzmaConfig.VALUE_FULL, PryzmaConfig.VALUE_DETAILED};
     private static final String[] KEYS_DYNAMIC_LIGHTS = {"options.off", "options.graphics.fast", "options.graphics.fancy"};
     private static final int[] AF_VALUES = {1, 2, 4, 8, 16};
     private static final int AUTOSAVE_STEP = 900;
@@ -719,44 +717,6 @@ public final class PrOptions {
     public static final PrOption.Cycle TELEMETRY_ATTRIBUTION = bool("pr.options.TELEMETRY_ATTRIBUTION",
             () -> PryzmaConfig.prTelemetryAttribution, v -> PryzmaConfig.prTelemetryAttribution = v);
 
-    // ------------------------------------------------------------------ quick info
-
-    public static final PrOption.Cycle QUICK_INFO = bool("pr.options.QUICK_INFO", () -> PryzmaConfig.prQuickInfo, v -> PryzmaConfig.prQuickInfo = v);
-    public static final PrOption.Cycle QUICK_INFO_FPS = quick("pr.options.QUICK_INFO_FPS", QUICK_OFF_COMPACT_FULL,
-            () -> PryzmaConfig.prQuickInfoFps, v -> PryzmaConfig.prQuickInfoFps = v);
-    public static final PrOption.Cycle QUICK_INFO_CHUNKS = bool("pr.options.QUICK_INFO_CHUNKS",
-            () -> PryzmaConfig.prQuickInfoChunks, v -> PryzmaConfig.prQuickInfoChunks = v);
-    public static final PrOption.Cycle QUICK_INFO_ENTITIES = bool("pr.options.QUICK_INFO_ENTITIES",
-            () -> PryzmaConfig.prQuickInfoEntities, v -> PryzmaConfig.prQuickInfoEntities = v);
-    public static final PrOption.Cycle QUICK_INFO_PARTICLES = bool("pr.options.QUICK_INFO_PARTICLES",
-            () -> PryzmaConfig.prQuickInfoParticles, v -> PryzmaConfig.prQuickInfoParticles = v);
-    public static final PrOption.Cycle QUICK_INFO_UPDATES = bool("pr.options.QUICK_INFO_UPDATES",
-            () -> PryzmaConfig.prQuickInfoUpdates, v -> PryzmaConfig.prQuickInfoUpdates = v);
-    public static final PrOption.Cycle QUICK_INFO_GPU = bool("pr.options.QUICK_INFO_GPU",
-            () -> PryzmaConfig.prQuickInfoGpu, v -> PryzmaConfig.prQuickInfoGpu = v);
-    public static final PrOption.Cycle QUICK_INFO_POS = quick("pr.options.QUICK_INFO_POS", QUICK_OFF_COMPACT_FULL,
-            () -> PryzmaConfig.prQuickInfoPos, v -> PryzmaConfig.prQuickInfoPos = v);
-    public static final PrOption.Cycle QUICK_INFO_BIOME = bool("pr.options.QUICK_INFO_BIOME",
-            () -> PryzmaConfig.prQuickInfoBiome, v -> PryzmaConfig.prQuickInfoBiome = v);
-    public static final PrOption.Cycle QUICK_INFO_FACING = quick("pr.options.QUICK_INFO_FACING", QUICK_OFF_COMPACT_FULL,
-            () -> PryzmaConfig.prQuickInfoFacing, v -> PryzmaConfig.prQuickInfoFacing = v);
-    public static final PrOption.Cycle QUICK_INFO_LIGHT = bool("pr.options.QUICK_INFO_LIGHT",
-            () -> PryzmaConfig.prQuickInfoLight, v -> PryzmaConfig.prQuickInfoLight = v);
-    public static final PrOption.Cycle QUICK_INFO_MEMORY = quick("pr.options.QUICK_INFO_MEMORY", QUICK_OFF_COMPACT_FULL,
-            () -> PryzmaConfig.prQuickInfoMemory, v -> PryzmaConfig.prQuickInfoMemory = v);
-    public static final PrOption.Cycle QUICK_INFO_NATIVE_MEMORY = quick("pr.options.QUICK_INFO_NATIVE_MEMORY", QUICK_OFF_COMPACT_FULL,
-            () -> PryzmaConfig.prQuickInfoNativeMemory, v -> PryzmaConfig.prQuickInfoNativeMemory = v);
-    public static final PrOption.Cycle QUICK_INFO_TARGET_BLOCK = quick("pr.options.QUICK_INFO_TARGET_BLOCK", QUICK_OFF_COMPACT_FULL,
-            () -> PryzmaConfig.prQuickInfoTargetBlock, v -> PryzmaConfig.prQuickInfoTargetBlock = v);
-    public static final PrOption.Cycle QUICK_INFO_TARGET_FLUID = quick("pr.options.QUICK_INFO_TARGET_FLUID", QUICK_OFF_COMPACT_FULL,
-            () -> PryzmaConfig.prQuickInfoTargetFluid, v -> PryzmaConfig.prQuickInfoTargetFluid = v);
-    public static final PrOption.Cycle QUICK_INFO_TARGET_ENTITY = quick("pr.options.QUICK_INFO_TARGET_ENTITY", QUICK_OFF_COMPACT_FULL,
-            () -> PryzmaConfig.prQuickInfoTargetEntity, v -> PryzmaConfig.prQuickInfoTargetEntity = v);
-    public static final PrOption.Cycle QUICK_INFO_LABELS = quick("pr.options.QUICK_INFO_LABELS", QUICK_COMPACT_FULL_DETAILED,
-            () -> PryzmaConfig.prQuickInfoLabels, v -> PryzmaConfig.prQuickInfoLabels = v);
-    public static final PrOption.Cycle QUICK_INFO_BACKGROUND = bool("pr.options.QUICK_INFO_BACKGROUND",
-            () -> PryzmaConfig.prQuickInfoBackground, v -> PryzmaConfig.prQuickInfoBackground = v);
-
     // ------------------------------------------------------------------ builders
 
     private static PrOption.Cycle cycle(String key, Supplier<String> value, IntConsumer step) {
@@ -765,25 +725,6 @@ public final class PrOptions {
 
     private static PrOption.Cycle bool(String key, BooleanSupplier get, Consumer<Boolean> set) {
         return new PrOption.Cycle(key, () -> get.getAsBoolean() ? on() : off(), dir -> set.accept(!get.getAsBoolean()));
-    }
-
-    /** Quick Info value lists: the one kind of 1.x option that steps backwards with Shift. */
-    private static PrOption.Cycle quick(String key, int[] values, IntSupplier get, IntConsumer set) {
-        return new PrOption.Cycle(key,
-                () -> switch (get.getAsInt()) {
-                    case PryzmaConfig.VALUE_OFF -> off();
-                    case PryzmaConfig.VALUE_COMPACT -> I18n.get("pr.general.compact");
-                    case PryzmaConfig.VALUE_FULL -> I18n.get("pr.general.full");
-                    case PryzmaConfig.VALUE_DETAILED -> I18n.get("pr.general.detailed");
-                    default -> "???";
-                },
-                dir -> {
-                    int next = indexOf(get.getAsInt(), values) + dir;
-                    if (next < 0 || next >= values.length) {
-                        next = dir > 0 ? 0 : values.length - 1;
-                    }
-                    set.accept(values[next]);
-                });
     }
 
     /** 0..1 slider with the 1.x percentage label ("Off" at zero). */

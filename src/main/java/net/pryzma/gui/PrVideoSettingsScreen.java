@@ -19,8 +19,8 @@ import net.pryzma.Pryzma;
 import net.pryzma.shader.gui.screen.ShaderPackScreen;
 
 /**
- * The Pryzma video settings screen, laid out exactly as in Pryzma 1.x: eleven options in the
- * two-column grid with Quick Info in the twelfth cell, the six page buttons below it and Done.
+ * The Pryzma video settings screen in the classic two-column layout: eleven options in the
+ * upper grid with slot 11 reserved, the six page buttons below it, and Done.
  */
 public final class PrVideoSettingsScreen extends PrScreen {
     private static final int VERSION_COLOR = 0xFFA0A0A0;
@@ -61,8 +61,7 @@ public final class PrVideoSettingsScreen extends PrScreen {
                 b -> open(PrSettingsScreen.Page.ITEMS));
         itemsBtn.setTooltipKey("pr.options.items");
         addContentWidget(itemsBtn);
-        addContentWidget(new PrButton(220, cellX(11), cellY(11), 150, Component.translatable("pr.options.quickInfo"),
-                b -> open(PrSettingsScreen.Page.QUICK_INFO)));
+        // Slot 11 intentionally left open — vanilla F3+F6 covers pinned debug lines in 26.4, so Quick Info isn't worth maintaining here.
         int y = cellY(12);
         int left = width / 2 - 155;
         int right = left + 160;
