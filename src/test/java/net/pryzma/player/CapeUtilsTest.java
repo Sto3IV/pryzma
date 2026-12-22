@@ -30,6 +30,7 @@ class CapeUtilsTest {
     void setUp() {
         PryzmaConfig.prShowCapes = true;
         CapeUtils.CAPE_CACHE.clear();
+        CapeUtils.CAPE_GENERATION.clear();
         CapeUtils.NO_CAPE_PLAYERS.clear();
         CapeUtils.PENDING_REQUESTS.clear();
     }

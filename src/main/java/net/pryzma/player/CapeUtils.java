@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
@@ -42,7 +43,10 @@ public final class CapeUtils {
 
     static final Map<UUID, ClientAsset.Texture> CAPE_CACHE = new ConcurrentHashMap<>();
     static final Map<UUID, TextureResources> CAPE_TEXTURES = new ConcurrentHashMap<>();
+    static final Map<UUID, Identifier> CAPE_TEXTURE_LOCS = new ConcurrentHashMap<>();
+    static final Map<UUID, Long> CAPE_GENERATION = new ConcurrentHashMap<>();
     static final Set<UUID> PENDING_REQUESTS = ConcurrentHashMap.newKeySet();
+    private static final AtomicLong NEXT_GEN = new AtomicLong(1L);
     static final Set<UUID> NO_CAPE_PLAYERS = ConcurrentHashMap.newKeySet();
 
     private static final ExecutorService CAPE_EXECUTOR = Executors.newFixedThreadPool(4, r -> {
@@ -85,8 +89,11 @@ public final class CapeUtils {
         if (NO_CAPE_PLAYERS.contains(uuid) || !PENDING_REQUESTS.add(uuid)) {
             return;
         }
+        final long gen = NEXT_GEN.getAndIncrement();
+        CAPE_GENERATION.put(uuid, gen);
 
         CAPE_EXECUTOR.submit(() -> {
+            boolean handedToMainThread = false;
             try {
                 String url = "http://s.optifine.net/capes/" + username + ".png";
                 HttpRequest request = HttpRequest.newBuilder()
@@ -97,30 +104,45 @@ public final class CapeUtils {
                         .build();
 
                 HttpResponse<InputStream> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofInputStream());
-                PENDING_REQUESTS.remove(uuid);
+
+                if (CAPE_GENERATION.getOrDefault(uuid, -1L) != gen) {
+                    return;
+                }
 
                 if (response.statusCode() == 200) {
                     try (InputStream in = response.body()) {
                         NativeImage rawImg = NativeImage.read(in);
                         NativeImage paddedImg = resizeCape(rawImg);
                         Minecraft mc = Minecraft.getInstance();
+                        handedToMainThread = true;
                         mc.execute(() -> {
                             try (NativeImage img = paddedImg) {
+                                if (CAPE_GENERATION.getOrDefault(uuid, -1L) != gen) {
+                                    return;
+                                }
                                 Identifier loc = Identifier.fromNamespaceAndPath(
-                                        Pryzma.MODID, "optifine_cape/" + uuid.toString().replace("-", ""));
+                                        Pryzma.MODID, "optifine_cape/" + uuid.toString().replace("-", "") + "_" + gen);
                                 TextureResources texture = TextureResources.from2dImage(loc::toString, img);
                                 mc.getTextureManager().registerProvider(loc, new ExternalTextureProvider(texture));
+                                Identifier prevLoc = CAPE_TEXTURE_LOCS.put(uuid, loc);
+                                if (prevLoc != null && !prevLoc.equals(loc)) {
+                                    mc.getTextureManager().release(prevLoc);
+                                }
+                                ClientAsset.Texture asset = new ClientAsset.DownloadedTexture(loc, url);
+                                CAPE_CACHE.put(uuid, asset);
                                 TextureResources prev = CAPE_TEXTURES.put(uuid, texture);
                                 if (prev != null) {
                                     prev.close();
                                 }
-                                ClientAsset.Texture asset = new ClientAsset.DownloadedTexture(loc, url);
-                                CAPE_CACHE.put(uuid, asset);
                                 if (callback != null) {
                                     callback.accept(asset);
                                 }
                             } catch (Throwable t) {
                                 LOGGER.warn("Failed to register OptiFine cape for {}: {}", username, t.getMessage());
+                            } finally {
+                                if (CAPE_GENERATION.getOrDefault(uuid, -1L) == gen) {
+                                    PENDING_REQUESTS.remove(uuid);
+                                }
                             }
                         });
                     }
@@ -128,8 +150,13 @@ public final class CapeUtils {
                     NO_CAPE_PLAYERS.add(uuid);
                 }
             } catch (Throwable t) {
-                PENDING_REQUESTS.remove(uuid);
-                NO_CAPE_PLAYERS.add(uuid);
+                if (CAPE_GENERATION.getOrDefault(uuid, -1L) == gen) {
+                    NO_CAPE_PLAYERS.add(uuid);
+                }
+            } finally {
+                if (!handedToMainThread && CAPE_GENERATION.getOrDefault(uuid, -1L) == gen) {
+                    PENDING_REQUESTS.remove(uuid);
+                }
             }
         });
     }
@@ -177,6 +204,7 @@ public final class CapeUtils {
         if (uuid == null) {
             return;
         }
+        CAPE_GENERATION.put(uuid, NEXT_GEN.getAndIncrement());
         CAPE_CACHE.remove(uuid);
         NO_CAPE_PLAYERS.remove(uuid);
         PENDING_REQUESTS.remove(uuid);
