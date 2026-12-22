@@ -19,6 +19,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.pryzma.shader.PryzmaShaders;
+import net.pryzma.shader.gui.option.ShaderVideoSettings;
 import net.pryzma.shader.gl.buffer.BuiltShaderStorageInfo;
 import net.pryzma.shader.shaderpack.ImageInformation;
 import net.pryzma.shader.shaderpack.materialmap.BlockMaterialMapping;
@@ -980,7 +981,7 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 
 	@Override
 	public boolean shouldDisableVanillaEntityShadows() {
-		return shadowRenderer != null;
+		return shadowRenderer != null && ShaderVideoSettings.getOverriddenShadowDistance(ShaderVideoSettings.shadowDistance) > 0;
 	}
 
 	@Override

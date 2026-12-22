@@ -91,7 +91,7 @@ public class MixinGlCommandEncoder {
 		DepthColorStorage.unlockDepthColor();
 
 		if (ImmediateState.safeToMultiply && !(glRenderPass.pipeline.program() instanceof ExtendedShader)) {
-			PrGl._glBindFramebuffer(GL46C.GL_FRAMEBUFFER, tempFBO);
+			PrGl._glBindFramebuffer(org.lwjgl.opengl.GL30C.GL_FRAMEBUFFER, tempFBO);
 		}
 
 		if (((RenderPassInterface) glRenderPass).pryzma$getCustomPass() != null) {

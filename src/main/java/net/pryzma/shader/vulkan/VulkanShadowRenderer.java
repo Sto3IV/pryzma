@@ -100,6 +100,7 @@ public final class VulkanShadowRenderer implements AutoCloseable {
 	private final boolean shouldRenderTranslucent;
 	private final boolean shouldRenderEntities;
 	private final boolean shouldRenderPlayer;
+	private final boolean playerShadowExplicitlyDisabled;
 	private final boolean shouldRenderBlockEntities;
 	private final boolean shouldRenderLightBlockEntities;
 	private final float sunPathRotation;
@@ -150,6 +151,7 @@ public final class VulkanShadowRenderer implements AutoCloseable {
 		this.shouldRenderTranslucent = sd.shouldRenderTranslucent();
 		this.shouldRenderEntities = sd.shouldRenderEntities();
 		this.shouldRenderPlayer = sd.shouldRenderPlayer();
+		this.playerShadowExplicitlyDisabled = sd.isPlayerShadowExplicitlyDisabled();
 		this.shouldRenderBlockEntities = sd.shouldRenderBlockEntities();
 		this.shouldRenderLightBlockEntities = sd.shouldRenderLightBlockEntities();
 		this.sunPathRotation = directives.getSunPathRotation();
@@ -231,6 +233,10 @@ public final class VulkanShadowRenderer implements AutoCloseable {
 			entityShadowFrustum.prepare(cameraX, cameraY, cameraZ);
 
 			EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+			this.reusableCameraRenderState.initialized = true;
+			this.reusableCameraRenderState.pos = new net.minecraft.world.phys.Vec3(cameraX, cameraY, cameraZ);
+			this.reusableCameraRenderState.blockPos = BlockPos.containing(cameraX, cameraY, cameraZ);
+			this.reusableCameraRenderState.orientation.set(playerCamera.rotation());
 			if (shouldRenderEntities) {
 				renderedShadowEntities = renderEntities(dispatcher, shadowSubmitStorage, modelView, tickDelta, entityShadowFrustum, cameraX, cameraY, cameraZ);
 			} else if (shouldRenderPlayer) {
@@ -529,11 +535,21 @@ public final class VulkanShadowRenderer implements AutoCloseable {
 	}
 
 	private int renderEntities(EntityRenderDispatcher dispatcher, SubmitNodeStorage storage, PoseStack modelView, float tickDelta, Frustum frustum, double cameraX, double cameraY, double cameraZ) {
-		ClientLevel level = Objects.requireNonNull(Minecraft.getInstance().level);
+		Minecraft mc = Minecraft.getInstance();
+		ClientLevel level = Objects.requireNonNull(mc.level);
+		Entity localPlayer = mc.player;
+		Entity camEntity = mc.getCameraEntity();
 		List<Entity> rendered = this.shadowEntityPool;
 		rendered.clear();
 		for (Entity entity : level.entitiesForRendering()) {
-			if (!dispatcher.shouldRender(entity, frustum, cameraX, cameraY, cameraZ, tickDelta) || entity.isSpectator()) {
+			if (entity.isSpectator()) {
+				continue;
+			}
+			if (entity == localPlayer && playerShadowExplicitlyDisabled) {
+				continue;
+			}
+			boolean isSelf = (entity == localPlayer || entity == camEntity);
+			if (!isSelf && !dispatcher.shouldRender(entity, frustum, cameraX, cameraY, cameraZ, tickDelta)) {
 				continue;
 			}
 			rendered.add(entity);
@@ -548,7 +564,7 @@ public final class VulkanShadowRenderer implements AutoCloseable {
 			Entity entity = rendered.get(i);
 			float realTickDelta = level.tickRateManager().isEntityFrozen(entity) ? tickDelta : CapturedRenderingState.INSTANCE.getRealTickDelta();
 			var state = dispatcher.extractEntity(entity, realTickDelta);
-			dispatcher.submit(state, reusableCameraRenderState, entity.getX(), entity.getY(), entity.getZ(), modelView, storage);
+			dispatcher.submit(state, reusableCameraRenderState, state.x - cameraX, state.y - cameraY, state.z - cameraZ, modelView, storage);
 		}
 		int count = rendered.size();
 		rendered.clear();
@@ -558,13 +574,28 @@ public final class VulkanShadowRenderer implements AutoCloseable {
 	private int renderPlayerEntity(EntityRenderDispatcher dispatcher, SubmitNodeStorage storage, PoseStack modelView, float tickDelta, Frustum frustum, double cameraX, double cameraY, double cameraZ) {
 		Entity player = Minecraft.getInstance().player;
 		ClientLevel level = Minecraft.getInstance().level;
-		if (player == null || level == null || !dispatcher.shouldRender(player, frustum, cameraX, cameraY, cameraZ, tickDelta) || player.isSpectator()) {
+		if (player == null || level == null || player.isSpectator()) {
 			return 0;
+		}
+		int shadowEntities = 0;
+		for (int i = 0; i < player.getPassengers().size(); i++) {
+			Entity passenger = player.getPassengers().get(i);
+			float realTickDelta = level.tickRateManager().isEntityFrozen(passenger) ? tickDelta : CapturedRenderingState.INSTANCE.getRealTickDelta();
+			var state = dispatcher.extractEntity(passenger, realTickDelta);
+			dispatcher.submit(state, reusableCameraRenderState, state.x - cameraX, state.y - cameraY, state.z - cameraZ, modelView, storage);
+			shadowEntities++;
+		}
+		if (player.getVehicle() != null) {
+			Entity vehicle = player.getVehicle();
+			float realTickDelta = level.tickRateManager().isEntityFrozen(vehicle) ? tickDelta : CapturedRenderingState.INSTANCE.getRealTickDelta();
+			var state = dispatcher.extractEntity(vehicle, realTickDelta);
+			dispatcher.submit(state, reusableCameraRenderState, state.x - cameraX, state.y - cameraY, state.z - cameraZ, modelView, storage);
+			shadowEntities++;
 		}
 		float realTickDelta = level.tickRateManager().isEntityFrozen(player) ? tickDelta : CapturedRenderingState.INSTANCE.getRealTickDelta();
 		var state = dispatcher.extractEntity(player, realTickDelta);
-		dispatcher.submit(state, reusableCameraRenderState, player.getX(), player.getY(), player.getZ(), modelView, storage);
-		return 1;
+		dispatcher.submit(state, reusableCameraRenderState, state.x - cameraX, state.y - cameraY, state.z - cameraZ, modelView, storage);
+		return shadowEntities + 1;
 	}
 
 	private int renderBlockEntities(SubmitNodeStorage storage, PoseStack modelView, double cameraX, double cameraY, double cameraZ, float tickDelta, boolean hasEntityFrustum, boolean lightsOnly) {

@@ -21,8 +21,6 @@ import org.lwjgl.opengl.EXTShaderImageLoadStore;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL13C;
-import org.lwjgl.opengl.GL11C;
-import org.lwjgl.opengl.GL13C;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL32C;
 import org.lwjgl.opengl.GL33C;
@@ -279,8 +277,11 @@ public class ShaderRenderSystem {
 
 	public static void bufferStorage(int target, long size, int flags) {
 		RenderSystem.assertOnRenderThread();
-		// The ARB version is identical to GL44 and redirects, so this should work on ARB as well.
-		GL45C.glBufferStorage(target, size, flags);
+		if (GL.getCapabilities().OpenGL44) {
+			org.lwjgl.opengl.GL44C.glBufferStorage(target, size, flags);
+		} else {
+			org.lwjgl.opengl.ARBBufferStorage.glBufferStorage(target, size, flags);
+		}
 	}
 
 	public static void bindBufferBase(int target, Integer index, int buffer) {
@@ -305,6 +306,11 @@ public class ShaderRenderSystem {
 	public static int getTexParameteri(int texture, int target, int pname) {
 		RenderSystem.assertOnRenderThread();
 		return dsaState.getTexParameteri(texture, target, pname);
+	}
+
+	public static int getTexLevelParameteri(int texture, int target, int level, int pname) {
+		RenderSystem.assertOnRenderThread();
+		return dsaState.getTexLevelParameteri(texture, target, level, pname);
 	}
 
 	public static void bindImageTexture(int unit, int texture, int level, boolean layered, int layer, int access, int format) {
@@ -361,18 +367,30 @@ public class ShaderRenderSystem {
 	}
 
 	public static void dispatchCompute(int workX, int workY, int workZ) {
-		GL45C.glDispatchCompute(workX, workY, workZ);
+		if (GL.getCapabilities().OpenGL43) {
+			GL43C.glDispatchCompute(workX, workY, workZ);
+		} else {
+			org.lwjgl.opengl.ARBComputeShader.glDispatchCompute(workX, workY, workZ);
+		}
 	}
 
 	public static void dispatchCompute(Vector3i workGroups) {
-		GL45C.glDispatchCompute(workGroups.x, workGroups.y, workGroups.z);
+		if (GL.getCapabilities().OpenGL43) {
+			GL43C.glDispatchCompute(workGroups.x, workGroups.y, workGroups.z);
+		} else {
+			org.lwjgl.opengl.ARBComputeShader.glDispatchCompute(workGroups.x, workGroups.y, workGroups.z);
+		}
 	}
 
 	public static void memoryBarrier(int barriers) {
 		RenderSystem.assertOnRenderThread();
 
 		if (supportsCompute && barriers != 0) {
-			GL45C.glMemoryBarrier(barriers);
+			if (GL.getCapabilities().OpenGL42) {
+				GL42C.glMemoryBarrier(barriers);
+			} else {
+				org.lwjgl.opengl.ARBShaderImageLoadStore.glMemoryBarrier(barriers);
+			}
 			pendingMemoryBarrierBits &= ~barriers;
 		}
 	}
@@ -381,12 +399,15 @@ public class ShaderRenderSystem {
 		pendingMemoryBarrierBits |= DEFAULT_MEMORY_BARRIER_BITS;
 	}
 
-	// Celian: Do we actually need to stall L1/L2 caches with glMemoryBarrier before every composite pass?
-	// Ranni: Only if compute, image2D writes, or active SSBOs ran since the last barrier. Fragment targets don't need babysitting.
+	// Only flush barriers when compute, image writes, or SSBOs actually dirtied memory since the last pass.
 	public static void flushPendingMemoryBarrier() {
 		if (pendingMemoryBarrierBits != 0 && supportsCompute) {
 			RenderSystem.assertOnRenderThread();
-			GL45C.glMemoryBarrier(pendingMemoryBarrierBits);
+			if (GL.getCapabilities().OpenGL42) {
+				GL42C.glMemoryBarrier(pendingMemoryBarrierBits);
+			} else {
+				org.lwjgl.opengl.ARBShaderImageLoadStore.glMemoryBarrier(pendingMemoryBarrierBits);
+			}
 			pendingMemoryBarrierBits = 0;
 		}
 	}
@@ -517,7 +538,11 @@ public class ShaderRenderSystem {
 			return;
 		}
 		if (hasMultibind) {
-			GL45C.glBindSamplers(0, emptyArray);
+			if (GL.getCapabilities().OpenGL44) {
+				org.lwjgl.opengl.GL44C.glBindSamplers(0, emptyArray);
+			} else {
+				org.lwjgl.opengl.ARBMultiBind.glBindSamplers(0, emptyArray);
+			}
 			Arrays.fill(samplers, 0);
 			return;
 		}
@@ -580,7 +605,7 @@ public class ShaderRenderSystem {
 	}
 
 	public static void bindBuffer(int target, int buffer) {
-		GL46C.glBindBuffer(target, buffer);
+		org.lwjgl.opengl.GL15C.glBindBuffer(target, buffer);
 	}
 
 	public static int createBuffers() {
@@ -613,6 +638,8 @@ public class ShaderRenderSystem {
 		void drawBuffers(int framebuffer, int[] buffers);
 
 		int getTexParameteri(int texture, int target, int pname);
+
+		int getTexLevelParameteri(int texture, int target, int level, int pname);
 
 		void copyTexSubImage2D(int destTexture, int target, int i, int i1, int i2, int i3, int i4, int width, int height);
 
@@ -673,6 +700,11 @@ public class ShaderRenderSystem {
 		}
 
 		@Override
+		public int getTexLevelParameteri(int texture, int target, int level, int pname) {
+			return ARBDirectStateAccess.glGetTextureLevelParameteri(texture, level, pname);
+		}
+
+		@Override
 		public void copyTexSubImage2D(int destTexture, int target, int i, int i1, int i2, int i3, int i4, int width, int height) {
 			ARBDirectStateAccess.glCopyTextureSubImage2D(destTexture, i, i1, i2, i3, i4, width, height);
 		}
@@ -687,8 +719,9 @@ public class ShaderRenderSystem {
 
 		@Override
 		public int bufferStorage(int target, float[] data, int usage) {
-			int buffer = GL45C.glCreateBuffers();
-			GL45C.glNamedBufferData(buffer, data, usage);
+			// NVIDIA's 3.3 Core profile cheerfully advertises ARB_direct_state_access while leaving GL45 function pointers NULL. Touch GL45C here and the driver rewards you with an instant NPE mid-load.
+			int buffer = ARBDirectStateAccess.glCreateBuffers();
+			ARBDirectStateAccess.glNamedBufferData(buffer, data, usage);
 			return buffer;
 		}
 
@@ -759,6 +792,17 @@ public class ShaderRenderSystem {
 		public int getTexParameteri(int texture, int target, int pname) {
 			bindTextureForSetup(target, texture);
 			return GL32C.glGetTexParameteri(target, pname);
+		}
+
+		@Override
+		public int getTexLevelParameteri(int texture, int target, int level, int pname) {
+			int prev = target == GL11C.GL_TEXTURE_2D ? GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D) : 0;
+			bindTextureForSetup(target, texture);
+			int value = GL11C.glGetTexLevelParameteri(target, level, pname);
+			if (target == GL11C.GL_TEXTURE_2D) {
+				PrGl._bindTexture(prev);
+			}
+			return value;
 		}
 
 		@Override

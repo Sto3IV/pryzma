@@ -233,11 +233,11 @@ public class MixinLevelRenderer {
 
 	@WrapOperation(method = "lambda$addMainPass$0", require = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;executeSolid(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;Z)V"))
 	private void pryzma$beforeExecuteSolid(LevelRenderer instance, ChunkSectionsToRender chunkSectionsToRender, ChunkSectionsToRender.ImprovedFogTextures improvedFogTextures, FeatureRenderDispatcher.PreparedFrame preparedFrame, RenderPass renderPass, boolean hasWaterMask, Operation<Void> original, @Local(ordinal = 0) LocalRef<RenderPass> pass) {
-		if (pipeline instanceof net.pryzma.shader.vulkan.VulkanWorldRenderingPipeline vkPipeline && vkPipeline.hasDistantSolidWork()) {
+		if (pipeline != null && pipeline.hasDistantSolidWork()) {
 			RenderTarget main = this.targets.main.get();
 			renderPass.close();
 			net.minecraft.util.profiling.Profiler.get().popPush("pryzma_distant_solid");
-			vkPipeline.renderDistantSolid();
+			pipeline.renderDistantSolid();
 			RenderPass newPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
 				() -> "main_solid_terrain", net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH, main.getColorTextureView(), java.util.Optional.empty(), main.getDepthTextureView(), java.util.OptionalDouble.empty());
 			RenderSystem.bindDefaultUniforms(newPass);
@@ -253,7 +253,7 @@ public class MixinLevelRenderer {
 
 	@WrapOperation(method = "lambda$addMainPass$0", require = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;executeClassicTransparency(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;Z)V"))
 	private void pryzma$beginTranslucents(LevelRenderer instance, ChunkSectionsToRender chunkSectionsToRender, ChunkSectionsToRender.ImprovedFogTextures improvedFogTextures, FeatureRenderDispatcher.PreparedFrame preparedFrame, RenderPass renderPass, boolean hasWaterMask, Operation<Void> original, @Local(ordinal = 0) LocalRef<RenderPass> pass) {
-		if (pipeline == null) {
+		if (pipeline == null || pipeline instanceof net.pryzma.shader.pipeline.VanillaRenderingPipeline) {
 			original.call(instance, chunkSectionsToRender, improvedFogTextures, preparedFrame, renderPass, hasWaterMask);
 			return;
 		}
@@ -287,21 +287,16 @@ public class MixinLevelRenderer {
 		original.call(instance, chunkSectionsToRender, improvedFogTextures, preparedFrame, newPass, hasWaterMask);
 
 		if (gbufferFallback) {
-			if (pipeline instanceof net.pryzma.shader.vulkan.VulkanWorldRenderingPipeline) {
-				newPass.close();
-				net.minecraft.util.profiling.Profiler.get().popPush("pryzma_distant_water_fallback");
-				farlands.irisPhase(2);
-				RenderPass postWaterPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-					() -> "main_post_translucent", net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH, main.getColorTextureView(), java.util.Optional.empty(), main.getDepthTextureView(), java.util.OptionalDouble.empty());
-				RenderSystem.bindDefaultUniforms(postWaterPass);
-				if (this.targets.waterMask != null && this.targets.waterMask.get() != null) {
-					postWaterPass.setUniform("WaterMaskSampler", this.targets.waterMask.get().getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-				}
-				pass.set(postWaterPass);
-			} else {
-				net.minecraft.util.profiling.Profiler.get().popPush("pryzma_distant_water_fallback");
-				farlands.irisPhase(2);
+			newPass.close();
+			net.minecraft.util.profiling.Profiler.get().popPush("pryzma_distant_water_fallback");
+			farlands.irisPhase(2);
+			RenderPass postWaterPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+				() -> "main_post_translucent", net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH, main.getColorTextureView(), java.util.Optional.empty(), main.getDepthTextureView(), java.util.OptionalDouble.empty());
+			RenderSystem.bindDefaultUniforms(postWaterPass);
+			if (this.targets.waterMask != null && this.targets.waterMask.get() != null) {
+				postWaterPass.setUniform("WaterMaskSampler", this.targets.waterMask.get().getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
 			}
+			pass.set(postWaterPass);
 		}
 	}
 

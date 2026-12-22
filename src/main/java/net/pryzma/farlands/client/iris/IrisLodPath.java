@@ -341,8 +341,9 @@ public final class IrisLodPath implements ShaderPath {
       // Celian: Why are water reflections drawing dark seams along distant terrain edges?
       // Ranni: DepthTransformer flips Farlands shaders into Reverse-Z, while this buffer stayed cleared to 1.0 with GL_LEQUAL.
       boolean reverse = true;
-      this.saveState();
+      // Restore blend overrides before snapshotting so we don't save a locked state from the previous draw.
       net.pryzma.shader.gl.blending.BlendModeOverride.restore();
+      this.saveState();
       GlFramebuffer target = fluid ? this.fluidTarget : this.solidTarget;
       if (!this.gbufferFallback) {
          target.addDepthAttachmentBypass(this.depth.getTextureId());
@@ -413,8 +414,8 @@ public final class IrisLodPath implements ShaderPath {
       program.unbind();
       PrGl._glBindVertexArray(0);
       if (!this.gbufferFallback && !fluid && this.depth != null && this.depthNoTranslucent != null) {
-         GL43C.glCopyImageSubData(
-            this.depth.getTextureId(), 3553, 0, 0, 0, 0, this.depthNoTranslucent.getTextureId(), 3553, 0, 0, 0, 0, this.width, this.height, 1
+         net.pryzma.shader.gl.ShaderRenderSystem.copyImageSubData2D(
+            this.depth.getTextureId(), this.depthNoTranslucent.getTextureId(), this.width, this.height
          );
       }
 
@@ -436,8 +437,8 @@ public final class IrisLodPath implements ShaderPath {
          GL30C.glClearBufferfv(6145, 0, DEPTH_CLEAR_ZERO);
          PrGl._depthMask(mask);
          if (this.depthNoTranslucent != null) {
-            GL43C.glCopyImageSubData(
-               this.depth.getTextureId(), 3553, 0, 0, 0, 0, this.depthNoTranslucent.getTextureId(), 3553, 0, 0, 0, 0, this.width, this.height, 1
+            net.pryzma.shader.gl.ShaderRenderSystem.copyImageSubData2D(
+               this.depth.getTextureId(), this.depthNoTranslucent.getTextureId(), this.width, this.height
             );
          }
 

@@ -31,9 +31,11 @@ public class VanillaRenderingPipeline implements WorldRenderingPipeline {
 
 	@Override
 	public void beginLevelRendering() {
-		// Use the default Minecraft framebuffer and ensure that no programs are in use
-		org.lwjgl.opengl.GL30C.glBindFramebuffer(org.lwjgl.opengl.GL30C.GL_FRAMEBUFFER, 0);
-		PrGl._glUseProgram(0);
+		if (PrGl.isOpenGlActive()) {
+			// Use the default Minecraft framebuffer and ensure that no programs are in use
+			org.lwjgl.opengl.GL30C.glBindFramebuffer(org.lwjgl.opengl.GL30C.GL_FRAMEBUFFER, 0);
+			PrGl._glUseProgram(0);
+		}
 	}
 
 	@Override

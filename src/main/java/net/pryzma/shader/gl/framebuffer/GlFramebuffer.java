@@ -25,8 +25,7 @@ public class GlFramebuffer extends GlResource {
 	}
 
 	public void addDepthAttachment(int texture) {
-		int internalFormat = TextureInfoCache.INSTANCE.getInfo(texture).getInternalFormat();
-		DepthBufferFormat depthBufferFormat = DepthBufferFormat.fromGlEnumOrDefault(internalFormat);
+		DepthBufferFormat depthBufferFormat = DepthBufferFormat.resolveFromGlTexture(texture);
 
 		int fb = getGlId();
 

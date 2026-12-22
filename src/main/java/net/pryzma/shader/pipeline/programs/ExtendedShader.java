@@ -247,9 +247,9 @@ public class ExtendedShader extends GlProgram implements PrProgram {
 	@Override
 	public int pryzma$getBlockIndex(int program, CharSequence uniformBlockName) {
 		if (((String) uniformBlockName).contains("u_")) {
-			return GL46C.glGetUniformBlockIndex(program, uniformBlockName);
+			return org.lwjgl.opengl.GL31C.glGetUniformBlockIndex(program, uniformBlockName);
 		}
-		return GL46C.glGetUniformBlockIndex(program, "iris_" + uniformBlockName);
+		return org.lwjgl.opengl.GL31C.glGetUniformBlockIndex(program, "iris_" + uniformBlockName);
 	}
 
 	public boolean usesTessellation() {

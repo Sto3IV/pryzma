@@ -712,8 +712,24 @@ public final class LodRenderer {
       if (this.shaderMode) {
          double fx = Math.max(Math.abs(x0 - camera.x), Math.abs(x0 + size - camera.x));
          double fz = Math.max(Math.abs(z0 - camera.z), Math.abs(z0 + size - camera.z));
-         if (Math.sqrt(fx * fx + fz * fz) < vanillaChunks * 16.0 * 0.35) {
-            return 2;
+         double innerLimit = vanillaChunks * 16.0 * 0.35;
+         if (Math.sqrt(fx * fx + fz * fz) < innerLimit) {
+            // Climbing to Y=1000 finally doesn't punch a giant void hole straight beneath our feet — vanilla drops sections past |dy| > RD, so keep the LOD tile alive until vertical reach actually covers it.
+            long packed = this.bounds.getOrDefault(LodTile.key(level, tx, tz), Long.MIN_VALUE);
+            if (packed != Long.MIN_VALUE) {
+               int reach = Math.max(1, vanillaChunks - 1);
+               int cameraSection = this.cameraBlockY >> 4;
+               int minYBound = (int)(packed >> 32);
+               int maxYBound = (int)packed;
+               int low = minYBound >> 4;
+               int high = maxYBound >> 4;
+               if (Math.abs(low - cameraSection) <= reach && Math.abs(high - cameraSection) <= reach) {
+                  double dy = Math.max(0.0, Math.max(minYBound - camera.y, camera.y - maxYBound));
+                  if (dy < innerLimit) {
+                     return 2;
+                  }
+               }
+            }
          }
       } else if (this.coveredByVanilla(level, tx, tz, size, camera, vanillaChunks)) {
          return 2;

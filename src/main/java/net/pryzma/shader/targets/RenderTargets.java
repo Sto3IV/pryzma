@@ -34,8 +34,6 @@ public class RenderTargets {
 	private int cachedWidth;
 	private int cachedHeight;
 	private boolean fullClearRequired;
-	private boolean translucentDepthDirty;
-	private boolean handDepthDirty;
 	private boolean usesTranslucentDepth;
 	private boolean usesHandDepth;
 
@@ -65,16 +63,13 @@ public class RenderTargets {
 		this.depthSourceFb = createFramebufferWritingToMain(new int[]{0});
 
 		this.noTranslucents = new DepthTexture("depthtex1", width, height, currentDepthFormat);
-		this.noHand = new DepthTexture("dephtex2", width, height, currentDepthFormat);
+		this.noHand = new DepthTexture("depthtex2", width, height, currentDepthFormat);
 
 		this.noTranslucentsDestFb = createFramebufferWritingToMain(new int[]{0});
 		this.noTranslucentsDestFb.addDepthAttachment(this.noTranslucents.getTextureId());
 
 		this.noHandDestFb = createFramebufferWritingToMain(new int[]{0});
 		this.noHandDestFb.addDepthAttachment(this.noHand.getTextureId());
-
-		this.translucentDepthDirty = true;
-		this.handDepthDirty = true;
 	}
 
 	public void destroy() {
@@ -189,8 +184,6 @@ public class RenderTargets {
 			// Reallocate depth buffers
 			noTranslucents.resize(newWidth, newHeight, newDepthFormat);
 			noHand.resize(newWidth, newHeight, newDepthFormat);
-			this.translucentDepthDirty = true;
-			this.handDepthDirty = true;
 		}
 
 		if (sizeChanged) {
@@ -229,30 +222,22 @@ public class RenderTargets {
 		if (!usesTranslucentDepth) {
 			return;
 		}
-		if (translucentDepthDirty) {
-			translucentDepthDirty = false;
-			PrGl._bindTexture(noTranslucents.getTextureId());
-			depthSourceFb.bindAsReadBuffer();
-			ShaderRenderSystem.copyTexImage2D(GL20C.GL_TEXTURE_2D, 0, currentDepthFormat.getGlInternalFormat(), 0, 0, cachedWidth, cachedHeight, 0);
-		} else {
-			copyStrategy.copy(depthSourceFb, getDepthTexture(), noTranslucentsDestFb, noTranslucents.getTextureId(),
-				getCurrentWidth(), getCurrentHeight());
-		}
+		/*
+		 * Ranni: That "first-frame dirty" glCopyTexImage2D path was pure poison — it silently
+		 * downgraded our 32F depth target to unsized integer depth on frame 1, so every subsequent
+		 * glCopyImageSubData died without logging a word and drowned ocean floors in black fog.
+		 * The texture is already allocated with the exact format. Just copy into it and breathe.
+		 */
+		copyStrategy.copy(depthSourceFb, getDepthTexture(), noTranslucentsDestFb, noTranslucents.getTextureId(),
+			getCurrentWidth(), getCurrentHeight());
 	}
 
 	public void copyPreHandDepth() {
 		if (!usesHandDepth) {
 			return;
 		}
-		if (handDepthDirty) {
-			handDepthDirty = false;
-			PrGl._bindTexture(noHand.getTextureId());
-			depthSourceFb.bindAsReadBuffer();
-			ShaderRenderSystem.copyTexImage2D(GL20C.GL_TEXTURE_2D, 0, currentDepthFormat.getGlInternalFormat(), 0, 0, cachedWidth, cachedHeight, 0);
-		} else {
-			copyStrategy.copy(depthSourceFb, getDepthTexture(), noHandDestFb, noHand.getTextureId(),
-				getCurrentWidth(), getCurrentHeight());
-		}
+		copyStrategy.copy(depthSourceFb, getDepthTexture(), noHandDestFb, noHand.getTextureId(),
+			getCurrentWidth(), getCurrentHeight());
 	}
 
 	public boolean isFullClearRequired() {
