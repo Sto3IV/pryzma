@@ -68,6 +68,8 @@ public final class PryzmaConfig {
     public static boolean prSwampColors = true;
     public static boolean prRandomEntities = true;
     public static boolean prCustomFonts = true;
+    /** Installed OS font family name (empty = default Minecraft or resource-pack font). */
+    public static String prSystemFont = "";
     public static boolean prCustomColors = true;
     public static boolean prCustomSky = true;
     public static boolean prShowCapes = true;
@@ -333,6 +335,10 @@ public final class PryzmaConfig {
         prSwampColors = bool(v, "prSwampColors", prSwampColors);
         prRandomEntities = bool(v, "prRandomEntities", prRandomEntities);
         prCustomFonts = bool(v, "prCustomFonts", prCustomFonts);
+        String sysFont = v.get("prSystemFont");
+        if (sysFont != null) {
+            prSystemFont = sysFont.trim();
+        }
         prCustomColors = bool(v, "prCustomColors", prCustomColors);
         prCustomItems = bool(v, "prCustomItems", prCustomItems);
         prCustomSky = bool(v, "prCustomSky", prCustomSky);
@@ -466,6 +472,7 @@ public final class PryzmaConfig {
         m.put("prSwampColors", str(prSwampColors));
         m.put("prRandomEntities", str(prRandomEntities));
         m.put("prCustomFonts", str(prCustomFonts));
+        m.put("prSystemFont", prSystemFont == null ? "" : prSystemFont);
         m.put("prCustomColors", str(prCustomColors));
         m.put("prCustomItems", str(prCustomItems));
         m.put("prCustomSky", str(prCustomSky));
@@ -563,6 +570,7 @@ public final class PryzmaConfig {
         prSwampColors = true;
         prRandomEntities = true;
         prCustomFonts = true;
+        prSystemFont = "";
         prCustomColors = true;
         prCustomItems = true;
         prCustomSky = true;

@@ -61,6 +61,9 @@ final class PrOptionButton extends Button implements PrOptionControl {
         if (option == PrOptions.FARLANDS_FOG && net.pryzma.farlands.DistantHorizonsBridge.isDhActive()) {
             return "pr.options.farlands.locked_dh";
         }
+        if (option == PrOptions.CUSTOM_FONTS_SHORT) {
+            return "pr.options.CUSTOM_FONTS";
+        }
         return option.key();
     }
 

@@ -344,6 +344,12 @@ public final class PrOptions {
                 PryzmaConfig.prCustomFonts = v;
                 PrFontUtils.reloadFonts();
             });
+    /** Compact half-width label ("Custom: ON/OFF") paired beside Fonts... inside Quality Settings. */
+    public static final PrOption.Cycle CUSTOM_FONTS_SHORT = bool("pr.options.CUSTOM_FONTS_SHORT",
+            () -> PryzmaConfig.prCustomFonts, v -> {
+                PryzmaConfig.prCustomFonts = v;
+                PrFontUtils.reloadFonts();
+            });
     public static final PrOption.Cycle CUSTOM_COLORS = bool("pr.options.CUSTOM_COLORS",
             () -> PryzmaConfig.prCustomColors, v -> {
                 PryzmaConfig.prCustomColors = v;

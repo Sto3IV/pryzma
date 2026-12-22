@@ -61,13 +61,7 @@ final class PrSettingsScreen extends PrScreen {
                         PrOptions.DETAIL_DISTANCE, PrOptions.ALTERNATE_BLOCKS,
                         vanilla("options.entityDistanceScaling", o.entityDistanceScaling()),
                         vanilla("options.biomeBlendRadius", o.biomeBlendRadius()));
-                int left = width / 2 - 155;
-                PrButton farlandsBtn = new PrButton(215, left, bottomY(), 150,
-                        Component.translatable("pr.options.farlandsOptions"),
-                        b -> minecraft.gui.setScreen(new PrSettingsScreen(Page.FARLANDS, this)));
-                farlandsBtn.setTooltipKey("pr.options.farlandsOptions");
-                addContentWidget(farlandsBtn);
-                done(width / 2 + 5, 150);
+                done(width / 2 - 100, 200);
                 onOptionsChanged();
             }
             case FARLANDS -> {
@@ -84,7 +78,8 @@ final class PrSettingsScreen extends PrScreen {
                         PrOptions.AF_LEVEL, PrOptions.DYNAMIC_FOV,
                         PrOptions.EMISSIVE_TEXTURES, PrOptions.RANDOM_ENTITIES,
                         PrOptions.BETTER_GRASS, PrOptions.BETTER_SNOW,
-                        PrOptions.CUSTOM_FONTS, PrOptions.CUSTOM_COLORS,
+                        split(action(226, "pr.options.fonts", () -> openChildScreen(new PrFontScreen(this))), PrOptions.CUSTOM_FONTS_SHORT),
+                        PrOptions.CUSTOM_COLORS,
                         PrOptions.CONNECTED_TEXTURES, PrOptions.NATURAL_TEXTURES,
                         PrOptions.CUSTOM_SKY, PrOptions.CUSTOM_ITEMS,
                         PrOptions.CUSTOM_ENTITY_MODELS, PrOptions.CUSTOM_GUIS,

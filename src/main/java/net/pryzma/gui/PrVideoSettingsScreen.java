@@ -20,7 +20,7 @@ import net.pryzma.shader.gui.screen.ShaderPackScreen;
 
 /**
  * The Pryzma video settings screen in the classic two-column layout: eleven options in the
- * upper grid with slot 11 reserved, the six page buttons below it, and Done.
+ * upper grid with Farlands in the twelfth cell, the six page buttons below it, and Done.
  */
 public final class PrVideoSettingsScreen extends PrScreen {
     private static final int VERSION_COLOR = 0xFFA0A0A0;
@@ -61,7 +61,11 @@ public final class PrVideoSettingsScreen extends PrScreen {
                 b -> open(PrSettingsScreen.Page.ITEMS));
         itemsBtn.setTooltipKey("pr.options.items");
         addContentWidget(itemsBtn);
-        // Slot 11 intentionally left open — vanilla F3+F6 covers pinned debug lines in 26.4, so Quick Info isn't worth maintaining here.
+        PrButton farlandsBtn = new PrButton(215, cellX(11), cellY(11), 150,
+                Component.translatable("pr.options.farlandsOptions"),
+                b -> open(PrSettingsScreen.Page.FARLANDS));
+        farlandsBtn.setTooltipKey("pr.options.farlandsOptions");
+        addContentWidget(farlandsBtn);
         int y = cellY(12);
         int left = width / 2 - 155;
         int right = left + 160;
@@ -85,6 +89,12 @@ public final class PrVideoSettingsScreen extends PrScreen {
         addContentWidget(new PrButton(222, right, y, 150, Component.translatable("pr.options.other"),
                 b -> open(PrSettingsScreen.Page.OTHER)));
         addContentWidget(new PrButton(200, width / 2 - 100, bottomY(), 200, CommonComponents.GUI_DONE, b -> onClose()));
+        onOptionsChanged();
+    }
+
+    @Override
+    void onOptionsChanged() {
+        PrOptionCatalog.refreshDependentStates(minecraft, widgets(), vanillaKeys);
     }
 
     @Override

@@ -237,5 +237,21 @@ class PryzmaConfigTest {
             PryzmaConfig.prInfiniteClouds = saved;
         }
     }
+
+    @Test
+    void systemFontDefaultsEmptyAndRoundTripsThroughOptionsFile() {
+        String saved = PryzmaConfig.prSystemFont;
+        try {
+            assertEquals("", saved, "System font is empty by default");
+            PryzmaConfig.apply(Map.of("prSystemFont", "Segoe UI"));
+            assertEquals("Segoe UI", PryzmaConfig.prSystemFont);
+            assertEquals("Segoe UI", PryzmaConfig.snapshot().get("prSystemFont"));
+            PryzmaConfig.apply(Map.of("prSystemFont", ""));
+            assertEquals("", PryzmaConfig.prSystemFont);
+            assertEquals("", PryzmaConfig.snapshot().get("prSystemFont"));
+        } finally {
+            PryzmaConfig.prSystemFont = saved;
+        }
+    }
 }
 

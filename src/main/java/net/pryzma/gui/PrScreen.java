@@ -43,6 +43,10 @@ public abstract class PrScreen extends Screen {
     record Split(Object left, Object right) {
     }
 
+    /** A sub-screen / action button placed directly inside the grid or a Split cell. */
+    record Action(int id, String key, Runnable onPress) {
+    }
+
     protected final Screen parent;
     private final PrTooltips tooltips = new PrTooltips(this);
     final Map<AbstractWidget, String> vanillaKeys = new IdentityHashMap<>();
@@ -72,6 +76,10 @@ public abstract class PrScreen extends Screen {
 
     static Split split(Object left, Object right) {
         return new Split(left, right);
+    }
+
+    static Action action(int id, String key, Runnable onPress) {
+        return new Action(id, key, onPress);
     }
 
     /** Subclasses populate their normal page widgets here. */
@@ -311,6 +319,11 @@ public abstract class PrScreen extends Screen {
                 made.setTooltip(null);
                 vanillaKeys.put(made, v.key());
                 yield made;
+            }
+            case Action a -> {
+                PrButton btn = new PrButton(a.id(), x, y, w, Component.translatable(a.key()), b -> a.onPress().run());
+                btn.setTooltipKey(a.key());
+                yield btn;
             }
             default -> throw new IllegalArgumentException("Not an option: " + entry);
         };

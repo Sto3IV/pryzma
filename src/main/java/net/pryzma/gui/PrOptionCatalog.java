@@ -69,9 +69,12 @@ final class PrOptionCatalog {
                         s.openChildScreen(new ShaderPackScreen(s));
                     }
                 });
-        nav(list, "pr.options.farlandsOptions", "pr.options.detailsTitle", "options.videoTitle",
+        nav(list, "pr.options.farlandsOptions", "options.videoTitle", null,
                 new String[]{"farlands", "lod", "distant", "dh", "horizon", "遠景", "远景", "дальний ландшафт"},
                 s -> s.openChildScreen(new PrSettingsScreen(PrSettingsScreen.Page.FARLANDS, s)));
+        nav(list, "pr.options.fonts", "pr.options.qualityTitle", "options.videoTitle",
+                new String[]{"fonts", "font", "system font", "ttf", "otf", "typeface", "フォント", "字体", "шрифт", "шрифты"},
+                s -> s.openChildScreen(new PrFontScreen(s)));
         nav(list, "pr.options.quality", "options.videoTitle", null,
                 new String[]{"quality", "ctm", "cit", "cem", "mipmap", "anisotropic", "品質", "画质", "качество"},
                 s -> s.openChildScreen(new PrSettingsScreen(PrSettingsScreen.Page.QUALITY, s)));
@@ -137,23 +140,23 @@ final class PrOptionCatalog {
         vanillaOpt(list, "options.biomeBlendRadius", det, null, o -> o.biomeBlendRadius(),
                 "biome blend", "smooth biomes", "バイオームの境界ぼかし", "生物群系混合", "переход биомов");
 
-        // --- Farlands (Details > Farlands) ---
+        // --- Farlands ---
         String far = "pr.options.farlandsTitle";
-        opt(list, "pr.options.FARLANDS_DISTANCE", far, det, mc -> PrOptions.FARLANDS_DISTANCE,
+        opt(list, "pr.options.FARLANDS_DISTANCE", far, null, mc -> PrOptions.FARLANDS_DISTANCE,
                 "farlands", "lod", "distant", "horizon", "dh", "chunks", "遠景", "远景", "дальний ландшафт");
-        opt(list, "pr.options.FARLANDS_QUALITY", far, det, mc -> PrOptions.FARLANDS_QUALITY,
+        opt(list, "pr.options.FARLANDS_QUALITY", far, null, mc -> PrOptions.FARLANDS_QUALITY,
                 "farlands quality", "lod detail", "遠景品質");
-        opt(list, "pr.options.FARLANDS_THREADS", far, det, mc -> PrOptions.FARLANDS_THREADS,
+        opt(list, "pr.options.FARLANDS_THREADS", far, null, mc -> PrOptions.FARLANDS_THREADS,
                 "farlands threads", "worker", "cpu", "スレッド", "потоки");
-        opt(list, "pr.options.FARLANDS_GENERATE", far, det, mc -> PrOptions.FARLANDS_GENERATE,
+        opt(list, "pr.options.FARLANDS_GENERATE", far, null, mc -> PrOptions.FARLANDS_GENERATE,
                 "farlands generate", "terrain gen", "surface", "地形生成");
-        opt(list, "pr.options.FARLANDS_VEGETATION", far, det, mc -> PrOptions.FARLANDS_VEGETATION,
+        opt(list, "pr.options.FARLANDS_VEGETATION", far, null, mc -> PrOptions.FARLANDS_VEGETATION,
                 "farlands vegetation", "trees", "plants", "植生", "растительность");
-        opt(list, "pr.options.FARLANDS_TEXTURES", far, det, mc -> PrOptions.FARLANDS_TEXTURES,
+        opt(list, "pr.options.FARLANDS_TEXTURES", far, null, mc -> PrOptions.FARLANDS_TEXTURES,
                 "farlands textures", "block textures", "テクスチャ");
-        opt(list, "pr.options.FARLANDS_FOG", far, det, mc -> PrOptions.FARLANDS_FOG,
+        opt(list, "pr.options.FARLANDS_FOG", far, null, mc -> PrOptions.FARLANDS_FOG,
                 "farlands fog", "horizon fog", "遠景の霧");
-        opt(list, "pr.options.FARLANDS_SCALE_MOD_FOG", far, det, mc -> PrOptions.FARLANDS_SCALE_MOD_FOG,
+        opt(list, "pr.options.FARLANDS_SCALE_MOD_FOG", far, null, mc -> PrOptions.FARLANDS_SCALE_MOD_FOG,
                 "modded fog", "dimension fog", "nether fog", "end fog");
 
         // --- Quality ---

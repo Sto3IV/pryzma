@@ -113,6 +113,34 @@ public final class PrFontUtils {
     }
 
     /**
+     * Checks whether any non-vanilla user resource pack currently provides a custom default font
+     * (either via a {@code font/default.json} / {@code font/include/default.json} definition or
+     * custom bitmap sheets under {@code textures/font/}, {@code optifine/font/}, or {@code mcpatcher/font/}).
+     */
+    public static boolean hasResourcePackDefaultFont(ResourceManager rm) {
+        if (rm == null) {
+            return false;
+        }
+        Identifier[] candidates = {
+            Identifier.withDefaultNamespace("font/default.json"),
+            Identifier.withDefaultNamespace("font/include/default.json"),
+            Identifier.withDefaultNamespace("textures/font/ascii.png"),
+            Identifier.withDefaultNamespace("optifine/font/ascii.png"),
+            Identifier.withDefaultNamespace("mcpatcher/font/ascii.png"),
+            Identifier.withDefaultNamespace("textures/font/nonlatin_european.png")
+        };
+        for (Identifier loc : candidates) {
+            List<Resource> stack = rm.getResourceStack(loc);
+            for (Resource res : stack) {
+                if (!isVanillaPack(res)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * Determines whether a resource originates from vanilla or built-in non-custom sources.
      */
     public static boolean isVanillaPack(Resource resource) {
