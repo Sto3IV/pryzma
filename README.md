@@ -1,13 +1,13 @@
 <p align="center">
   <img src="https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_8bit.png" width="260" alt="Pryzma Logo">
   <br>
-  <strong>Unified visual engine, native GLSL shader pipeline, distant LOD renderer, and OptiFine/MCPatcher runtime for Minecraft 26.3 (NeoForge).</strong>
+  <strong>Unified visual engine, native GLSL shader pipeline (OpenGL &amp; Vulkan), distant LOD renderer, and OptiFine/MCPatcher runtime for Minecraft 26.4.1 (NeoForge).</strong>
 </p>
 
 <p align="center">
   <a href="https://github.com/Sto3IV/pryzma/releases/latest"><img src="https://img.shields.io/github/v/release/Sto3IV/pryzma?style=flat&label=Release&color=22c55e&labelColor=16181c" alt="Latest Release"></a>
-  <img src="https://img.shields.io/badge/Minecraft-26.3-4ade80?style=flat&labelColor=16181c" alt="Minecraft 26.3">
-  <img src="https://img.shields.io/badge/Loader-NeoForge_26.3.0.101-d46a2c?style=flat&labelColor=16181c" alt="NeoForge">
+  <img src="https://img.shields.io/badge/Minecraft-26.4.1-4ade80?style=flat&labelColor=16181c" alt="Minecraft 26.4.1">
+  <img src="https://img.shields.io/badge/Loader-NeoForge_26.4.1-d46a2c?style=flat&labelColor=16181c" alt="NeoForge">
   <img src="https://img.shields.io/badge/Java-25-f59e0b?style=flat&labelColor=16181c" alt="Java 25">
   <a href="https://curseforge.com/minecraft/mc-mods/pryzma"><img src="https://img.shields.io/badge/CurseForge-Official-f16436?style=flat&logo=curseforge&logoColor=ffffff&labelColor=16181c" alt="CurseForge"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT_%2F_LGPL--3.0-3b82f6?style=flat&labelColor=16181c" alt="License"></a>
@@ -33,7 +33,7 @@
 
 ## Overview
 
-**Pryzma** consolidates a native GLSL shader pipeline, **Farlands** distant terrain LODs (up to `1024` chunks), full **OptiFine & MCPatcher** resource-pack parity (`CTM`, `CIT`, `CEM`, Custom Skies, Colormaps, Lightmaps), dynamic lights, and low-level CPU/GPU frame-pacing optimizations into **one self-contained JAR**.
+**Pryzma** consolidates a native GLSL shader pipeline (working on both **OpenGL and Vulkan**), **Farlands** distant terrain LODs (up to `1024` chunks), full **OptiFine & MCPatcher** resource-pack parity (`CTM`, `CIT`, `CEM`, Custom Skies, Colormaps, Lightmaps), native OS system fonts, dynamic lights, and low-level CPU/GPU frame-pacing optimizations into **one self-contained JAR**.
 
 ### Why a Unified Engine Beats a 15–20 Mod Salad
 
@@ -41,7 +41,7 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 
 | Bottleneck in Fragmented Setups | Pryzma's Single-Engine Solution |
 | :--- | :--- |
-| **Version Lock & Broken Updates** | All subsystems release together on Minecraft `26.3` instead of waiting on 15 separate maintainers. |
+| **Version Lock & Broken Updates** | All subsystems release together on Minecraft `26.4.1` instead of waiting on 15 separate maintainers. |
 | **Competing Mixin Hooks** | A single coordinated pipeline routes `LevelRenderer`, model baking, and entity submission without cross-mod hook fights. |
 | **Cross-Mod Bridge Overhead** | **Farlands** LOD meshes feed natively into `net.pryzma.shader` without duplicate terrain caches or bridge glue. |
 | **Fragmented Settings** | Every shader, LOD, culling, and visual toggle lives inside **Options → Video Settings**. |
@@ -52,7 +52,7 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 
 | Feature | Vanilla | Fragmented Setup (15+ Mods) | Pryzma (1 JAR) |
 | :--- | :---: | :---: | :---: |
-| **GLSL Shaderpacks (Iris / OptiFine)** | ❌ None | ⚠️ External loaders + bridges | ✅ Built-in Native |
+| **GLSL Shaderpacks (Iris / OptiFine)** | ❌ None | ⚠️ External loaders + bridges | ✅ Built-in Native (OpenGL & Vulkan) |
 | **Distant Terrain LODs (`Farlands`)** | ❌ Chunk cutoff | ⚠️ External LOD mod + bridge | ✅ Native (up to `1024` chunks) |
 | **OptiFine Resource Pack Format** | ❌ None | ⚠️ 8+ separate mods | ✅ Native parity |
 | **MCPatcher Legacy Format** | ❌ None | ❌ Mostly dropped | ✅ Supported |
@@ -66,7 +66,8 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 | **Smooth Camera Zoom** | ⚠️ Spyglass item | ⚠️ Zoomify | ✅ Built-in (`C` Key) |
 | **Better Grass & Better Snow** | ❌ None | ⚠️ Separate visual mods | ✅ Native Options |
 | **Detail Distance & Fast Paintings** | ❌ Always full | ⚠️ Separate culling mods | ✅ Native Engine Culling |
-| **GPU-Cached F3 HUD & Clean UI** | ❌ Rebuilt per frame | ⚠️ HUD / menu tweaks | ✅ GPU-Cached F3 + Compact UI |
+| **GPU-Cached F3 HUD & Clean UI** | ❌ Rebuilt per frame | ⚠️ HUD / menu tweaks | ✅ GPU-Cached F3 + Searchable UI |
+| **OS System Fonts & Live Preview** | ❌ Fixed bitmap / Unihex | ⚠️ Separate font mods | ✅ Native FreeType Picker (`Font Settings`) |
 | **Total JARs Required** | **0** | **15–20+ JARs** | **1 JAR** |
 
 </details>
@@ -75,7 +76,7 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 
 ## Quick Start
 
-1. Install **NeoForge `26.3.0.101+`** for Minecraft **`26.3`**.
+1. Install **NeoForge `26.4.1+`** for Minecraft **`26.4.1`**.
 2. Download the latest JAR from [GitHub Releases](https://github.com/Sto3IV/pryzma/releases) or [CurseForge](https://curseforge.com/minecraft/mc-mods/pryzma).
 3. Drop `pryzma-<version>.jar` into `.minecraft/mods/` (zero external library dependencies required).
 4. Place shaderpacks into `shaderpacks/` and OptiFine/MCPatcher packs into `resourcepacks/`.
@@ -94,8 +95,9 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 
 | Package (`net.pryzma.*`) | Responsibility |
 | :--- | :--- |
-| `shader` | Native GLSL shaderpack loader, preprocessor, shadow passes, PBR textures, profiles & uniforms |
+| `shader` | Native GLSL shaderpack loader, preprocessor, shadow passes, PBR textures, profiles & uniforms (OpenGL & Vulkan) |
 | `farlands` | Background distant terrain LOD builder and seamless shader-aware LOD integration |
+| `font` | Cross-platform OS system font discovery & native FreeType rendering with unified `Font Settings` preview |
 | `ctm` | Connected Textures resolver (`.properties` matching + 38 built-in rules) & Better Grass / Snow |
 | `item` | Custom Item Textures (`cit`) for sprites, dynamic models, armor layers, elytra & glints |
 | `entity` | Custom Entity Models (`.jem`/`.jpm`), random/biome mob variants & emissive layers |
@@ -131,7 +133,7 @@ Measured in-engine on **AMD Ryzen 9 5900X + AMD Radeon RX 6950 XT** at **`1920x1
 > All side-by-side comparisons below were captured directly in **Minecraft NeoForge 26.3** — toggling only the tested subsystem while keeping coordinates, weather, and world seed locked.
 
 ### 1. Native GLSL Shader Pipeline
-Runs classic and modern **Iris / OptiFine GLSL shaderpacks** (`BSL`, `Complementary Reimagined/Unbound`, `Nostalgia`, etc.) with shadow maps, volumetric lighting, reflections, and PBR material support directly inside Pryzma's renderer.
+Runs classic and modern **Iris / OptiFine GLSL shaderpacks** (`BSL`, `Complementary Reimagined/Unbound`, `Nostalgia`, etc.) with shadow maps, volumetric lighting, reflections, and PBR material support directly inside Pryzma's renderer — on both **OpenGL and Vulkan**.
 
 > **Why Vanilla Lacks It:** Mojang keeps Minecraft's internal shader pipeline closed to multi-pass user `gbuffers` / `composite` / `shadow` programs, locking rendering to fixed built-in passes.
 
@@ -202,7 +204,7 @@ Caches static F3 overlay geometry on the GPU instead of rebuilding thousands of 
 
 ## Building from Source
 
-Requires **JDK 25** (configured via Gradle Java Toolchain) and targets **Minecraft `26.3` / NeoForge `26.3.0.101`**.
+Requires **JDK 25** (configured via Gradle Java Toolchain) and targets **Minecraft `26.4.1` / NeoForge `26.4.1`**.
 
 ```bash
 # Build production mod JAR -> build/libs/pryzma-<version>.jar
