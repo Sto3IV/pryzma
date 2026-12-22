@@ -15,7 +15,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GlyphSource;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.font.AllMissingGlyphProvider;
@@ -24,6 +24,7 @@ import net.minecraft.client.gui.font.FontSet;
 import net.minecraft.client.gui.font.GlyphStitcher;
 import net.minecraft.client.gui.font.glyphs.EffectGlyph;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.options.FontOptionsScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.language.I18n;
@@ -41,11 +42,10 @@ import net.pryzma.font.PrSystemFonts;
 import net.pryzma.render.PrFontUtils;
 
 /**
- * System font picker with instant FreeType preview across three live contexts:
- * transparent HUD/chat overlay, a vanilla button widget, and a framed GUI panel.
+ * Unified Font Settings screen (extends vanilla {@link FontOptionsScreen} for full mod compatibility)
+ * combining vanilla Unicode/Japanese glyph toggles with Pryzma's native FreeType OS font picker and live preview.
  */
-public final class PrFontScreen extends Screen {
-    private static final Identifier BUTTON_SPRITE = Identifier.withDefaultNamespace("widget/button");
+public final class PrFontScreen extends FontOptionsScreen {
     private static final Identifier PREVIEW_FONT_ID = Identifier.fromNamespaceAndPath(Pryzma.MODID, "font_preview");
 
     private static final int STRIP_VEIL = 0x520B1017;
@@ -62,10 +62,46 @@ public final class PrFontScreen extends Screen {
     private static final int COLOR_TEXT = 0xFFD4DCE4;
     private static final int COLOR_TEXT_LOCKED = 0xFF6B7580;
     private static final int COLOR_TEXT_BRIGHT = 0xFFFFFFFF;
-    private static final int GUI_PANEL_BG = 0xCC121720;
-    private static final int GUI_PANEL_BORDER = 0xFF4A5B6E;
     private static final int LOCK_BANNER_BG = 0xF50E1520;
     private static final int LOCK_BANNER_BORDER = 0xAA58738E;
+
+    // Sto3IV caught that the tiny light strip behind §0 looked like a stray band-aid.
+    // Turning the old dummy preview button into a real backdrop cycler fixed two eyesores at once.
+    private enum PreviewBackdrop {
+        DARK("dark", 0xCC121720, 0xFF4A5B6E, 0x887CCEF0, COLOR_AMBER, 0xFFE8EEF5, COLOR_MUTED, 0x337CCEF0, true, false),
+        CLASSIC("classic", 0xFFC6C6C6, 0xFF555555, 0xFFFFFFFF, 0xFF7A4400, 0xFF1F1F1F, 0xFF4A4A4A, 0x55555555, false, true),
+        LIGHT("light", 0xFFF4ECDA, 0xFF9E8E72, 0xFFFFFBF0, 0xFF7A4400, 0xFF1E1B16, 0xFF5A5246, 0x558B7B60, false, true);
+
+        final String key;
+        final int bg;
+        final int border;
+        final int topAccent;
+        final int titleColor;
+        final int bodyColor;
+        final int digitsColor;
+        final int dividerColor;
+        final boolean textShadow;
+        final boolean darkFormats;
+
+        PreviewBackdrop(String key, int bg, int border, int topAccent, int titleColor, int bodyColor,
+                int digitsColor, int dividerColor, boolean textShadow, boolean darkFormats) {
+            this.key = key;
+            this.bg = bg;
+            this.border = border;
+            this.topAccent = topAccent;
+            this.titleColor = titleColor;
+            this.bodyColor = bodyColor;
+            this.digitsColor = digitsColor;
+            this.dividerColor = dividerColor;
+            this.textShadow = textShadow;
+            this.darkFormats = darkFormats;
+        }
+
+        PreviewBackdrop next() {
+            PreviewBackdrop[] all = values();
+            return all[(ordinal() + 1) % all.length];
+        }
+    }
 
     private static final int ROW_HEIGHT = 15;
     private static final long DOUBLE_CLICK_MS = 350L;
@@ -79,8 +115,14 @@ public final class PrFontScreen extends Screen {
     private EditBox filterBox;
     private String filterText = "";
     private PrOptionButton resourcePackFontBtn;
+    private PreviewBackdropButton previewBgBtn;
+    private AbstractWidget forceUnicodeBtn;
+    private AbstractWidget japaneseGlyphsBtn;
     private PrButton resetBtn;
     private PrButton applyBtn;
+    private PreviewBackdrop previewBackdrop = PreviewBackdrop.DARK;
+    private boolean lastForceUnicode;
+    private String lastScreenLang = "";
 
     private int selectedIndex = -1;
     private int scrollPx = 0;
@@ -92,6 +134,10 @@ public final class PrFontScreen extends Screen {
     // Layout bounds computed in init()
     private int listX, listY, listW, listH;
     private int prevX, prevY, prevW, prevH;
+    private int previewBtnY;
+    private int previewGuiTopY;
+    private boolean previewAllowTwoLine;
+    private List<FormattedCharSequence> previewWrappedSample = List.of();
 
     // Live isolated FreeType preview font (rebuilt only when highlighted entry, UI language, or GUI scale changes)
     private String previewedFamily = null;
@@ -103,14 +149,15 @@ public final class PrFontScreen extends Screen {
     private boolean previewFailed = false;
 
     public PrFontScreen(Screen parent) {
-        super(Component.translatable("pr.options.fontsTitle"));
+        super(parent, Minecraft.getInstance().options);
         this.parent = parent;
     }
 
     @Override
     protected void init() {
-        int top = 34;
-        int bottom = height - 30;
+        boolean tinyH = height <= 195;
+        int top = tinyH ? 28 : 34;
+        int bottom = height - (tinyH ? 26 : 30);
         int margin = width <= 340 ? 6 : 10;
         int totalW = Math.min(Math.max(200, width - margin * 2), 520);
         int startX = (width - totalW) / 2;
@@ -120,8 +167,12 @@ public final class PrFontScreen extends Screen {
         listW = Math.max(narrow ? 92 : 148, (int) (totalW * (narrow ? 0.39f : 0.43f)));
         listX = startX;
         int topControlH = 20;
+        int vanillaBtnH = 20;
+        int vanillaGap = tinyH ? 2 : 3;
+        int jpY = bottom - vanillaBtnH;
+        int unicodeY = jpY - vanillaBtnH - vanillaGap;
         listY = top + topControlH + 4;
-        listH = Math.max(40, bottom - listY);
+        listH = Math.max(30, unicodeY - 3 - listY);
 
         prevX = listX + listW + gap;
         prevW = Math.max(80, totalW - listW - gap);
@@ -135,14 +186,22 @@ public final class PrFontScreen extends Screen {
         filterBox.setResponder(this::onFilterChanged);
         addRenderableWidget(filterBox);
 
-        // Moving Resourcepack Font inside the Fonts screen keeps the full 222..287 px width so long translations never clip.
+        // Vanilla Font Settings toggles live cleanly under the OS font list so the live preview keeps every pixel of height.
+        forceUnicodeBtn = addRenderableWidget(
+                minecraft.options.forceUnicodeFont().createButton(minecraft.options, listX, unicodeY, listW));
+        japaneseGlyphsBtn = addRenderableWidget(
+                minecraft.options.japaneseGlyphVariants().createButton(minecraft.options, listX, jpY, listW));
+
         resourcePackFontBtn = addRenderableWidget(
                 new PrOptionButton(prevX, top, prevW, PrOptions.CUSTOM_FONTS, this::onResourcePackFontChanged));
+
+        // Live button widget: renders its own label in the previewed font while cycling the GUI preview backdrop.
+        previewBgBtn = addRenderableWidget(new PreviewBackdropButton(prevX, prevY, prevW));
 
         int btnW = Math.min(98, (totalW - 12) / 3);
         int rowW = btnW * 3 + 12;
         int btnX = (width - rowW) / 2;
-        int btnY = height - 25;
+        int btnY = height - (tinyH ? 22 : 25);
 
         resetBtn = addRenderableWidget(new PrButton(241, btnX, btnY, btnW,
                 Component.translatable("pr.options.fonts.reset"), b -> resetToDefault()));
@@ -152,8 +211,18 @@ public final class PrFontScreen extends Screen {
         addRenderableWidget(new PrButton(200, btnX + (btnW + 6) * 2, btnY, btnW,
                 CommonComponents.GUI_DONE, b -> onClose()));
 
+        lastForceUnicode = isForceUnicodeLocked();
+        lastScreenLang = minecraft.options.languageCode;
         startFontScan();
         updateActionButtons();
+        layoutPreviewMetrics();
+    }
+
+    @Override
+    protected void repositionElements() {
+        // Learned this the hard way: leaving this empty after extending FontOptionsScreen froze the old 427x240 layout
+        // right on top of a 320x180 Force Unicode rescale. Never skip rebuildWidgets() here.
+        rebuildWidgets();
     }
 
     private void startFontScan() {
@@ -244,8 +313,13 @@ public final class PrFontScreen extends Screen {
         }
     }
 
+    private boolean isForceUnicodeLocked() {
+        return minecraft != null && minecraft.options != null
+                && Boolean.TRUE.equals(minecraft.options.forceUnicodeFont().get());
+    }
+
     private boolean isSystemSelectionLocked() {
-        return PryzmaConfig.prCustomFonts;
+        return isForceUnicodeLocked() || PryzmaConfig.prCustomFonts;
     }
 
     private void onResourcePackFontChanged() {
@@ -257,6 +331,31 @@ public final class PrFontScreen extends Screen {
             draggingScrollbar = false;
         }
         updateActionButtons();
+    }
+
+    private void syncForceUnicodeChange() {
+        String currentLang = minecraft != null && minecraft.options != null ? minecraft.options.languageCode : "";
+        if (!currentLang.equals(lastScreenLang)) {
+            lastScreenLang = currentLang;
+            if (resourcePackFontBtn != null) {
+                resourcePackFontBtn.refresh();
+            }
+            if (previewBgBtn != null) {
+                previewBgBtn.setMessage(previewBackdropButtonText());
+            }
+        }
+        boolean nowUnicode = isForceUnicodeLocked();
+        if (nowUnicode == lastForceUnicode) {
+            return;
+        }
+        lastForceUnicode = nowUnicode;
+        if (nowUnicode) {
+            draggingScrollbar = false;
+        }
+        if (PryzmaConfig.prCustomFonts) {
+            PrFontUtils.reloadFonts();
+        }
+        rebuildWidgets();
     }
 
     private void applySelected() {
@@ -276,25 +375,43 @@ public final class PrFontScreen extends Screen {
     }
 
     private void resetToDefault() {
+        boolean unicodeWasOn = isForceUnicodeLocked();
         boolean changed = !PryzmaConfig.prSystemFont.isEmpty() || PryzmaConfig.prCustomFonts;
         PryzmaConfig.prSystemFont = "";
         PryzmaConfig.prCustomFonts = false;
         selectedIndex = -1;
         closePreviewResources();
         previewedFamily = null;
+        previewedGuiScale = -1;
         previewFailed = false;
+        if (unicodeWasOn) {
+            minecraft.options.forceUnicodeFont().set(false);
+            minecraft.options.save();
+            lastForceUnicode = false;
+        }
         if (resourcePackFontBtn != null) {
             resourcePackFontBtn.refresh();
         }
-        if (changed) {
+        if (changed || unicodeWasOn) {
             PryzmaConfig.save();
             PrFontUtils.reloadFonts();
+        }
+        if (unicodeWasOn) {
+            // Yes, toggling Force Unicode already triggers resizeDisplay() on auto-scale windows,
+            // but fixed GUI scales don't resize at all — rebuildWidgets() keeps the button label from staying stuck on ON.
+            rebuildWidgets();
+            return;
         }
         updateActionButtons();
     }
 
     private void updateActionButtons() {
-        boolean locked = isSystemSelectionLocked();
+        boolean unicodeLocked = isForceUnicodeLocked();
+        boolean locked = unicodeLocked || PryzmaConfig.prCustomFonts;
+        if (resourcePackFontBtn != null) {
+            // Force Unicode overrides both OS fonts and resource pack fonts, so lock the Resourcepack toggle too.
+            resourcePackFontBtn.active = !unicodeLocked;
+        }
         if (filterBox != null) {
             filterBox.active = !locked;
             filterBox.setEditable(!locked);
@@ -306,12 +423,15 @@ public final class PrFontScreen extends Screen {
             }
         }
         if (resetBtn != null) {
-            resetBtn.active = !PryzmaConfig.prSystemFont.isEmpty() || selectedIndex >= 0 || PryzmaConfig.prCustomFonts;
+            resetBtn.active = !PryzmaConfig.prSystemFont.isEmpty()
+                    || selectedIndex >= 0
+                    || PryzmaConfig.prCustomFonts
+                    || unicodeLocked;
         }
         if (applyBtn != null) {
             PrSystemFont chosen = getSelectedFont();
             applyBtn.active = !locked && chosen != null && !chosen.family().equalsIgnoreCase(PryzmaConfig.prSystemFont);
-            applyBtn.setTooltipKey(locked ? "pr.options.fonts.locked" : null);
+            applyBtn.setTooltipKey(unicodeLocked ? "pr.options.fonts.lockedUnicode" : (locked ? "pr.options.fonts.locked" : null));
         }
     }
 
@@ -409,7 +529,9 @@ public final class PrFontScreen extends Screen {
         addChars(set, fontName);
         addChars(set, previewSampleLine1());
         addChars(set, previewSampleLine2());
-        addChars(set, previewButtonLabel());
+        for (PreviewBackdrop mode : PreviewBackdrop.values()) {
+            addChars(set, I18n.get("pr.options.fonts.preview.bg", I18n.get("pr.options.fonts.preview.bg." + mode.key)));
+        }
         addChars(set, previewGuiBody());
         return set;
     }
@@ -435,6 +557,7 @@ public final class PrFontScreen extends Screen {
     @Override
     public void removed() {
         super.removed();
+        PryzmaConfig.save();
         closePreviewResources();
     }
 
@@ -528,51 +651,65 @@ public final class PrFontScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g) {
-        g.fill(0, 0, width, 30, STRIP_VEIL);
-        g.fill(0, height - 28, width, height, STRIP_VEIL);
+        syncForceUnicodeChange();
+        syncPreviewFontState();
+        layoutPreviewMetrics();
+        boolean tinyH = height <= 195;
+        g.fill(0, 0, width, tinyH ? 25 : 30, STRIP_VEIL);
+        g.fill(0, height - (tinyH ? 24 : 28), width, height, STRIP_VEIL);
         super.extractRenderState(g);
 
         // Header title & active font status
-        g.centeredText(font, title, width / 2, 5, COLOR_TEXT_BRIGHT);
-        drawActiveStatus(g);
+        g.centeredText(font, title, width / 2, tinyH ? 3 : 5, COLOR_TEXT_BRIGHT);
+        drawActiveStatus(g, tinyH ? 14 : 17);
 
-        // Left: system fonts list (dimmed & locked while Resourcepack Font is ON)
+        // Left: system fonts list (dimmed & locked while Force Unicode or Resourcepack Font is ON)
         renderFontList(g, g.mouseX(), g.mouseY());
 
-        // Right: live 3-context preview (Transparent / Button / GUI)
+        // Right: live preview (Transparent / interactive Backdrop Button / framed GUI card)
         renderPreviewPanel(g);
 
-        // Native Pryzma tooltips for Resourcepack Font, Reset Font, and locked selection notice
+        // Native Pryzma tooltips for Resourcepack Font, Reset Font, Preview Backdrop, and locked selection notice
         renderTooltips(g, g.mouseX(), g.mouseY());
     }
 
     private void renderTooltips(GuiGraphicsExtractor g, int mx, int my) {
+        if (isHoveredWidget(forceUnicodeBtn, mx, my) || isHoveredWidget(japaneseGlyphsBtn, mx, my)) {
+            return;
+        }
+        boolean unicodeLocked = isForceUnicodeLocked();
         String key = null;
         if (isHoveredWidget(resourcePackFontBtn, mx, my)) {
-            key = resourcePackFontBtn.tooltipKey();
+            key = unicodeLocked ? "pr.options.fonts.lockedUnicode" : resourcePackFontBtn.tooltipKey();
+        } else if (isHoveredWidget(previewBgBtn, mx, my)) {
+            key = "pr.options.fonts.preview.bg";
         } else if (isHoveredWidget(resetBtn, mx, my)) {
             key = "pr.options.fonts.reset";
         } else if (isSystemSelectionLocked()
                 && (isHoveredWidget(applyBtn, mx, my)
                         || isHoveredWidget(filterBox, mx, my)
                         || (mx >= listX && mx < listX + listW && my >= listY && my < listY + listH))) {
-            key = "pr.options.fonts.locked";
+            key = unicodeLocked ? "pr.options.fonts.lockedUnicode" : "pr.options.fonts.locked";
         }
         tooltips.renderKey(g, mx, my, key, null);
     }
 
-    private static boolean isHoveredWidget(net.minecraft.client.gui.components.AbstractWidget w, int mx, int my) {
+    private static boolean isHoveredWidget(AbstractWidget w, int mx, int my) {
         return w != null && w.isVisible()
                 && mx >= w.getX() && mx < w.getX() + w.getWidth()
                 && my >= w.getY() && my < w.getY() + w.getHeight();
     }
 
-    private void drawActiveStatus(GuiGraphicsExtractor g) {
-        boolean packOverride = PryzmaConfig.prCustomFonts
+    private void drawActiveStatus(GuiGraphicsExtractor g, int statusY) {
+        boolean unicodeOverride = isForceUnicodeLocked();
+        boolean packOverride = !unicodeOverride && PryzmaConfig.prCustomFonts
                 && PrFontUtils.hasResourcePackDefaultFont(minecraft.getResourceManager());
         String status;
         int color;
-        if (packOverride) {
+        if (unicodeOverride) {
+            status = I18n.get("pr.options.fonts.status.unicodeOverride");
+            color = COLOR_SKY;
+        } else if (packOverride) {
             status = I18n.get("pr.options.fonts.status.packOverride");
             color = COLOR_SKY;
         } else if (!PryzmaConfig.prSystemFont.isEmpty()) {
@@ -582,7 +719,7 @@ public final class PrFontScreen extends Screen {
             status = I18n.get("pr.options.fonts.status.default");
             color = COLOR_MUTED;
         }
-        g.centeredText(font, trimToWidth(font, status, width - 12), width / 2, 17, color);
+        g.centeredText(font, trimToWidth(font, status, width - 12), width / 2, statusY, color);
     }
 
     private void renderFontList(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -657,14 +794,19 @@ public final class PrFontScreen extends Screen {
             int bannerY = listY + (listH - bannerH) / 2;
             g.fill(bannerX, bannerY, bannerX + bannerW, bannerY + bannerH, LOCK_BANNER_BG);
             drawBorder(g, bannerX, bannerY, bannerW, bannerH, LOCK_BANNER_BORDER);
-            String lockText = trimToWidth(font, I18n.get("pr.options.fonts.lockedBanner"), bannerW - 6);
+            String bannerKey = isForceUnicodeLocked() ? "pr.options.fonts.lockedUnicodeBanner" : "pr.options.fonts.lockedBanner";
+            String lockText = trimToWidth(font, I18n.get(bannerKey), bannerW - 6);
             g.centeredText(font, lockText, listX + listW / 2, bannerY + 7, COLOR_MUTED);
         }
     }
 
-    private void renderPreviewPanel(GuiGraphicsExtractor g) {
+    private Font resolvePreviewSampleFont() {
         boolean locked = isSystemSelectionLocked();
-        boolean packOverride = locked && PrFontUtils.hasResourcePackDefaultFont(minecraft.getResourceManager());
+        return (!locked && previewFont != null && !previewFailed) ? previewFont : this.font;
+    }
+
+    private void syncPreviewFontState() {
+        boolean locked = isSystemSelectionLocked();
         PrSystemFont chosen = locked ? null : getSelectedFont();
         String currentLang = minecraft.options.languageCode;
         int currentGuiScale = minecraft.getWindow() != null ? minecraft.getWindow().getGuiScale() : -1;
@@ -673,10 +815,84 @@ public final class PrFontScreen extends Screen {
             if (resourcePackFontBtn != null) {
                 resourcePackFontBtn.refresh();
             }
+            if (previewBgBtn != null) {
+                previewBgBtn.setMessage(previewBackdropButtonText());
+            }
         }
-        Font sampleFont = (!locked && previewFont != null && !previewFailed) ? previewFont : this.font;
+    }
+
+    private void layoutPreviewMetrics() {
+        int prevBottom = prevY + prevH;
+        boolean ultraCompact = prevH < 125;
+        int y = prevY;
+        if (!ultraCompact) {
+            y += 10;
+        }
+        y += 9;
+        Font sampleFont = resolvePreviewSampleFont();
+        String sample1 = previewSampleLine1();
+        previewWrappedSample = sampleFont.split(Component.literal(sample1), Math.max(24, prevW));
+        // Allow two-line wrap for authentic OS pangrams whenever vertical space still leaves >= 62 px for the GUI card.
+        previewAllowTwoLine = previewWrappedSample.size() > 1 && (prevBottom - (y + 18 + 10 + 22 + 9)) >= 62;
+        if (previewAllowTwoLine) {
+            y += 9 + 9 + 10;
+        } else {
+            y += 9 + (ultraCompact ? 10 : 11);
+        }
+        previewBtnY = y;
+        boolean showBtn = previewBtnY + 20 <= prevBottom;
+        if (previewBgBtn != null) {
+            previewBgBtn.setX(prevX);
+            previewBgBtn.setY(previewBtnY);
+            previewBgBtn.setWidth(prevW);
+            previewBgBtn.setVisibleState(showBtn);
+            previewBgBtn.active = showBtn;
+        }
+        previewGuiTopY = showBtn ? previewBtnY + (ultraCompact ? 22 : 23) : previewBtnY;
+    }
+
+    private void cyclePreviewBackdrop() {
+        previewBackdrop = previewBackdrop.next();
+        if (previewBgBtn != null) {
+            previewBgBtn.setMessage(previewBackdropButtonText());
+        }
+    }
+
+    private Component previewBackdropButtonText() {
+        return Component.translatable("pr.options.fonts.preview.bg",
+                Component.translatable("pr.options.fonts.preview.bg." + previewBackdrop.key));
+    }
+
+    private final class PreviewBackdropButton extends Button {
+        PreviewBackdropButton(int x, int y, int width) {
+            super(x, y, width, 20, previewBackdropButtonText(), b -> cyclePreviewBackdrop(), DEFAULT_NARRATION);
+        }
+
+        void setVisibleState(boolean show) {
+            this.visible = show;
+        }
+
+        @Override
+        protected void extractContents(GuiGraphicsExtractor graphics) {
+            this.extractDefaultSprite(graphics);
+            Font sampleFont = resolvePreviewSampleFont();
+            String label = trimToWidth(sampleFont, getMessage().getString(), Math.max(8, this.width - 10));
+            int textW = sampleFont.width(label);
+            int color = this.active ? COLOR_TEXT_BRIGHT : COLOR_TEXT_LOCKED;
+            graphics.text(sampleFont, label, this.getX() + (this.width - textW) / 2, this.getY() + (this.height - 8) / 2, color, true);
+        }
+    }
+
+    private void renderPreviewPanel(GuiGraphicsExtractor g) {
+        boolean unicodeOverride = isForceUnicodeLocked();
+        boolean locked = isSystemSelectionLocked();
+        boolean packOverride = !unicodeOverride && locked && PrFontUtils.hasResourcePackDefaultFont(minecraft.getResourceManager());
+        PrSystemFont chosen = locked ? null : getSelectedFont();
+        Font sampleFont = resolvePreviewSampleFont();
         String previewName;
-        if (packOverride) {
+        if (unicodeOverride) {
+            previewName = I18n.get("options.forceUnicodeFont");
+        } else if (packOverride) {
             previewName = I18n.get("pr.options.CUSTOM_FONTS");
         } else if (chosen != null) {
             previewName = chosen.family();
@@ -714,15 +930,12 @@ public final class PrFontScreen extends Screen {
         }
         y += 9;
 
-        // Allow two-line wrap for authentic OS pangrams whenever vertical space still leaves >= 62 px for the GUI card.
         String sample1 = previewSampleLine1();
-        List<FormattedCharSequence> wrappedSample = sampleFont.split(Component.literal(sample1), Math.max(24, prevW));
-        boolean allowTwoLinePangram = wrappedSample.size() > 1 && (prevBottom - (y + 18 + 10 + 9 + 22 + 9)) >= 62;
-        if (allowTwoLinePangram) {
-            g.text(sampleFont, wrappedSample.get(0), prevX, y, COLOR_TEXT_BRIGHT, true);
+        if (previewAllowTwoLine) {
+            g.text(sampleFont, previewWrappedSample.get(0), prevX, y, COLOR_TEXT_BRIGHT, true);
             y += 9;
-            if (wrappedSample.size() == 2) {
-                g.text(sampleFont, wrappedSample.get(1), prevX, y, COLOR_TEXT_BRIGHT, true);
+            if (previewWrappedSample.size() == 2) {
+                g.text(sampleFont, previewWrappedSample.get(1), prevX, y, COLOR_TEXT_BRIGHT, true);
             } else {
                 // Trim tail cleanly when a very narrow panel splits a long pangram into 3+ lines.
                 String firstPart = sampleFont.plainSubstrByWidth(sample1, Math.max(24, prevW));
@@ -731,27 +944,15 @@ public final class PrFontScreen extends Screen {
             }
             y += 9;
             g.text(sampleFont, trimToWidth(sampleFont, previewSampleLine2(), prevW), prevX, y, COLOR_TEXT, true);
-            y += 10;
         } else {
             g.text(sampleFont, trimToWidth(sampleFont, sample1, prevW), prevX, y, COLOR_TEXT_BRIGHT, true);
             y += 9;
             g.text(sampleFont, trimToWidth(sampleFont, previewSampleLine2(), prevW), prevX, y, COLOR_TEXT, true);
-            y += ultraCompact ? 10 : 11;
         }
 
-        // 2. Vanilla button preview (exact 20 px 9-slice widget)
-        if (y + 29 <= prevBottom) {
-            g.text(font, trimToWidth(font, I18n.get("pr.options.fonts.preview.button"), prevW), prevX, y, COLOR_SKY, true);
-            y += 9;
-            int btnY = y;
-            g.blitSprite(GuiPipeline.TEXTURED, BUTTON_SPRITE, prevX, btnY, prevW, 20);
-            String btnText = trimToWidth(sampleFont, previewButtonLabel(), prevW - 10);
-            int btnTextW = sampleFont.width(btnText);
-            g.text(sampleFont, btnText, prevX + (prevW - btnTextW) / 2, btnY + 6, COLOR_TEXT_BRIGHT, true);
-            y += ultraCompact ? 21 : 22;
-        }
-
-        // 3. Framed GUI panel preview (tooltip / inventory card) — strictly clamped & scissored inside prevBottom
+        // 2. Interactive backdrop button (rendered above via super.extractRenderState using sampleFont)
+        // 3. Framed GUI panel preview (tooltip / inventory / parchment card) — strictly clamped & scissored inside prevBottom
+        y = previewGuiTopY;
         int remaining = prevBottom - y;
         if (remaining < 24) {
             return;
@@ -762,9 +963,10 @@ public final class PrFontScreen extends Screen {
         if (panelH < 15) {
             return;
         }
-        g.fill(prevX, y, prevX + prevW, y + panelH, GUI_PANEL_BG);
-        drawBorder(g, prevX, y, prevW, panelH, GUI_PANEL_BORDER);
-        g.fill(prevX + 1, y + 1, prevX + prevW - 1, y + 2, 0x887CCEF0);
+        PreviewBackdrop bd = previewBackdrop;
+        g.fill(prevX, y, prevX + prevW, y + panelH, bd.bg);
+        drawBorder(g, prevX, y, prevW, panelH, bd.border);
+        g.fill(prevX + 1, y + 1, prevX + prevW - 1, y + 2, bd.topAccent);
 
         int innerPad = prevW < 190 ? 5 : 7;
         int innerX = prevX + innerPad;
@@ -774,17 +976,17 @@ public final class PrFontScreen extends Screen {
         int panelBottom = y + panelH - 2;
 
         g.enableScissor(prevX + 1, y + 1, prevX + prevW - 1, y + panelH - 1);
-        g.text(sampleFont, trimToWidth(sampleFont, previewName, innerW), innerX, ty, COLOR_AMBER, true);
+        g.text(sampleFont, trimToWidth(sampleFont, previewName, innerW), innerX, ty, bd.titleColor, bd.textShadow);
         ty += tightCard ? 9 : 10;
 
         // When vertical height is very tight, prioritize the §-color/format showcase over the descriptive line.
         boolean showBody = panelH >= 52;
         if (showBody && ty + 8 <= panelBottom) {
-            g.text(sampleFont, trimToWidth(sampleFont, previewGuiBody(), innerW), innerX, ty, 0xFFE8EEF5, true);
+            g.text(sampleFont, trimToWidth(sampleFont, previewGuiBody(), innerW), innerX, ty, bd.bodyColor, bd.textShadow);
             ty += tightCard ? 9 : 10;
         }
         if (panelH >= 40 && ty + 8 <= panelBottom) {
-            g.text(sampleFont, trimToWidth(sampleFont, "0123456789  +-*/  !?.,:;  ()[]", innerW), innerX, ty, COLOR_MUTED, true);
+            g.text(sampleFont, trimToWidth(sampleFont, "0123456789  +-*/  !?.,:;  ()[]", innerW), innerX, ty, bd.digitsColor, bd.textShadow);
             ty += tightCard ? 10 : 11;
         }
 
@@ -799,10 +1001,8 @@ public final class PrFontScreen extends Screen {
         }
         int neededForCodes = splitColors ? 20 : 15;
         if (ty + neededForCodes <= panelBottom) {
-            g.fill(innerX, ty, innerX + innerW, ty + 1, 0x337CCEF0);
+            g.fill(innerX, ty, innerX + innerW, ty + 1, bd.dividerColor);
             ty += tightCard ? 2 : 4;
-            int blackW = sampleFont.width(literalStyled("\u00A70", Style.EMPTY));
-            g.fill(innerX - 1, ty - 1, innerX + blackW + 1, ty + 9, 0x38FFFFFF);
             if (!splitColors) {
                 g.text(sampleFont, colorsFull, innerX, ty, 0xFFFFFFFF, true);
                 ty += tightCard ? 10 : 11;
@@ -815,11 +1015,11 @@ public final class PrFontScreen extends Screen {
                 }
             }
             if (ty + 8 <= panelBottom) {
-                FormattedCharSequence fmtLine = buildMinecraftFormatsLine("  ");
+                FormattedCharSequence fmtLine = buildMinecraftFormatsLine("  ", bd.darkFormats);
                 if (sampleFont.width(fmtLine) > innerW) {
-                    fmtLine = buildMinecraftFormatsLine(" ");
+                    fmtLine = buildMinecraftFormatsLine(" ", bd.darkFormats);
                 }
-                g.text(sampleFont, fmtLine, innerX, ty, 0xFFFFFFFF, true);
+                g.text(sampleFont, fmtLine, innerX, ty, 0xFFFFFFFF, !bd.darkFormats);
             }
         }
         g.disableScissor();
@@ -839,9 +1039,9 @@ public final class PrFontScreen extends Screen {
         return FormattedCharSequence.composite(parts);
     }
 
-    private static FormattedCharSequence buildMinecraftFormatsLine(String sep) {
-        Style base = Style.EMPTY.applyFormat(ChatFormatting.WHITE);
-        Style codeDim = Style.EMPTY.applyFormat(ChatFormatting.GRAY);
+    private static FormattedCharSequence buildMinecraftFormatsLine(String sep, boolean darkText) {
+        Style base = Style.EMPTY.applyFormat(darkText ? ChatFormatting.BLACK : ChatFormatting.WHITE);
+        Style codeDim = Style.EMPTY.applyFormat(darkText ? ChatFormatting.DARK_GRAY : ChatFormatting.GRAY);
         List<FormattedCharSequence> parts = new ArrayList<>(12);
         parts.add(literalStyled("\u00A7lAa", base.withBold(true)));
         parts.add(literalStyled(sep, base));
@@ -876,10 +1076,6 @@ public final class PrFontScreen extends Screen {
     private String previewSampleLine2() {
         int fps = minecraft != null ? minecraft.getFps() : 0;
         return "XYZ: 128, 64, -256  ·  " + fps + " FPS";
-    }
-
-    private String previewButtonLabel() {
-        return I18n.get("pr.options.fonts.preview.buttonText");
     }
 
     private String previewGuiBody() {

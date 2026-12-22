@@ -1,6 +1,7 @@
 package net.pryzma;
 
 import net.minecraft.client.core.registries.ClientRegistries;
+import net.minecraft.client.gui.screens.options.FontOptionsScreen;
 import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
@@ -27,6 +28,7 @@ import net.pryzma.entity.PrEntityInfos;
 import net.pryzma.entity.model.PrCemContext;
 import net.pryzma.ctm.PrCtmSpriteSource;
 import net.pryzma.ctm.PryzmaCtm;
+import net.pryzma.gui.PrFontScreen;
 import net.pryzma.gui.PrOptions;
 import net.pryzma.gui.PrVideoSettingsScreen;
 import net.pryzma.gui.PrZoom;
@@ -93,11 +95,13 @@ public final class PryzmaClient {
         gameBus.addListener(ServerStoppingEvent.class, event -> PrPregenTask.stopAll());
     }
 
-    /** The vanilla video settings are replaced by the Pryzma screen, which returns to the same parent. */
+    /** Replaces vanilla Video Settings and Font Settings with unified Pryzma screens returning to the same parent. */
     private static void onScreenOpening(ScreenEvent.Opening event) {
         if (event.getNewScreen() instanceof VideoSettingsScreen vanilla) {
             PrOptions.syncLeavesTransparency();
             event.setNewScreen(new PrVideoSettingsScreen(((OptionsSubScreenAccessor) vanilla).prGetLastScreen()));
+        } else if (event.getNewScreen() instanceof FontOptionsScreen vanilla && !(vanilla instanceof PrFontScreen)) {
+            event.setNewScreen(new PrFontScreen(((OptionsSubScreenAccessor) vanilla).prGetLastScreen()));
         }
     }
 }

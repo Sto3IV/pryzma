@@ -28,14 +28,20 @@ import net.pryzma.mixin.MinecraftAccessor;
 public final class PrFontUtils {
     private PrFontUtils() {}
 
+    /** Returns true when vanilla Force Unicode Font is active (overrides both OS and resource-pack fonts). */
+    public static boolean isForceUnicodeActive() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc != null && mc.options != null && Boolean.TRUE.equals(mc.options.forceUnicodeFont().get());
+    }
+
     /**
      * Resolves high-definition bitmap font textures (Classic resource-pack formats)
-     * when Custom Fonts is enabled.
+     * when Custom Fonts is enabled and Force Unicode is off.
      *
      * <p>Checks {@code assets/<namespace>/optifine/font/...} and {@code assets/<namespace>/mcpatcher/font/...}.
      */
     public static Identifier getHdFontLocation(Identifier fontLoc, ResourceManager rm) {
-        if (!PryzmaConfig.prCustomFonts || fontLoc == null || rm == null) {
+        if (!PryzmaConfig.prCustomFonts || isForceUnicodeActive() || fontLoc == null || rm == null) {
             return fontLoc;
         }
 
@@ -74,7 +80,7 @@ public final class PrFontUtils {
         Identifier location,
         Operation<InputStream> original
     ) throws IOException {
-        if (!PryzmaConfig.prCustomFonts) {
+        if (!PryzmaConfig.prCustomFonts || isForceUnicodeActive()) {
             try {
                 List<Resource> stack = rm.getResourceStack(location);
                 for (Resource res : stack) {
@@ -99,7 +105,7 @@ public final class PrFontUtils {
      * stripping any font definitions originating from custom resource packs (e.g. TTF/OTF definitions).
      */
     public static List<Resource> filterCustomFontResources(List<Resource> resources) {
-        if (resources == null || resources.isEmpty() || PryzmaConfig.prCustomFonts) {
+        if (resources == null || resources.isEmpty() || (PryzmaConfig.prCustomFonts && !isForceUnicodeActive())) {
             return resources;
         }
 

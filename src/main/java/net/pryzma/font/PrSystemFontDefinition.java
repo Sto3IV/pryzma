@@ -17,8 +17,9 @@ import net.pryzma.render.PrFontUtils;
  *
  * <p>Priority contract:
  * <ol>
- *   <li>If {@code Resourcepack Font} ({@link PryzmaConfig#prCustomFonts}) is ON and an active resource pack
- *       provides its own default font, the resource pack always wins.</li>
+ *   <li>If vanilla {@code Force Unicode Font} is ON, it overrides both resource-pack and OS fonts.</li>
+ *   <li>Otherwise, if {@code Resourcepack Font} ({@link PryzmaConfig#prCustomFonts}) is ON and an active resource pack
+ *       provides its own default font, the resource pack wins.</li>
  *   <li>Otherwise, if the player chose an OS font ({@link PryzmaConfig#prSystemFont}), it is loaded
  *       natively through FreeType on top of the vanilla fallback stack.</li>
  *   <li>Otherwise, vanilla Minecraft fonts render untouched.</li>
@@ -41,6 +42,9 @@ public final class PrSystemFontDefinition implements GlyphProviderDefinition {
     }
 
     private GlyphProvider load(ResourceManager resourceManager) {
+        if (PrFontUtils.isForceUnicodeActive()) {
+            return PrSystemFontProvider.EMPTY_PROVIDER;
+        }
         String family = PryzmaConfig.prSystemFont;
         if (family == null || family.isBlank()) {
             return PrSystemFontProvider.EMPTY_PROVIDER;

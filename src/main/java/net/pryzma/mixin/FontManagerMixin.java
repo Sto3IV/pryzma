@@ -1,6 +1,7 @@
 package net.pryzma.mixin;
 
 import java.util.List;
+import java.util.Map;
 
 import com.mojang.datafixers.util.Pair;
 import org.spongepowered.asm.mixin.Mixin;
@@ -34,11 +35,14 @@ abstract class FontManagerMixin {
         if (!Minecraft.DEFAULT_FONT.equals(fontName)) {
             return;
         }
-        // FontManager reverses builderStack on apply(), so appending at the tail gives the OS font top priority
-        // whenever Custom is OFF or the active resource pack carries no font of its own.
+        // FontManager reverses builderStack on apply(), so tail insertion gives the OS font top priority.
+        // Tagging it UNIFORM=false lets vanilla FontSet drop it cleanly the instant Force Unicode flips on — zero fighting.
         cir.getReturnValue().add(Pair.of(
                 new FontManager.BuilderId(fontName, "pryzma:system_font", 0),
-                new GlyphProviderDefinition.Conditional(PrSystemFontDefinition.INSTANCE, FontOption.Filter.ALWAYS_PASS)
+                new GlyphProviderDefinition.Conditional(
+                        PrSystemFontDefinition.INSTANCE,
+                        new FontOption.Filter(Map.of(FontOption.UNIFORM, false))
+                )
         ));
     }
 }

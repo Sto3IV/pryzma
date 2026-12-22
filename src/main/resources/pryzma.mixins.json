@@ -29,7 +29,6 @@
     "EquipmentLayerRendererMixin",
     "FogRendererMixin",
     "FontManagerMixin",
-    "FontOptionsScreenMixin",
     "FontTextureMixin",
     "FrustumMixin",
     "GameRendererFovMixin",

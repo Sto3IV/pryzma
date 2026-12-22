@@ -73,7 +73,7 @@ final class PrOptionCatalog {
                 new String[]{"farlands", "lod", "distant", "dh", "horizon", "遠景", "远景", "дальний ландшафт"},
                 s -> s.openChildScreen(new PrSettingsScreen(PrSettingsScreen.Page.FARLANDS, s)));
         nav(list, "pr.options.fonts", "pr.options.qualityTitle", "options.videoTitle",
-                new String[]{"fonts", "font", "system font", "ttf", "otf", "typeface", "フォント", "字体", "шрифт", "шрифты"},
+                new String[]{"fonts", "font", "font settings", "system font", "unicode", "ttf", "otf", "typeface", "フォント", "字体", "шрифт", "шрифты"},
                 s -> s.openChildScreen(new PrFontScreen(s)));
         nav(list, "pr.options.quality", "options.videoTitle", null,
                 new String[]{"quality", "ctm", "cit", "cem", "mipmap", "anisotropic", "品質", "画质", "качество"},
@@ -181,6 +181,10 @@ final class PrOptionCatalog {
                 "better snow", "snow", "美しい雪", "更好的雪");
         opt(list, "pr.options.CUSTOM_FONTS", "pr.options.fontsTitle", qual, mc -> PrOptions.CUSTOM_FONTS,
                 "resourcepack font", "resource pack font", "custom fonts", "font", "リソースパックフォント", "カスタムフォント", "资源包字体", "自定义字体", "шрифт ресурспака", "особый шрифт");
+        vanillaOpt(list, "options.forceUnicodeFont", "pr.options.fontsTitle", qual, o -> o.forceUnicodeFont(),
+                "force unicode", "unicode font", "unifont", "unicodeフォント", "强制使用unicode字体", "шрифт unicode", "юникод");
+        vanillaOpt(list, "options.japaneseGlyphVariants", "pr.options.fontsTitle", qual, o -> o.japaneseGlyphVariants(),
+                "japanese glyph", "cjk", "kanji", "日本語の字形", "日文字形", "японский стандарт иероглифов");
         opt(list, "pr.options.CUSTOM_COLORS", qual, null, mc -> PrOptions.CUSTOM_COLORS,
                 "custom colors", "colormap", "lightmap", "polytone", "カスタムカラー");
         opt(list, "pr.options.CONNECTED_TEXTURES", qual, null, mc -> PrOptions.CONNECTED_TEXTURES,
@@ -387,6 +391,9 @@ final class PrOptionCatalog {
                     } else {
                         b.refresh();
                     }
+                } else if (opt == PrOptions.CUSTOM_FONTS) {
+                    b.active = !net.pryzma.render.PrFontUtils.isForceUnicodeActive();
+                    b.refresh();
                 } else if (opt == PrOptions.FOG_FANCY) {
                     b.active = !dhActive;
                     if (dhActive) {
