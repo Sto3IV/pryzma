@@ -30,7 +30,9 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
 import net.pryzma.Pryzma;
 import net.pryzma.PryzmaConfig;
 import net.pryzma.font.PrSystemFont;
@@ -48,29 +50,37 @@ public final class PrFontScreen extends Screen {
 
     private static final int STRIP_VEIL = 0x520B1017;
     private static final int LIST_BG = 0x660B1017;
+    private static final int LIST_BG_LOCKED = 0x88080C12;
     private static final int LIST_BORDER = 0x664A5B6E;
+    private static final int LIST_BORDER_LOCKED = 0x5536414F;
     private static final int ROW_HOVER = 0x443B4D61;
     private static final int ROW_SELECTED = 0x7735536E;
+    private static final int ROW_SELECTED_LOCKED = 0x3335536E;
     private static final int COLOR_AMBER = 0xFFFFC857;
     private static final int COLOR_SKY = 0xFF7CCEF0;
     private static final int COLOR_MUTED = 0xFF9ABBD1;
     private static final int COLOR_TEXT = 0xFFD4DCE4;
+    private static final int COLOR_TEXT_LOCKED = 0xFF6B7580;
     private static final int COLOR_TEXT_BRIGHT = 0xFFFFFFFF;
     private static final int GUI_PANEL_BG = 0xCC121720;
     private static final int GUI_PANEL_BORDER = 0xFF4A5B6E;
+    private static final int LOCK_BANNER_BG = 0xF50E1520;
+    private static final int LOCK_BANNER_BORDER = 0xAA58738E;
 
     private static final int ROW_HEIGHT = 15;
     private static final long DOUBLE_CLICK_MS = 350L;
 
     private final Screen parent;
+    private final PrTooltips tooltips = new PrTooltips(this);
     private List<PrSystemFont> allFonts = List.of();
     private List<PrSystemFont> filteredFonts = List.of();
     private boolean scanning = true;
 
     private EditBox filterBox;
     private String filterText = "";
-    private Button resetBtn;
-    private Button applyBtn;
+    private PrOptionButton resourcePackFontBtn;
+    private PrButton resetBtn;
+    private PrButton applyBtn;
 
     private int selectedIndex = -1;
     private int scrollPx = 0;
@@ -83,8 +93,10 @@ public final class PrFontScreen extends Screen {
     private int listX, listY, listW, listH;
     private int prevX, prevY, prevW, prevH;
 
-    // Live isolated FreeType preview font (rebuilt only when highlighted entry changes)
+    // Live isolated FreeType preview font (rebuilt only when highlighted entry, UI language, or GUI scale changes)
     private String previewedFamily = null;
+    private String previewedLang = null;
+    private int previewedGuiScale = -1;
     private FontSet previewFontSet;
     private GlyphProvider previewProvider;
     private Font previewFont;
@@ -97,37 +109,44 @@ public final class PrFontScreen extends Screen {
 
     @Override
     protected void init() {
-        int top = 36;
-        int bottom = height - 34;
-        int totalW = Math.min(width - 20, 520);
+        int top = 34;
+        int bottom = height - 30;
+        int margin = width <= 340 ? 6 : 10;
+        int totalW = Math.min(Math.max(200, width - margin * 2), 520);
         int startX = (width - totalW) / 2;
-        int gap = 10;
+        int gap = totalW < 340 ? 6 : 10;
+        boolean narrow = totalW < 340;
 
-        listW = Math.max(148, (int) (totalW * 0.43f));
+        listW = Math.max(narrow ? 92 : 148, (int) (totalW * (narrow ? 0.39f : 0.43f)));
         listX = startX;
-        int searchH = 18;
-        listY = top + searchH + 4;
+        int topControlH = 20;
+        listY = top + topControlH + 4;
         listH = Math.max(40, bottom - listY);
 
         prevX = listX + listW + gap;
-        prevY = top;
-        prevW = totalW - listW - gap;
-        prevH = Math.max(60, bottom - top);
+        prevW = Math.max(80, totalW - listW - gap);
+        prevY = top + topControlH + 4;
+        prevH = Math.max(40, bottom - prevY);
 
-        filterBox = new EditBox(font, listX, top, listW, searchH, Component.translatable("pr.options.fonts.search"));
+        filterBox = new EditBox(font, listX, top, listW, topControlH, Component.translatable("pr.options.fonts.search"));
         filterBox.setMaxLength(64);
         filterBox.setHint(Component.translatable("pr.options.fonts.search"));
         filterBox.setValue(filterText);
         filterBox.setResponder(this::onFilterChanged);
         addRenderableWidget(filterBox);
 
+        // Moving Resourcepack Font inside the Fonts screen keeps the full 222..287 px width so long translations never clip.
+        resourcePackFontBtn = addRenderableWidget(
+                new PrOptionButton(prevX, top, prevW, PrOptions.CUSTOM_FONTS, this::onResourcePackFontChanged));
+
         int btnW = Math.min(98, (totalW - 12) / 3);
         int rowW = btnW * 3 + 12;
         int btnX = (width - rowW) / 2;
-        int btnY = height - 26;
+        int btnY = height - 25;
 
         resetBtn = addRenderableWidget(new PrButton(241, btnX, btnY, btnW,
                 Component.translatable("pr.options.fonts.reset"), b -> resetToDefault()));
+        resetBtn.setTooltipKey("pr.options.fonts.reset");
         applyBtn = addRenderableWidget(new PrButton(242, btnX + btnW + 6, btnY, btnW,
                 Component.translatable("pr.options.fonts.apply"), b -> applySelected()));
         addRenderableWidget(new PrButton(200, btnX + (btnW + 6) * 2, btnY, btnW,
@@ -225,7 +244,25 @@ public final class PrFontScreen extends Screen {
         }
     }
 
+    private boolean isSystemSelectionLocked() {
+        return PryzmaConfig.prCustomFonts;
+    }
+
+    private void onResourcePackFontChanged() {
+        PryzmaConfig.save();
+        if (resourcePackFontBtn != null) {
+            resourcePackFontBtn.refresh();
+        }
+        if (isSystemSelectionLocked()) {
+            draggingScrollbar = false;
+        }
+        updateActionButtons();
+    }
+
     private void applySelected() {
+        if (isSystemSelectionLocked()) {
+            return;
+        }
         PrSystemFont chosen = getSelectedFont();
         if (chosen == null) {
             return;
@@ -239,12 +276,16 @@ public final class PrFontScreen extends Screen {
     }
 
     private void resetToDefault() {
-        boolean changed = !PryzmaConfig.prSystemFont.isEmpty();
+        boolean changed = !PryzmaConfig.prSystemFont.isEmpty() || PryzmaConfig.prCustomFonts;
         PryzmaConfig.prSystemFont = "";
+        PryzmaConfig.prCustomFonts = false;
         selectedIndex = -1;
         closePreviewResources();
         previewedFamily = null;
         previewFailed = false;
+        if (resourcePackFontBtn != null) {
+            resourcePackFontBtn.refresh();
+        }
         if (changed) {
             PryzmaConfig.save();
             PrFontUtils.reloadFonts();
@@ -253,17 +294,32 @@ public final class PrFontScreen extends Screen {
     }
 
     private void updateActionButtons() {
+        boolean locked = isSystemSelectionLocked();
+        if (filterBox != null) {
+            filterBox.active = !locked;
+            filterBox.setEditable(!locked);
+            if (locked && filterBox.isFocused()) {
+                filterBox.setFocused(false);
+                if (getFocused() == filterBox) {
+                    setFocused(null);
+                }
+            }
+        }
         if (resetBtn != null) {
-            resetBtn.active = !PryzmaConfig.prSystemFont.isEmpty() || selectedIndex >= 0;
+            resetBtn.active = !PryzmaConfig.prSystemFont.isEmpty() || selectedIndex >= 0 || PryzmaConfig.prCustomFonts;
         }
         if (applyBtn != null) {
             PrSystemFont chosen = getSelectedFont();
-            applyBtn.active = chosen != null && !chosen.family().equalsIgnoreCase(PryzmaConfig.prSystemFont);
+            applyBtn.active = !locked && chosen != null && !chosen.family().equalsIgnoreCase(PryzmaConfig.prSystemFont);
+            applyBtn.setTooltipKey(locked ? "pr.options.fonts.locked" : null);
         }
     }
 
     /** Programmatic helper for dev self-test automation. */
     public boolean selectAndApplyByName(String familyPrefix) {
+        if (isSystemSelectionLocked()) {
+            return false;
+        }
         if (scanning) {
             onFontsLoaded(PrSystemFonts.getFonts());
         }
@@ -278,18 +334,38 @@ public final class PrFontScreen extends Screen {
         return false;
     }
 
+    /** Programmatic helper for dev self-test automation. */
+    public void resetFontFromTest() {
+        resetToDefault();
+    }
+
+    /** Programmatic helper for dev self-test automation. */
+    public void setResourcePackFontFromTest(boolean enabled) {
+        if (PryzmaConfig.prCustomFonts != enabled) {
+            PryzmaConfig.prCustomFonts = enabled;
+            PrFontUtils.reloadFonts();
+            onResourcePackFontChanged();
+        }
+    }
+
     private void rebuildPreviewFont(PrSystemFont target) {
         if (target == null) {
             closePreviewResources();
             previewedFamily = null;
+            previewedGuiScale = -1;
             previewFailed = false;
             return;
         }
-        if (target.family().equals(previewedFamily) && previewFont != null) {
+        String lang = minecraft != null && minecraft.options != null ? minecraft.options.languageCode : "";
+        int guiScale = minecraft != null && minecraft.getWindow() != null ? minecraft.getWindow().getGuiScale() : -1;
+        if (target.family().equals(previewedFamily) && lang.equals(previewedLang)
+                && guiScale == previewedGuiScale && previewFont != null) {
             return;
         }
         closePreviewResources();
         previewedFamily = target.family();
+        previewedLang = lang;
+        previewedGuiScale = guiScale;
         previewFailed = false;
 
         try {
@@ -324,13 +400,17 @@ public final class PrFontScreen extends Screen {
 
     private IntSet collectPreviewCodepoints(String fontName) {
         IntSet set = new IntOpenHashSet(256);
+        // Include full printable ASCII + section sign (§) so §0..§f and live §k obfuscation cycle rich glyphs.
+        for (int cp = 0x20; cp <= 0x7E; cp++) {
+            set.add(cp);
+        }
+        set.add('\u00A7');
+        set.add('\u00B7');
         addChars(set, fontName);
         addChars(set, previewSampleLine1());
         addChars(set, previewSampleLine2());
         addChars(set, previewButtonLabel());
         addChars(set, previewGuiBody());
-        addChars(set, "0123456789 +-*/ !?.,:; ()[] %@#");
-        addChars(set, "Bold Italic Underline HP Lv. ·");
         return set;
     }
 
@@ -366,7 +446,8 @@ public final class PrFontScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (mouseX >= listX && mouseX <= listX + listW && mouseY >= listY && mouseY <= listY + listH && maxScrollPx > 0) {
+        if (!isSystemSelectionLocked()
+                && mouseX >= listX && mouseX <= listX + listW && mouseY >= listY && mouseY <= listY + listH && maxScrollPx > 0) {
             scrollPx = Math.clamp(scrollPx - (int) Math.round(scrollY * ROW_HEIGHT * 2), 0, maxScrollPx);
             return true;
         }
@@ -377,7 +458,8 @@ public final class PrFontScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x();
         double my = event.y();
-        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT
+        if (!isSystemSelectionLocked()
+                && event.button() == InputConstants.MOUSE_BUTTON_LEFT
                 && mx >= listX && mx <= listX + listW && my >= listY && my <= listY + listH) {
             int barX = listX + listW - 6;
             if (maxScrollPx > 0 && mx >= barX) {
@@ -403,7 +485,7 @@ public final class PrFontScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (draggingScrollbar && maxScrollPx > 0) {
+        if (!isSystemSelectionLocked() && draggingScrollbar && maxScrollPx > 0) {
             updateScrollFromMouse(event.y());
             return true;
         }
@@ -427,36 +509,62 @@ public final class PrFontScreen extends Screen {
             onClose();
             return true;
         }
-        if (event.key() == InputConstants.KEY_DOWN && !filteredFonts.isEmpty()) {
-            selectIndex(Math.min(filteredFonts.size() - 1, Math.max(0, selectedIndex + 1)));
-            return true;
-        }
-        if (event.key() == InputConstants.KEY_UP && !filteredFonts.isEmpty()) {
-            selectIndex(Math.max(0, selectedIndex <= 0 ? 0 : selectedIndex - 1));
-            return true;
-        }
-        if (event.isConfirmation() && getSelectedFont() != null && !filterBox.isFocused()) {
-            applySelected();
-            return true;
+        if (!isSystemSelectionLocked()) {
+            if (event.key() == InputConstants.KEY_DOWN && !filteredFonts.isEmpty()) {
+                selectIndex(Math.min(filteredFonts.size() - 1, Math.max(0, selectedIndex + 1)));
+                return true;
+            }
+            if (event.key() == InputConstants.KEY_UP && !filteredFonts.isEmpty()) {
+                selectIndex(Math.max(0, selectedIndex <= 0 ? 0 : selectedIndex - 1));
+                return true;
+            }
+            if (event.isConfirmation() && getSelectedFont() != null && !filterBox.isFocused()) {
+                applySelected();
+                return true;
+            }
         }
         return super.keyPressed(event);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g) {
-        g.fill(0, 0, width, 32, STRIP_VEIL);
-        g.fill(0, height - 32, width, height, STRIP_VEIL);
+        g.fill(0, 0, width, 30, STRIP_VEIL);
+        g.fill(0, height - 28, width, height, STRIP_VEIL);
         super.extractRenderState(g);
 
         // Header title & active font status
-        g.centeredText(font, title, width / 2, 6, COLOR_TEXT_BRIGHT);
+        g.centeredText(font, title, width / 2, 5, COLOR_TEXT_BRIGHT);
         drawActiveStatus(g);
 
-        // Left: system fonts list
+        // Left: system fonts list (dimmed & locked while Resourcepack Font is ON)
         renderFontList(g, g.mouseX(), g.mouseY());
 
         // Right: live 3-context preview (Transparent / Button / GUI)
         renderPreviewPanel(g);
+
+        // Native Pryzma tooltips for Resourcepack Font, Reset Font, and locked selection notice
+        renderTooltips(g, g.mouseX(), g.mouseY());
+    }
+
+    private void renderTooltips(GuiGraphicsExtractor g, int mx, int my) {
+        String key = null;
+        if (isHoveredWidget(resourcePackFontBtn, mx, my)) {
+            key = resourcePackFontBtn.tooltipKey();
+        } else if (isHoveredWidget(resetBtn, mx, my)) {
+            key = "pr.options.fonts.reset";
+        } else if (isSystemSelectionLocked()
+                && (isHoveredWidget(applyBtn, mx, my)
+                        || isHoveredWidget(filterBox, mx, my)
+                        || (mx >= listX && mx < listX + listW && my >= listY && my < listY + listH))) {
+            key = "pr.options.fonts.locked";
+        }
+        tooltips.renderKey(g, mx, my, key, null);
+    }
+
+    private static boolean isHoveredWidget(net.minecraft.client.gui.components.AbstractWidget w, int mx, int my) {
+        return w != null && w.isVisible()
+                && mx >= w.getX() && mx < w.getX() + w.getWidth()
+                && my >= w.getY() && my < w.getY() + w.getHeight();
     }
 
     private void drawActiveStatus(GuiGraphicsExtractor g) {
@@ -474,12 +582,13 @@ public final class PrFontScreen extends Screen {
             status = I18n.get("pr.options.fonts.status.default");
             color = COLOR_MUTED;
         }
-        g.centeredText(font, status, width / 2, 19, color);
+        g.centeredText(font, trimToWidth(font, status, width - 12), width / 2, 17, color);
     }
 
     private void renderFontList(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        g.fill(listX, listY, listX + listW, listY + listH, LIST_BG);
-        drawBorder(g, listX, listY, listW, listH, LIST_BORDER);
+        boolean locked = isSystemSelectionLocked();
+        g.fill(listX, listY, listX + listW, listY + listH, locked ? LIST_BG_LOCKED : LIST_BG);
+        drawBorder(g, listX, listY, listW, listH, locked ? LIST_BORDER_LOCKED : LIST_BORDER);
 
         if (scanning) {
             g.centeredText(font, Component.translatable("pr.options.fonts.scanning"), listX + listW / 2, listY + listH / 2 - 4, COLOR_MUTED);
@@ -502,11 +611,12 @@ public final class PrFontScreen extends Screen {
             PrSystemFont entry = filteredFonts.get(i);
             boolean isSelected = (i == selectedIndex);
             boolean isActive = entry.family().equalsIgnoreCase(PryzmaConfig.prSystemFont);
-            boolean hovered = mouseX >= listX + 1 && mouseX < listX + listW - (maxScrollPx > 0 ? 7 : 1)
+            boolean hovered = !locked
+                    && mouseX >= listX + 1 && mouseX < listX + listW - (maxScrollPx > 0 ? 7 : 1)
                     && mouseY >= Math.max(listY + 1, rowY) && mouseY < Math.min(listY + listH - 1, rowY + ROW_HEIGHT);
 
             if (isSelected) {
-                g.fill(listX + 1, rowY, listX + listW - 1, rowY + ROW_HEIGHT, ROW_SELECTED);
+                g.fill(listX + 1, rowY, listX + listW - 1, rowY + ROW_HEIGHT, locked ? ROW_SELECTED_LOCKED : ROW_SELECTED);
             } else if (hovered) {
                 g.fill(listX + 1, rowY, listX + listW - 1, rowY + ROW_HEIGHT, ROW_HOVER);
             }
@@ -514,13 +624,16 @@ public final class PrFontScreen extends Screen {
             boolean langOk = entry.supportsLanguage(langCode);
             int labelLimit = langOk ? textMaxW : Math.max(40, textMaxW - 22);
             String label = trimToWidth(font, entry.family(), labelLimit);
-            int textColor = isActive ? COLOR_AMBER : (isSelected ? COLOR_TEXT_BRIGHT : COLOR_TEXT);
-            g.text(font, label, listX + 5, rowY + 3, textColor, true);
+            int textColor = locked
+                    ? COLOR_TEXT_LOCKED
+                    : (isActive ? COLOR_AMBER : (isSelected ? COLOR_TEXT_BRIGHT : COLOR_TEXT));
+            g.text(font, label, listX + 5, rowY + 3, textColor, !locked);
 
             if (!langOk) {
                 String badge = "ABC";
                 int bw = font.width(badge);
-                g.text(font, badge, listX + listW - (maxScrollPx > 0 ? 9 : 4) - bw, rowY + 3, 0xFF7B8B9A, false);
+                g.text(font, badge, listX + listW - (maxScrollPx > 0 ? 9 : 4) - bw, rowY + 3,
+                        locked ? 0xFF4F5861 : 0xFF7B8B9A, false);
             }
         }
         g.disableScissor();
@@ -533,82 +646,227 @@ public final class PrFontScreen extends Screen {
             int totalH = filteredFonts.size() * ROW_HEIGHT;
             int thumbH = Math.max(16, (int) ((long) trackH * listH / Math.max(1, totalH)));
             int thumbY = trackTop + (int) ((long) (trackH - thumbH) * scrollPx / Math.max(1, maxScrollPx));
-            g.fill(trackX, thumbY, trackX + 3, thumbY + thumbH, 0xCC9ABBD1);
+            g.fill(trackX, thumbY, trackX + 3, thumbY + thumbH, locked ? 0x555E6A76 : 0xCC9ABBD1);
+        }
+
+        if (locked) {
+            g.fill(listX + 1, listY + 1, listX + listW - 1, listY + listH - 1, 0x44060A10);
+            int bannerH = 22;
+            int bannerW = Math.max(80, listW - 6);
+            int bannerX = listX + (listW - bannerW) / 2;
+            int bannerY = listY + (listH - bannerH) / 2;
+            g.fill(bannerX, bannerY, bannerX + bannerW, bannerY + bannerH, LOCK_BANNER_BG);
+            drawBorder(g, bannerX, bannerY, bannerW, bannerH, LOCK_BANNER_BORDER);
+            String lockText = trimToWidth(font, I18n.get("pr.options.fonts.lockedBanner"), bannerW - 6);
+            g.centeredText(font, lockText, listX + listW / 2, bannerY + 7, COLOR_MUTED);
         }
     }
 
     private void renderPreviewPanel(GuiGraphicsExtractor g) {
-        PrSystemFont chosen = getSelectedFont();
-        Font sampleFont = (previewFont != null && !previewFailed) ? previewFont : this.font;
-        String previewName = chosen != null ? chosen.family() : I18n.get("pr.options.fonts.defaultName");
+        boolean locked = isSystemSelectionLocked();
+        boolean packOverride = locked && PrFontUtils.hasResourcePackDefaultFont(minecraft.getResourceManager());
+        PrSystemFont chosen = locked ? null : getSelectedFont();
+        String currentLang = minecraft.options.languageCode;
+        int currentGuiScale = minecraft.getWindow() != null ? minecraft.getWindow().getGuiScale() : -1;
+        if (chosen != null && (!currentLang.equals(previewedLang) || currentGuiScale != previewedGuiScale)) {
+            rebuildPreviewFont(chosen);
+            if (resourcePackFontBtn != null) {
+                resourcePackFontBtn.refresh();
+            }
+        }
+        Font sampleFont = (!locked && previewFont != null && !previewFailed) ? previewFont : this.font;
+        String previewName;
+        if (packOverride) {
+            previewName = I18n.get("pr.options.CUSTOM_FONTS");
+        } else if (chosen != null) {
+            previewName = chosen.family();
+        } else if (!PryzmaConfig.prSystemFont.isEmpty()) {
+            previewName = PryzmaConfig.prSystemFont;
+        } else {
+            previewName = I18n.get("pr.options.fonts.defaultName");
+        }
 
+        int prevBottom = prevY + prevH;
         int y = prevY;
+        boolean ultraCompact = prevH < 125;
+
+        // Subtle section header separating the interactive toggle above from the live preview below
+        if (!ultraCompact) {
+            String previewHeading = I18n.get("pr.options.fonts.preview.title");
+            int headingW = font.width(previewHeading);
+            g.text(font, trimToWidth(font, previewHeading, prevW), prevX, y, COLOR_MUTED, true);
+            int ruleX = prevX + headingW + 6;
+            if (ruleX < prevX + prevW - 8) {
+                g.fill(ruleX, y + 4, prevX + prevW, y + 5, 0x447CCEF0);
+            }
+            y += 10;
+        }
 
         // 1. Transparent background preview (HUD / chat over live world)
-        g.text(font, I18n.get("pr.options.fonts.preview.transparent"), prevX, y, COLOR_SKY, true);
+        String transLabel = I18n.get("pr.options.fonts.preview.transparent");
+        g.text(font, trimToWidth(font, transLabel, prevW), prevX, y, COLOR_SKY, true);
         if (chosen != null && !chosen.supportsLanguage(minecraft.options.languageCode)) {
             String note = I18n.get("pr.options.fonts.partialScript");
             int nw = font.width(note);
-            if (prevW - nw > font.width(I18n.get("pr.options.fonts.preview.transparent")) + 8) {
+            if (prevW - nw > font.width(transLabel) + 8) {
                 g.text(font, note, prevX + prevW - nw, y, COLOR_AMBER, true);
             }
         }
-        y += 12;
-        g.text(sampleFont, trimToWidth(sampleFont, previewSampleLine1(), prevW), prevX, y, COLOR_TEXT_BRIGHT, true);
-        y += 12;
-        g.text(sampleFont, trimToWidth(sampleFont, previewSampleLine2(), prevW), prevX, y, COLOR_TEXT, true);
-        y += 16;
+        y += 9;
+
+        // Allow two-line wrap for authentic OS pangrams whenever vertical space still leaves >= 62 px for the GUI card.
+        String sample1 = previewSampleLine1();
+        List<FormattedCharSequence> wrappedSample = sampleFont.split(Component.literal(sample1), Math.max(24, prevW));
+        boolean allowTwoLinePangram = wrappedSample.size() > 1 && (prevBottom - (y + 18 + 10 + 9 + 22 + 9)) >= 62;
+        if (allowTwoLinePangram) {
+            g.text(sampleFont, wrappedSample.get(0), prevX, y, COLOR_TEXT_BRIGHT, true);
+            y += 9;
+            if (wrappedSample.size() == 2) {
+                g.text(sampleFont, wrappedSample.get(1), prevX, y, COLOR_TEXT_BRIGHT, true);
+            } else {
+                // Trim tail cleanly when a very narrow panel splits a long pangram into 3+ lines.
+                String firstPart = sampleFont.plainSubstrByWidth(sample1, Math.max(24, prevW));
+                String rest = sample1.substring(Math.min(sample1.length(), firstPart.length())).trim();
+                g.text(sampleFont, trimToWidth(sampleFont, rest, prevW), prevX, y, COLOR_TEXT_BRIGHT, true);
+            }
+            y += 9;
+            g.text(sampleFont, trimToWidth(sampleFont, previewSampleLine2(), prevW), prevX, y, COLOR_TEXT, true);
+            y += 10;
+        } else {
+            g.text(sampleFont, trimToWidth(sampleFont, sample1, prevW), prevX, y, COLOR_TEXT_BRIGHT, true);
+            y += 9;
+            g.text(sampleFont, trimToWidth(sampleFont, previewSampleLine2(), prevW), prevX, y, COLOR_TEXT, true);
+            y += ultraCompact ? 10 : 11;
+        }
 
         // 2. Vanilla button preview (exact 20 px 9-slice widget)
-        g.text(font, I18n.get("pr.options.fonts.preview.button"), prevX, y, COLOR_SKY, true);
-        y += 11;
-        int btnY = y;
-        g.blitSprite(GuiPipeline.TEXTURED, BUTTON_SPRITE, prevX, btnY, prevW, 20);
-        String btnText = trimToWidth(sampleFont, previewButtonLabel(), prevW - 12);
-        int btnTextW = sampleFont.width(btnText);
-        g.text(sampleFont, btnText, prevX + (prevW - btnTextW) / 2, btnY + 6, COLOR_TEXT_BRIGHT, true);
-        y += 26;
+        if (y + 29 <= prevBottom) {
+            g.text(font, trimToWidth(font, I18n.get("pr.options.fonts.preview.button"), prevW), prevX, y, COLOR_SKY, true);
+            y += 9;
+            int btnY = y;
+            g.blitSprite(GuiPipeline.TEXTURED, BUTTON_SPRITE, prevX, btnY, prevW, 20);
+            String btnText = trimToWidth(sampleFont, previewButtonLabel(), prevW - 10);
+            int btnTextW = sampleFont.width(btnText);
+            g.text(sampleFont, btnText, prevX + (prevW - btnTextW) / 2, btnY + 6, COLOR_TEXT_BRIGHT, true);
+            y += ultraCompact ? 21 : 22;
+        }
 
-        // 3. Framed GUI panel preview (tooltip / inventory card)
-        g.text(font, I18n.get("pr.options.fonts.preview.gui"), prevX, y, COLOR_SKY, true);
-        y += 11;
-        int panelH = Math.max(46, (prevY + prevH) - y);
+        // 3. Framed GUI panel preview (tooltip / inventory card) — strictly clamped & scissored inside prevBottom
+        int remaining = prevBottom - y;
+        if (remaining < 24) {
+            return;
+        }
+        g.text(font, trimToWidth(font, I18n.get("pr.options.fonts.preview.gui"), prevW), prevX, y, COLOR_SKY, true);
+        y += 9;
+        int panelH = prevBottom - y;
+        if (panelH < 15) {
+            return;
+        }
         g.fill(prevX, y, prevX + prevW, y + panelH, GUI_PANEL_BG);
         drawBorder(g, prevX, y, prevW, panelH, GUI_PANEL_BORDER);
         g.fill(prevX + 1, y + 1, prevX + prevW - 1, y + 2, 0x887CCEF0);
 
-        int innerX = prevX + 7;
-        int innerW = prevW - 14;
-        int ty = y + 7;
+        int innerPad = prevW < 190 ? 5 : 7;
+        int innerX = prevX + innerPad;
+        int innerW = Math.max(16, prevW - innerPad * 2);
+        boolean tightCard = panelH <= 66;
+        int ty = y + (tightCard ? 4 : 5);
+        int panelBottom = y + panelH - 2;
+
+        g.enableScissor(prevX + 1, y + 1, prevX + prevW - 1, y + panelH - 1);
         g.text(sampleFont, trimToWidth(sampleFont, previewName, innerW), innerX, ty, COLOR_AMBER, true);
-        ty += 12;
-        if (ty + 9 < y + panelH) {
+        ty += tightCard ? 9 : 10;
+
+        // When vertical height is very tight, prioritize the §-color/format showcase over the descriptive line.
+        boolean showBody = panelH >= 52;
+        if (showBody && ty + 8 <= panelBottom) {
             g.text(sampleFont, trimToWidth(sampleFont, previewGuiBody(), innerW), innerX, ty, 0xFFE8EEF5, true);
-            ty += 12;
+            ty += tightCard ? 9 : 10;
         }
-        if (ty + 9 < y + panelH) {
+        if (panelH >= 40 && ty + 8 <= panelBottom) {
             g.text(sampleFont, trimToWidth(sampleFont, "0123456789  +-*/  !?.,:;  ()[]", innerW), innerX, ty, COLOR_MUTED, true);
-            ty += 14;
+            ty += tightCard ? 10 : 11;
         }
-        if (ty + 26 < y + panelH) {
-            g.fill(innerX, ty, innerX + innerW, ty + 1, 0x337CCEF0);
-            ty += 6;
-            Component stylesLine = Component.literal("Bold").withStyle(ChatFormatting.BOLD, ChatFormatting.WHITE)
-                    .append(Component.literal("  ·  ").withStyle(ChatFormatting.DARK_GRAY))
-                    .append(Component.literal("Italic").withStyle(ChatFormatting.ITALIC, ChatFormatting.AQUA))
-                    .append(Component.literal("  ·  ").withStyle(ChatFormatting.DARK_GRAY))
-                    .append(Component.literal("Underline").withStyle(ChatFormatting.UNDERLINE, ChatFormatting.GREEN));
-            g.text(sampleFont, stylesLine, innerX, ty, 0xFFFFFFFF, true);
-            ty += 13;
-            if (ty + 9 < y + panelH) {
-                Component statsLine = Component.literal("HP 20/20").withStyle(ChatFormatting.GREEN)
-                        .append(Component.literal("  ·  ").withStyle(ChatFormatting.DARK_GRAY))
-                        .append(Component.literal("Lv. 30").withStyle(ChatFormatting.GOLD))
-                        .append(Component.literal("  ·  ").withStyle(ChatFormatting.DARK_GRAY))
-                        .append(Component.literal("100%").withStyle(ChatFormatting.AQUA));
-                g.text(sampleFont, statsLine, innerX, ty, 0xFFFFFFFF, true);
+
+        FormattedCharSequence colorsFull = buildMinecraftColorsLine(0, 16, true);
+        boolean splitColors = sampleFont.width(colorsFull) > innerW;
+        if (splitColors) {
+            FormattedCharSequence colorsTight = buildMinecraftColorsLine(0, 16, false);
+            if (sampleFont.width(colorsTight) <= innerW) {
+                colorsFull = colorsTight;
+                splitColors = false;
             }
         }
+        int neededForCodes = splitColors ? 20 : 15;
+        if (ty + neededForCodes <= panelBottom) {
+            g.fill(innerX, ty, innerX + innerW, ty + 1, 0x337CCEF0);
+            ty += tightCard ? 2 : 4;
+            int blackW = sampleFont.width(literalStyled("\u00A70", Style.EMPTY));
+            g.fill(innerX - 1, ty - 1, innerX + blackW + 1, ty + 9, 0x38FFFFFF);
+            if (!splitColors) {
+                g.text(sampleFont, colorsFull, innerX, ty, 0xFFFFFFFF, true);
+                ty += tightCard ? 10 : 11;
+            } else {
+                g.text(sampleFont, buildMinecraftColorsLine(0, 8, false), innerX, ty, 0xFFFFFFFF, true);
+                ty += 9;
+                if (ty + 8 <= panelBottom) {
+                    g.text(sampleFont, buildMinecraftColorsLine(8, 16, false), innerX, ty, 0xFFFFFFFF, true);
+                    ty += 9;
+                }
+            }
+            if (ty + 8 <= panelBottom) {
+                FormattedCharSequence fmtLine = buildMinecraftFormatsLine("  ");
+                if (sampleFont.width(fmtLine) > innerW) {
+                    fmtLine = buildMinecraftFormatsLine(" ");
+                }
+                g.text(sampleFont, fmtLine, innerX, ty, 0xFFFFFFFF, true);
+            }
+        }
+        g.disableScissor();
+    }
+
+    private static FormattedCharSequence buildMinecraftColorsLine(int start, int end, boolean groupGap) {
+        final char[] codes = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'};
+        List<FormattedCharSequence> parts = new ArrayList<>(end - start + 1);
+        for (int i = start; i < end; i++) {
+            if (groupGap && i == 8 && start < 8) {
+                parts.add(literalStyled(" ", Style.EMPTY));
+            }
+            ChatFormatting fmt = ChatFormatting.getByCode(codes[i]);
+            Style style = fmt != null ? Style.EMPTY.applyFormat(fmt) : Style.EMPTY;
+            parts.add(literalStyled("\u00A7" + codes[i], style));
+        }
+        return FormattedCharSequence.composite(parts);
+    }
+
+    private static FormattedCharSequence buildMinecraftFormatsLine(String sep) {
+        Style base = Style.EMPTY.applyFormat(ChatFormatting.WHITE);
+        Style codeDim = Style.EMPTY.applyFormat(ChatFormatting.GRAY);
+        List<FormattedCharSequence> parts = new ArrayList<>(12);
+        parts.add(literalStyled("\u00A7lAa", base.withBold(true)));
+        parts.add(literalStyled(sep, base));
+        parts.add(literalStyled("\u00A7oAa", base.withItalic(true)));
+        parts.add(literalStyled(sep, base));
+        parts.add(literalStyled("\u00A7nAa", base.withUnderlined(true)));
+        parts.add(literalStyled(sep, base));
+        parts.add(literalStyled("\u00A7mAa", base.withStrikethrough(true)));
+        parts.add(literalStyled(sep, base));
+        parts.add(literalStyled("\u00A7k", codeDim));
+        parts.add(literalStyled("AaBb", base.withObfuscated(true)));
+        return FormattedCharSequence.composite(parts);
+    }
+
+    /** Emits codepoints directly with the given style so literal '§' characters are never stripped by legacy parsing. */
+    private static FormattedCharSequence literalStyled(String text, Style style) {
+        // Feeding Component.literal("§a") strips the section sign before it ever hits the glyph sink; emitting raw codepoints fixes it cleanly.
+        return sink -> {
+            for (int i = 0; i < text.length(); i++) {
+                if (!sink.accept(i, style, text.charAt(i))) {
+                    return false;
+                }
+            }
+            return true;
+        };
     }
 
     private String previewSampleLine1() {
@@ -616,7 +874,8 @@ public final class PrFontScreen extends Screen {
     }
 
     private String previewSampleLine2() {
-        return "XYZ: 128, 64, -256  ·  382 FPS";
+        int fps = minecraft != null ? minecraft.getFps() : 0;
+        return "XYZ: 128, 64, -256  ·  " + fps + " FPS";
     }
 
     private String previewButtonLabel() {

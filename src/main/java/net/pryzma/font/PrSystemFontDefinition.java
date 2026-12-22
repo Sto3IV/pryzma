@@ -17,7 +17,7 @@ import net.pryzma.render.PrFontUtils;
  *
  * <p>Priority contract:
  * <ol>
- *   <li>If {@code Custom} ({@link PryzmaConfig#prCustomFonts}) is ON and an active resource pack
+ *   <li>If {@code Resourcepack Font} ({@link PryzmaConfig#prCustomFonts}) is ON and an active resource pack
  *       provides its own default font, the resource pack always wins.</li>
  *   <li>Otherwise, if the player chose an OS font ({@link PryzmaConfig#prSystemFont}), it is loaded
  *       natively through FreeType on top of the vanilla fallback stack.</li>

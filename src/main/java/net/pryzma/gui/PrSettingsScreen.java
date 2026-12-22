@@ -78,7 +78,7 @@ final class PrSettingsScreen extends PrScreen {
                         PrOptions.AF_LEVEL, PrOptions.DYNAMIC_FOV,
                         PrOptions.EMISSIVE_TEXTURES, PrOptions.RANDOM_ENTITIES,
                         PrOptions.BETTER_GRASS, PrOptions.BETTER_SNOW,
-                        split(action(226, "pr.options.fonts", () -> openChildScreen(new PrFontScreen(this))), PrOptions.CUSTOM_FONTS_SHORT),
+                        action(226, "pr.options.fonts", () -> openChildScreen(new PrFontScreen(this))),
                         PrOptions.CUSTOM_COLORS,
                         PrOptions.CONNECTED_TEXTURES, PrOptions.NATURAL_TEXTURES,
                         PrOptions.CUSTOM_SKY, PrOptions.CUSTOM_ITEMS,

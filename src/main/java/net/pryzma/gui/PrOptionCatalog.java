@@ -179,8 +179,8 @@ final class PrOptionCatalog {
                 "better grass", "grass side", "美しい草", "更好的草方块");
         opt(list, "pr.options.BETTER_SNOW", qual, null, mc -> PrOptions.BETTER_SNOW,
                 "better snow", "snow", "美しい雪", "更好的雪");
-        opt(list, "pr.options.CUSTOM_FONTS", qual, null, mc -> PrOptions.CUSTOM_FONTS,
-                "custom fonts", "font", "カスタムフォント", "自定义字体");
+        opt(list, "pr.options.CUSTOM_FONTS", "pr.options.fontsTitle", qual, mc -> PrOptions.CUSTOM_FONTS,
+                "resourcepack font", "resource pack font", "custom fonts", "font", "リソースパックフォント", "カスタムフォント", "资源包字体", "自定义字体", "шрифт ресурспака", "особый шрифт");
         opt(list, "pr.options.CUSTOM_COLORS", qual, null, mc -> PrOptions.CUSTOM_COLORS,
                 "custom colors", "colormap", "lightmap", "polytone", "カスタムカラー");
         opt(list, "pr.options.CONNECTED_TEXTURES", qual, null, mc -> PrOptions.CONNECTED_TEXTURES,

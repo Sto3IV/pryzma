@@ -28,6 +28,7 @@ import org.lwjgl.util.freetype.FreeType;
 public final class PrSystemFontProvider {
     private static final int PUA_START = 0xE000;
     private static final int PUA_END = 0xF8FF;
+    private static volatile int lastLoadedOversample = -1;
 
     /** No-op provider returned when no system font is active or a resource-pack font takes priority. */
     public static final GlyphProvider EMPTY_PROVIDER = new GlyphProvider() {
@@ -81,6 +82,9 @@ public final class PrSystemFontProvider {
                 );
 
                 float oversample = computeOversample();
+                if (previewCodepoints == null) {
+                    lastLoadedOversample = Math.round(oversample);
+                }
                 FontMetrics metrics = computeAutoMetrics(face);
                 TrueTypeGlyphProvider delegate = new TrueTypeGlyphProvider(
                         fontData, face, metrics.size(), oversample, 0.0f, metrics.shiftY(), ""
@@ -101,14 +105,26 @@ public final class PrSystemFontProvider {
         }
     }
 
+    /** Returns true when a GUI scale change moves the target FreeType oversample tier. */
+    public static boolean needsReloadForGuiScale(int guiScale) {
+        int loaded = lastLoadedOversample;
+        if (loaded < 0) {
+            return false;
+        }
+        return targetOversample(guiScale) != loaded;
+    }
+
+    private static int targetOversample(int guiScale) {
+        // Clamping the floor at 3x looked clever at 1080p until we tested a 520x386 window at guiScale=1
+        // and watched 3:1 bilinear minification without mipmaps chew horizontal strokes to ribbons. 1:1 wins.
+        return Math.clamp(guiScale, 1, 6);
+    }
+
     private static float computeOversample() {
         try {
             Minecraft mc = Minecraft.getInstance();
             if (mc != null && mc.getWindow() != null) {
-                double scale = mc.getWindow().getGuiScale();
-                // 2x oversample on guiScale=2 looked clever on paper until NEAREST sampling turned 1x F3 strokes into swiss cheese.
-                // Matching physical GUI scale 1:1 (floor 2x) keeps both menus and tiny debug text razor clean.
-                return (float) Math.clamp(scale, 2.0, 6.0);
+                return (float) targetOversample(mc.getWindow().getGuiScale());
             }
         } catch (Throwable ignored) {
         }

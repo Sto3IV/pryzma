@@ -38,6 +38,14 @@ final class PrTooltips {
     /** Renders tooltip with an optional category breadcrumb line (used in search results). */
     void render(GuiGraphicsExtractor g, int x, int y, List<AbstractWidget> widgets,
                 Function<AbstractWidget, String> keyOf, Function<AbstractWidget, String> breadcrumbOf) {
+        AbstractWidget hovered = widgetAt(widgets, x, y);
+        String key = hovered == null ? null : keyOf.apply(hovered);
+        String breadcrumb = (hovered == null || breadcrumbOf == null) ? null : breadcrumbOf.apply(hovered);
+        renderKey(g, x, y, key, breadcrumb);
+    }
+
+    /** Renders tooltip for a resolved key and optional breadcrumb (supports non-widget regions like lists). */
+    void renderKey(GuiGraphicsExtractor g, int x, int y, String key, String breadcrumb) {
         if (DELAY_MS > 0 && (Math.abs(x - lastX) > 5 || Math.abs(y - lastY) > 5)) {
             lastX = x;
             lastY = y;
@@ -47,9 +55,6 @@ final class PrTooltips {
         if (System.currentTimeMillis() < stillSince + DELAY_MS) {
             return;
         }
-        AbstractWidget hovered = widgetAt(widgets, x, y);
-        String key = hovered == null ? null : keyOf.apply(hovered);
-        String breadcrumb = (hovered == null || breadcrumbOf == null) ? null : breadcrumbOf.apply(hovered);
         List<String> rawLines = key == null ? List.of() : lines(key);
         if (rawLines.isEmpty() && (breadcrumb == null || breadcrumb.isEmpty())) {
             return;

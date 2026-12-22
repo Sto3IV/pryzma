@@ -88,8 +88,27 @@ public final class PrVideoSettingsScreen extends PrScreen {
                 b -> open(PrSettingsScreen.Page.ANIMATIONS)));
         addContentWidget(new PrButton(222, right, y, 150, Component.translatable("pr.options.other"),
                 b -> open(PrSettingsScreen.Page.OTHER)));
-        addContentWidget(new PrButton(200, width / 2 - 100, bottomY(), 200, CommonComponents.GUI_DONE, b -> onClose()));
+        int doneW = computeDoneButtonWidth();
+        addContentWidget(new PrButton(200, width / 2 - doneW / 2, bottomY(), doneW, CommonComponents.GUI_DONE, b -> onClose()));
         onOptionsChanged();
+    }
+
+    private String versionLabel() {
+        return "Pryzma " + ModList.get().getModContainerById(Pryzma.MODID)
+                .map(c -> c.getModInfo().getVersion().toString()).orElse("2.3.0");
+    }
+
+    private String minecraftLabel() {
+        return "Minecraft " + SharedConstants.getCurrentVersion().name();
+    }
+
+    private int computeDoneButtonWidth() {
+        int sideMax = Math.max(font.width(versionLabel()), font.width(minecraftLabel())) + 8;
+        int safeCenterW = width - sideMax * 2;
+        if (safeCenterW >= 200) {
+            return 200;
+        }
+        return safeCenterW >= 88 ? safeCenterW : Math.min(200, Math.max(88, width - 20));
     }
 
     @Override
@@ -140,15 +159,21 @@ public final class PrVideoSettingsScreen extends PrScreen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor g) {
         super.extractRenderState(g);
-        String version = "Pryzma " + ModList.get().getModContainerById(Pryzma.MODID)
-                .map(c -> c.getModInfo().getVersion().toString()).orElse("2.3.0");
-        g.text(font, version, 2, height - 10, VERSION_COLOR);
-        String mc = "Minecraft " + SharedConstants.getCurrentVersion().name();
-        g.text(font, mc, width - font.width(mc) - 2, height - 10, VERSION_COLOR);
+        String version = versionLabel();
+        String mc = minecraftLabel();
+        int leftW = font.width(version);
+        int rightW = font.width(mc);
+        int doneHalf = computeDoneButtonWidth() / 2;
+        boolean footerFits = (2 + leftW + 4 <= width / 2 - doneHalf)
+                && (width - rightW - 2 >= width / 2 + doneHalf + 4);
+        if (footerFits) {
+            g.text(font, version, 2, height - 10, VERSION_COLOR);
+            g.text(font, mc, width - rightW - 2, height - 10, VERSION_COLOR);
+        }
         if (minecraft.options.isRestartRequiredToApplyVideoSettings()) {
             int msgW = font.width(RESTART_REQUIRED);
-            int leftBound = 2 + font.width(version) + 8;
-            int rightBound = width - font.width(mc) - 10;
+            int leftBound = footerFits ? (2 + leftW + 8) : 4;
+            int rightBound = footerFits ? (width - rightW - 10) : (width - 4);
             int msgY = (width / 2 - msgW / 2 > leftBound && width / 2 + msgW / 2 < rightBound) ? height - 10 : height - 20;
             g.centeredText(font, RESTART_REQUIRED, width / 2, msgY, RESTART_REQUIRED_COLOR);
         }
