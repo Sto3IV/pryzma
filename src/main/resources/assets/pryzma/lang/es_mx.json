@@ -950,6 +950,7 @@
   "pr.options.LAZY_CHUNK_LOADING.tooltip.7": "Efectivo solo en mundos locales y con procesadores de 1 solo núcleo.",
   "pr.options.GRAPHICS": "Gráficos",
   "pr.options.fonts": "Fuentes...",
+  "pr.options.fontCustomization": "Personalización de fuente...",
   "pr.options.fonts.tooltip.1": "Fuentes del sistema",
   "pr.options.fonts.tooltip.2": "Elige cualquier fuente instalada en tu equipo.",
   "pr.options.fonts.tooltip.3": "Se renderiza de forma nativa con FreeType.",

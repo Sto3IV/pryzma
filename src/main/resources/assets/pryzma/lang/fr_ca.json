@@ -956,6 +956,7 @@
   "pr.options.SHOW_GL_ERRORS.tooltip.7": "une chute importante de FPS.",
   "pr.options.GRAPHICS": "Graphismes",
   "pr.options.fonts": "Polices...",
+  "pr.options.fontCustomization": "Personnalisation de police...",
   "pr.options.fonts.tooltip.1": "Polices système",
   "pr.options.fonts.tooltip.2": "Choisissez une police installée sur votre système.",
   "pr.options.fonts.tooltip.3": "Rendu natif via le moteur FreeType de Minecraft.",

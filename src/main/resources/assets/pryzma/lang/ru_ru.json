@@ -949,6 +949,7 @@
   "modmenu.summaryTranslation.pryzma": "Современный графический мод для загрузки существующих наборов шейдеров Optifine.",
   "pr.options.GRAPHICS": "Графика",
   "pr.options.fonts": "Шрифты...",
+  "pr.options.fontCustomization": "Настройка шрифтов...",
   "pr.options.fonts.tooltip.1": "Системные шрифты",
   "pr.options.fonts.tooltip.2": "Выбор любого шрифта, установленного в системе.",
   "pr.options.fonts.tooltip.3": "Рендерится нативно через FreeType движок Minecraft.",

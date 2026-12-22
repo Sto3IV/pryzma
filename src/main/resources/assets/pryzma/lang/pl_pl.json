@@ -950,6 +950,7 @@
   "pr.options.LAZY_CHUNK_LOADING.tooltip.7": "Efektyne tylko na lokalnych światach i jednordzeniowych komputerach.",
   "pr.options.GRAPHICS": "Grafika",
   "pr.options.fonts": "Czcionki...",
+  "pr.options.fontCustomization": "Dostosowywanie czcionki...",
   "pr.options.fonts.tooltip.1": "Czcionki systemowe",
   "pr.options.fonts.tooltip.2": "Wybierz dowolną czcionkę zainstalowaną w systemie.",
   "pr.options.fonts.tooltip.3": "Renderowana natywnie przez FreeType Minecrafta.",

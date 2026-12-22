@@ -950,6 +950,7 @@
   "pr.options.LAZY_CHUNK_LOADING.tooltip.7": "Toimii vain paikallisissa maailmoissa (yksinpeli).",
   "pr.options.GRAPHICS": "Grafiikka",
   "pr.options.fonts": "Fontit...",
+  "pr.options.fontCustomization": "Fontin mukautus...",
   "pr.options.fonts.tooltip.1": "System Fonts",
   "pr.options.fonts.tooltip.2": "Pick any font installed on your computer.",
   "pr.options.fonts.tooltip.3": "Renders natively through Minecraft's FreeType engine.",

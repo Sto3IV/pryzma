@@ -950,6 +950,7 @@
   "pr.options.LAZY_CHUNK_LOADING.tooltip.7": "corretamente. Disponível apenas em mundos locais.",
   "pr.options.GRAPHICS": "Gráficos",
   "pr.options.fonts": "Fontes...",
+  "pr.options.fontCustomization": "Personalização de fonte...",
   "pr.options.fonts.tooltip.1": "Fontes do sistema",
   "pr.options.fonts.tooltip.2": "Escolha qualquer fonte instalada no computador.",
   "pr.options.fonts.tooltip.3": "Renderizada nativamente pelo FreeType do Minecraft.",

@@ -957,6 +957,7 @@
   "pr.options.SHOW_GL_ERRORS.tooltip.7": "bildfrekvensen sjunker avsevärt.",
   "pr.options.GRAPHICS": "Grafik",
   "pr.options.fonts": "Typsnitt...",
+  "pr.options.fontCustomization": "Teckensnittsanpassning...",
   "pr.options.fonts.tooltip.1": "System Fonts",
   "pr.options.fonts.tooltip.2": "Pick any font installed on your computer.",
   "pr.options.fonts.tooltip.3": "Renders natively through Minecraft's FreeType engine.",

@@ -950,6 +950,7 @@
   "pr.options.LAZY_CHUNK_LOADING.tooltip.7": "تاثیرگذار فقط برای دنیا های محلی (تک-نفره).",
   "pr.options.GRAPHICS": "گرافیک",
   "pr.options.fonts": "فونت...",
+  "pr.options.fontCustomization": "سفارشی‌سازی فونت...",
   "pr.options.fonts.tooltip.1": "System Fonts",
   "pr.options.fonts.tooltip.2": "Pick any font installed on your computer.",
   "pr.options.fonts.tooltip.3": "Renders natively through Minecraft's FreeType engine.",

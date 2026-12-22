@@ -950,6 +950,7 @@
   "pr.options.LAZY_CHUNK_LOADING.tooltip.7": "มีผลแค่ในโลกผู้เล่นคนเดียวเท่านั้น",
   "pr.options.GRAPHICS": "กราฟิก",
   "pr.options.fonts": "ฟอนต์...",
+  "pr.options.fontCustomization": "ปรับแต่งแบบอักษร...",
   "pr.options.fonts.tooltip.1": "System Fonts",
   "pr.options.fonts.tooltip.2": "Pick any font installed on your computer.",
   "pr.options.fonts.tooltip.3": "Renders natively through Minecraft's FreeType engine.",

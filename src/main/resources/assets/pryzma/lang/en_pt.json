@@ -947,6 +947,7 @@
   "pr.options.search.clear": "Close spyglass (Esc)",
   "pr.options.GRAPHICS": "Graphics",
   "pr.options.fonts": "Fonts...",
+  "pr.options.fontCustomization": "Font Customizin'...",
   "pr.options.fonts.tooltip.1": "System Fonts",
   "pr.options.fonts.tooltip.2": "Pick any font installed on your computer.",
   "pr.options.fonts.tooltip.3": "Renders natively through Minecraft's FreeType engine.",

@@ -950,6 +950,7 @@
   "pr.options.LAZY_CHUNK_LOADING.tooltip.7": "Ефективен само за локални светове (за един играч).",
   "pr.options.GRAPHICS": "Графика",
   "pr.options.fonts": "Шрифтове...",
+  "pr.options.fontCustomization": "Персонализиране на шрифта...",
   "pr.options.fonts.tooltip.1": "Системни шрифтове",
   "pr.options.fonts.tooltip.2": "Избор на шрифт, инсталиран в системата.",
   "pr.options.fonts.tooltip.3": "Рендира се нативно чрез FreeType в Minecraft.",

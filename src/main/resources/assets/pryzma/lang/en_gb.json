@@ -948,6 +948,7 @@
   "pr.options.MIPMAP_TYPE.tooltip.7": "Trilinear provides the highest visual quality without aliasing.",
   "pr.options.GRAPHICS": "Graphics",
   "pr.options.fonts": "Fonts...",
+  "pr.options.fontCustomization": "Font Customisation...",
   "pr.options.fonts.tooltip.1": "System Fonts",
   "pr.options.fonts.tooltip.2": "Pick any font installed on your computer.",
   "pr.options.fonts.tooltip.3": "Renders natively through Minecraft's FreeType engine.",

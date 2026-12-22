@@ -949,6 +949,7 @@
   "pr.options.VIGNETTE.tooltip.8": "sɹǝuɹoɔ uǝǝɹɔs ǝɥʇ suǝʞɹɐp ʎꞁʇɥᵷᴉꞁs ɥɔᴉɥʍ ʇɔǝɟɟǝ ꞁɐnsᴉΛ",
   "pr.options.GRAPHICS": "sɔᴉɥdɐɹ⅁",
   "pr.options.fonts": "Fonts...",
+  "pr.options.fontCustomization": "...uoᴉʇɐzᴉɯoʇsnƆ ʇuoℲ",
   "pr.options.fonts.tooltip.1": "System Fonts",
   "pr.options.fonts.tooltip.2": "Pick any font installed on your computer.",
   "pr.options.fonts.tooltip.3": "Renders natively through Minecraft's FreeType engine.",

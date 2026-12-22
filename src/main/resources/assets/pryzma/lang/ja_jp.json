@@ -968,6 +968,7 @@
   "pr.options.SCREENSHOT_SIZE.tooltip.7": "GPUがフレームバッファをサポートしている必要があります。",
   "pr.options.GRAPHICS": "グラフィックス",
   "pr.options.fonts": "フォント...",
+  "pr.options.fontCustomization": "フォントカスタマイズ...",
   "pr.options.fonts.tooltip.1": "システムフォント",
   "pr.options.fonts.tooltip.2": "PCにインストール済みのフォントを選択します。",
   "pr.options.fonts.tooltip.3": "Minecraftの標準FreeTypeでネイティブ描画されます。",

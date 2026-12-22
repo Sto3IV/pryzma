@@ -951,6 +951,7 @@
   "pr.options.SCREENSHOT_SIZE.tooltip.7": "Necesită suport GPU framebuffer.",
   "pr.options.GRAPHICS": "Grafică",
   "pr.options.fonts": "Fonturi...",
+  "pr.options.fontCustomization": "Personalizare font...",
   "pr.options.fonts.tooltip.1": "System Fonts",
   "pr.options.fonts.tooltip.2": "Pick any font installed on your computer.",
   "pr.options.fonts.tooltip.3": "Renders natively through Minecraft's FreeType engine.",

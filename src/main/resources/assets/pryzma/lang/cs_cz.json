@@ -950,6 +950,7 @@
   "pr.options.LAZY_CHUNK_LOADING.tooltip.7": "Efektivní pouze pro lokální světy (single-player).",
   "pr.options.GRAPHICS": "Grafika",
   "pr.options.fonts": "Písma...",
+  "pr.options.fontCustomization": "Přizpůsobení písma...",
   "pr.options.fonts.tooltip.1": "System Fonts",
   "pr.options.fonts.tooltip.2": "Pick any font installed on your computer.",
   "pr.options.fonts.tooltip.3": "Renders natively through Minecraft's FreeType engine.",

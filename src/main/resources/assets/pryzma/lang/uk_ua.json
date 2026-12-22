@@ -950,6 +950,7 @@
   "pr.options.LAZY_CHUNK_LOADING.tooltip.7": "Ефективно тільки для локальних світів.",
   "pr.options.GRAPHICS": "Графіка",
   "pr.options.fonts": "Шрифти...",
+  "pr.options.fontCustomization": "Налаштування шрифтів...",
   "pr.options.fonts.tooltip.1": "Системні шрифти",
   "pr.options.fonts.tooltip.2": "Вибір будь-якого шрифту, встановленого в системі.",
   "pr.options.fonts.tooltip.3": "Рендериться нативно через FreeType рушій Minecraft.",

@@ -950,6 +950,7 @@
   "pr.options.LAZY_CHUNK_LOADING.tooltip.7": "仅适用于本地世界（单人游戏）。",
   "pr.options.GRAPHICS": "图像品质",
   "pr.options.fonts": "字体...",
+  "pr.options.fontCustomization": "字体自定义...",
   "pr.options.fonts.tooltip.1": "系统字体",
   "pr.options.fonts.tooltip.2": "直接选用电脑已安装的系统字体。",
   "pr.options.fonts.tooltip.3": "通过 Minecraft 原生 FreeType 引擎清晰渲染。",

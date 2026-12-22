@@ -963,6 +963,7 @@
   "options.fullscreen.resolution.tooltip.7": "cải thiện FPS.",
   "pr.options.GRAPHICS": "Đồ họa",
   "pr.options.fonts": "Phông...",
+  "pr.options.fontCustomization": "Tùy chỉnh phông chữ...",
   "pr.options.fonts.tooltip.1": "System Fonts",
   "pr.options.fonts.tooltip.2": "Pick any font installed on your computer.",
   "pr.options.fonts.tooltip.3": "Renders natively through Minecraft's FreeType engine.",

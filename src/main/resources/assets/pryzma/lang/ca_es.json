@@ -977,6 +977,7 @@
   "pr.options.SHOW_GL_ERRORS.tooltip.7": "el registre (log) i poden seguir causant FPS inestables.",
   "pr.options.GRAPHICS": "Gràfics",
   "pr.options.fonts": "Fonts...",
+  "pr.options.fontCustomization": "Personalització de la font...",
   "pr.options.fonts.tooltip.1": "System Fonts",
   "pr.options.fonts.tooltip.2": "Pick any font installed on your computer.",
   "pr.options.fonts.tooltip.3": "Renders natively through Minecraft's FreeType engine.",

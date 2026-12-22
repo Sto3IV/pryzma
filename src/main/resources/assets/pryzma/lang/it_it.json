@@ -952,6 +952,7 @@
   "pr.options.LAZY_CHUNK_LOADING.tooltip.7": "Funziona solo su mondi locali con un core CPU.",
   "pr.options.GRAPHICS": "Grafica",
   "pr.options.fonts": "Font...",
+  "pr.options.fontCustomization": "Personalizzazione font...",
   "pr.options.fonts.tooltip.1": "Font di sistema",
   "pr.options.fonts.tooltip.2": "Scegli un font installato sul computer.",
   "pr.options.fonts.tooltip.3": "Renderizzato nativamente tramite FreeType.",

@@ -947,6 +947,7 @@
   "pr.options.search.clear": "Suche schliessen (Esc)",
   "pr.options.GRAPHICS": "Grafik",
   "pr.options.fonts": "Schrift...",
+  "pr.options.fontCustomization": "Schriftanpassung...",
   "pr.options.fonts.tooltip.1": "Systemschriften",
   "pr.options.fonts.tooltip.2": "Wähle eine auf dem System installierte Schriftart.",
   "pr.options.fonts.tooltip.3": "Wird nativ über Minecrafts FreeType gerendert.",

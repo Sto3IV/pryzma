@@ -950,6 +950,7 @@
   "pr.options.LAZY_CHUNK_LOADING.tooltip.7": "Yanlızca yerel dünyalarda (tek oyunculu) geçerlidir.",
   "pr.options.GRAPHICS": "Grafikler",
   "pr.options.fonts": "Yazı Tipi...",
+  "pr.options.fontCustomization": "Yazı Tipi Özelleştirme...",
   "pr.options.fonts.tooltip.1": "Sistem Yazı Tipleri",
   "pr.options.fonts.tooltip.2": "Bilgisayarda yüklü herhangi bir yazı tipini seçin.",
   "pr.options.fonts.tooltip.3": "Minecraft'ın FreeType motoruyla yerel işlenir.",

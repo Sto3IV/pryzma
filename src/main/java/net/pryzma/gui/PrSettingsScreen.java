@@ -49,6 +49,8 @@ final class PrSettingsScreen extends PrScreen {
     @Override
     protected void initContent() {
         Options o = minecraft.options;
+        int centeredDoneW = Math.min(200, gridTotalWidth());
+        int centeredDoneX = width / 2 - centeredDoneW / 2;
         switch (page) {
             case DETAILS -> {
                 grid(PrOptions.CLOUDS, PrOptions.CLOUD_HEIGHT,
@@ -61,7 +63,7 @@ final class PrSettingsScreen extends PrScreen {
                         PrOptions.DETAIL_DISTANCE, PrOptions.ALTERNATE_BLOCKS,
                         vanilla("options.entityDistanceScaling", o.entityDistanceScaling()),
                         vanilla("options.biomeBlendRadius", o.biomeBlendRadius()));
-                done(width / 2 - 100, 200);
+                done(centeredDoneX, centeredDoneW);
                 onOptionsChanged();
             }
             case FARLANDS -> {
@@ -69,7 +71,7 @@ final class PrSettingsScreen extends PrScreen {
                         PrOptions.FARLANDS_THREADS, PrOptions.FARLANDS_GENERATE,
                         PrOptions.FARLANDS_VEGETATION, PrOptions.FARLANDS_TEXTURES,
                         PrOptions.FARLANDS_FOG, PrOptions.FARLANDS_SCALE_MOD_FOG);
-                done(width / 2 - 100, 200);
+                done(centeredDoneX, centeredDoneW);
                 onOptionsChanged();
             }
             case QUALITY -> {
@@ -78,15 +80,16 @@ final class PrSettingsScreen extends PrScreen {
                         PrOptions.AF_LEVEL, PrOptions.DYNAMIC_FOV,
                         PrOptions.EMISSIVE_TEXTURES, PrOptions.RANDOM_ENTITIES,
                         PrOptions.BETTER_GRASS, PrOptions.BETTER_SNOW,
-                        action(226, "pr.options.fonts", () -> openChildScreen(new PrFontScreen(this))),
+                        vanilla("options.improvedTransparency", o.improvedTransparency()),
                         PrOptions.CUSTOM_COLORS,
                         PrOptions.CONNECTED_TEXTURES, PrOptions.NATURAL_TEXTURES,
                         PrOptions.CUSTOM_SKY, PrOptions.CUSTOM_ITEMS,
                         PrOptions.CUSTOM_ENTITY_MODELS, PrOptions.CUSTOM_GUIS,
                         vanilla("options.screenEffectScale", o.screenEffectScale()),
                         vanilla("options.fovEffectScale", o.fovEffectScale()));
-                addOption(vanilla("options.improvedTransparency", o.improvedTransparency()), width / 2 - 155, bottomY(), 150);
-                done(width / 2 + 5, 150);
+                addOption(action(226, "pr.options.fonts", () -> openChildScreen(new PrFontScreen(this))),
+                        gridLeft(), bottomY(), colWidth());
+                done(gridRight(), colWidth());
                 onOptionsChanged();
             }
             case ANIMATIONS -> {
@@ -112,7 +115,7 @@ final class PrSettingsScreen extends PrScreen {
                         PrOptions.FAST_PAINTINGS, PrOptions.ENTITY_CULLING,
                         PrOptions.INFINITE_CLOUDS, PrOptions.WEATHER_RADIUS,
                         vanilla("options.chunkFade", o.chunkSectionFadeInTime()), null);
-                done(width / 2 - 100, 200);
+                done(centeredDoneX, centeredDoneW);
             }
             case OTHER -> {
                 grid(PrOptions.LAGOMETER, PrOptions.PROFILER,
@@ -124,12 +127,12 @@ final class PrSettingsScreen extends PrScreen {
                         PrOptions.TELEMETRY_ATTRIBUTION, vanilla("options.fullscreen.resolution", PrOptionCatalog.fullscreenResolution(minecraft)),
                         vanilla("options.autosaveIndicator", o.showAutosaveIndicator()),
                         vanilla("options.graphicsApi", o.preferredGraphicsBackend()));
-                PrButton resetBtn = new PrButton(210, width / 2 - 155, bottomY(), 150,
+                PrButton resetBtn = new PrButton(210, gridLeft(), bottomY(), colWidth(),
                         Component.translatable("pr.options.other.reset"), b -> confirmReset());
                 resetBtn.setTooltipKey("pr.options.other.reset");
                 addContentWidget(resetBtn);
                 onOptionsChanged();
-                addContentWidget(new PrButton(200, width / 2 + 5, bottomY(), 150, CommonComponents.GUI_DONE, b -> {
+                addContentWidget(new PrButton(200, gridRight(), bottomY(), colWidth(), CommonComponents.GUI_DONE, b -> {
                     minecraft.getWindow().changeFullscreenVideoMode();
                     onClose();
                 }));
@@ -139,7 +142,7 @@ final class PrSettingsScreen extends PrScreen {
                 // Ranni: Swapped. Now both menus look intentional rather than accidental.
                 grid(PrOptions.DROPPED_ITEMS, vanilla("options.entityShadows", o.entityShadows()),
                         vanilla("options.glintSpeed", o.glintSpeed()), vanilla("options.glintStrength", o.glintStrength()));
-                done(width / 2 - 100, 200);
+                done(centeredDoneX, centeredDoneW);
                 onOptionsChanged();
             }
         }
@@ -151,16 +154,20 @@ final class PrSettingsScreen extends PrScreen {
 
     /** "All ON" (210), "All OFF" (211) and a half-width Done, the Animations bottom row. */
     private void allOnOff(java.util.function.Consumer<Boolean> apply) {
-        int left = width / 2 - 155;
-        addContentWidget(new PrButton(210, left, bottomY(), 70, Component.translatable("pr.options.animation.allOn"), b -> {
+        int left = gridLeft();
+        int cw = colWidth();
+        int innerGap = cw < 130 ? 4 : 10;
+        int halfW = (cw - innerGap) / 2;
+        int secondW = cw - halfW - innerGap;
+        addContentWidget(new PrButton(210, left, bottomY(), halfW, Component.translatable("pr.options.animation.allOn"), b -> {
             apply.accept(true);
             rebuildWidgets();
         }));
-        addContentWidget(new PrButton(211, left + 80, bottomY(), 70, Component.translatable("pr.options.animation.allOff"), b -> {
+        addContentWidget(new PrButton(211, left + halfW + innerGap, bottomY(), secondW, Component.translatable("pr.options.animation.allOff"), b -> {
             apply.accept(false);
             rebuildWidgets();
         }));
-        done(width / 2 + 5, 150);
+        done(gridRight(), cw);
     }
 
     /** Quality, Other, Farlands and Details: dependent options only respond when their master option allows it. */

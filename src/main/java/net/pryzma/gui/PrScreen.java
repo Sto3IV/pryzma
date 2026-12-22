@@ -100,8 +100,9 @@ public abstract class PrScreen extends Screen {
         searchBreadcrumbs.clear();
 
         int headerY = searchHeaderY();
-        int leftEdge = width / 2 - 155;
-        int rightBtnX = width / 2 + 135;
+        int leftEdge = gridLeft();
+        int totalW = gridTotalWidth();
+        int rightBtnX = leftEdge + totalW - 20;
 
         searchToggleBtn = new PrSearchIconButton(
                 rightBtnX, headerY, true, "pr.options.search",
@@ -109,7 +110,7 @@ public abstract class PrScreen extends Screen {
                 b -> openSearch());
         addRenderableWidget(searchToggleBtn);
 
-        searchBox = new EditBox(font, leftEdge, headerY, 286, 20, Component.translatable("pr.options.search"));
+        searchBox = new EditBox(font, leftEdge, headerY, Math.max(80, totalW - 24), 20, Component.translatable("pr.options.search"));
         searchBox.setMaxLength(80);
         searchBox.setHint(Component.translatable("pr.options.search.hint"));
         searchBox.setValue(searchQuery);
@@ -242,15 +243,17 @@ public abstract class PrScreen extends Screen {
 
         int startIdx = searchScrollRow * 2;
         int endIdx = Math.min(searchResults.size(), startIdx + SEARCH_VISIBLE_SLOTS);
+        int cw = colWidth();
         for (int i = startIdx; i < endIdx; i++) {
             int slot = i - startIdx;
             PrOptionCatalog.Entry entry = searchResults.get(i);
-            AbstractWidget widget = createSearchResultWidget(entry, cellX(slot), cellY(slot), 150);
+            AbstractWidget widget = createSearchResultWidget(entry, cellX(slot), cellY(slot), cw);
             if (widget != null) {
                 searchBreadcrumbs.put(widget, entry.localizedBreadcrumb());
             }
         }
-        addContentWidget(new PrButton(200, width / 2 - 100, bottomY(), 200, CommonComponents.GUI_DONE, b -> onClose()));
+        int doneW = Math.min(200, gridTotalWidth());
+        addContentWidget(new PrButton(200, width / 2 - doneW / 2, bottomY(), doneW, CommonComponents.GUI_DONE, b -> onClose()));
         PrOptionCatalog.refreshDependentStates(minecraft, contentWidgets, vanillaKeys);
     }
 
@@ -274,9 +277,33 @@ public abstract class PrScreen extends Screen {
         return addRenderableWidget(widget);
     }
 
-    /** Grid cell {@code i}: two columns 160 apart, rows 21 apart, as every 1.x settings page. */
+    /** Horizontal gap between the two option columns (stays 10 px on all standard widths). */
+    int gridGap() {
+        return width < 322 ? 6 : 10;
+    }
+
+    /** Column width: exact 150 px on width >= 322, scaling cleanly on narrow/portrait windows so widgets never clip off-screen. */
+    int colWidth() {
+        int available = Math.min(310, Math.max(160, width - 12));
+        return Math.max(76, (available - gridGap()) / 2);
+    }
+
+    /** Combined width of both columns and their gap (310 px on width >= 322). */
+    int gridTotalWidth() {
+        return colWidth() * 2 + gridGap();
+    }
+
+    int gridLeft() {
+        return (width - gridTotalWidth()) / 2;
+    }
+
+    int gridRight() {
+        return gridLeft() + colWidth() + gridGap();
+    }
+
+    /** Grid cell {@code i}: two columns, rows 21 apart, matching the classic two-column settings page. */
     int cellX(int i) {
-        return width / 2 - 155 + i % 2 * 160;
+        return i % 2 == 0 ? gridLeft() : gridRight();
     }
 
     int cellY(int i) {
@@ -290,21 +317,25 @@ public abstract class PrScreen extends Screen {
 
     /** Places {@code entries} in the grid; {@code null} leaves its cell empty. */
     List<AbstractWidget> grid(Object... entries) {
+        int cw = colWidth();
+        int totalW = gridTotalWidth();
         List<AbstractWidget> added = new ArrayList<>(entries.length);
         for (int i = 0; i < entries.length; i++) {
             if (entries[i] == null) {
                 added.add(null);
             } else if (entries[i] instanceof Wide w) {
-                added.add(addOption(w.option(), cellX(i), cellY(i), 310));
+                added.add(addOption(w.option(), cellX(i), cellY(i), totalW));
             } else if (entries[i] instanceof Split s) {
                 int cx = cellX(i);
                 int cy = cellY(i);
-                AbstractWidget w1 = addOption(s.left(), cx, cy, 74);
-                AbstractWidget w2 = addOption(s.right(), cx + 76, cy, 74);
-                added.add(w1);
-                added.add(w2);
+                int w1 = (cw - 2) / 2;
+                int w2 = cw - w1 - 2;
+                AbstractWidget wt1 = addOption(s.left(), cx, cy, w1);
+                AbstractWidget wt2 = addOption(s.right(), cx + w1 + 2, cy, w2);
+                added.add(wt1);
+                added.add(wt2);
             } else {
-                added.add(addOption(entries[i], cellX(i), cellY(i), 150));
+                added.add(addOption(entries[i], cellX(i), cellY(i), cw));
             }
         }
         return added;
@@ -493,7 +524,7 @@ public abstract class PrScreen extends Screen {
         if (totalRows <= SEARCH_VISIBLE_ROWS) {
             return;
         }
-        int trackX = width / 2 + 158;
+        int trackX = Math.min(width - 4, gridLeft() + gridTotalWidth() + 3);
         int trackTop = cellY(0);
         int trackBottom = cellY((SEARCH_VISIBLE_ROWS - 1) * 2) + 20;
         int trackH = trackBottom - trackTop;

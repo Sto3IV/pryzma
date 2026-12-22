@@ -950,6 +950,7 @@
   "pr.options.DYNAMIC_LIGHTS.tooltip.8": "mesmo quando atirados para o chão.",
   "pr.options.SMART_ANIMATIONS.tooltip.8": "recursos de alta definição.",
   "pr.options.fonts": "Fontes...",
+  "pr.options.fontCustomization": "Personalização da fonte...",
   "pr.options.fonts.tooltip.1": "Fontes do sistema",
   "pr.options.fonts.tooltip.2": "Escolha qualquer fonte instalada no computador.",
   "pr.options.fonts.tooltip.3": "Renderizada nativamente pelo FreeType do Minecraft.",

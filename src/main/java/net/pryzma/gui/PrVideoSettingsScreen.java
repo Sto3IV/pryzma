@@ -37,6 +37,11 @@ public final class PrVideoSettingsScreen extends PrScreen {
         this.mipmapsApplied = Minecraft.getInstance().options.mipmapLevels().get();
     }
 
+    /** Creates the Quality settings sub-screen directly (used by self-tests and deep links). */
+    public static Screen qualityScreen(Screen parent) {
+        return new PrSettingsScreen(PrSettingsScreen.Page.QUALITY, parent);
+    }
+
     @Override
     protected String screenTitleKey() {
         return "options.videoTitle";
@@ -57,36 +62,37 @@ public final class PrVideoSettingsScreen extends PrScreen {
                 PrOptions.DYNAMIC_LIGHTS, null);
         guiScale = cells.get(6);
 
-        PrButton itemsBtn = new PrButton(225, cellX(7), cellY(7), 150, Component.translatable("pr.options.items"),
+        int cw = colWidth();
+        PrButton itemsBtn = new PrButton(225, cellX(7), cellY(7), cw, Component.translatable("pr.options.items"),
                 b -> open(PrSettingsScreen.Page.ITEMS));
         itemsBtn.setTooltipKey("pr.options.items");
         addContentWidget(itemsBtn);
-        PrButton farlandsBtn = new PrButton(215, cellX(11), cellY(11), 150,
+        PrButton farlandsBtn = new PrButton(215, cellX(11), cellY(11), cw,
                 Component.translatable("pr.options.farlandsOptions"),
                 b -> open(PrSettingsScreen.Page.FARLANDS));
         farlandsBtn.setTooltipKey("pr.options.farlandsOptions");
         addContentWidget(farlandsBtn);
         int y = cellY(12);
-        int left = width / 2 - 155;
-        int right = left + 160;
-        PrButton shadersBtn = new PrButton(231, left, y, 150, Component.translatable("pr.options.shaders"), b -> openShaders());
+        int left = gridLeft();
+        int right = gridRight();
+        PrButton shadersBtn = new PrButton(231, left, y, cw, Component.translatable("pr.options.shaders"), b -> openShaders());
         if (!net.pryzma.shader.vulkan.PrVk.isShadersBackendSupported()) {
             shadersBtn.active = false;
             shadersBtn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
                 Component.literal("Shaders require OpenGL or Vulkan. Switch Graphics API in Other... and restart.")));
         }
         addContentWidget(shadersBtn);
-        addContentWidget(new PrButton(202, right, y, 150, Component.translatable("pr.options.quality"),
+        addContentWidget(new PrButton(202, right, y, cw, Component.translatable("pr.options.quality"),
                 b -> open(PrSettingsScreen.Page.QUALITY)));
         y += 21;
-        addContentWidget(new PrButton(201, left, y, 150, Component.translatable("pr.options.details"),
+        addContentWidget(new PrButton(201, left, y, cw, Component.translatable("pr.options.details"),
                 b -> open(PrSettingsScreen.Page.DETAILS)));
-        addContentWidget(new PrButton(212, right, y, 150, Component.translatable("pr.options.performance"),
+        addContentWidget(new PrButton(212, right, y, cw, Component.translatable("pr.options.performance"),
                 b -> open(PrSettingsScreen.Page.PERFORMANCE)));
         y += 21;
-        addContentWidget(new PrButton(211, left, y, 150, Component.translatable("pr.options.animations"),
+        addContentWidget(new PrButton(211, left, y, cw, Component.translatable("pr.options.animations"),
                 b -> open(PrSettingsScreen.Page.ANIMATIONS)));
-        addContentWidget(new PrButton(222, right, y, 150, Component.translatable("pr.options.other"),
+        addContentWidget(new PrButton(222, right, y, cw, Component.translatable("pr.options.other"),
                 b -> open(PrSettingsScreen.Page.OTHER)));
         int doneW = computeDoneButtonWidth();
         addContentWidget(new PrButton(200, width / 2 - doneW / 2, bottomY(), doneW, CommonComponents.GUI_DONE, b -> onClose()));
@@ -102,13 +108,21 @@ public final class PrVideoSettingsScreen extends PrScreen {
         return "Minecraft " + SharedConstants.getCurrentVersion().name();
     }
 
+    private boolean doneSharesFooterBand() {
+        return bottomY() + 20 >= height - 12;
+    }
+
     private int computeDoneButtonWidth() {
+        int maxW = Math.min(200, gridTotalWidth());
+        if (!doneSharesFooterBand()) {
+            return maxW;
+        }
         int sideMax = Math.max(font.width(versionLabel()), font.width(minecraftLabel())) + 8;
         int safeCenterW = width - sideMax * 2;
-        if (safeCenterW >= 200) {
-            return 200;
+        if (safeCenterW >= maxW) {
+            return maxW;
         }
-        return safeCenterW >= 88 ? safeCenterW : Math.min(200, Math.max(88, width - 20));
+        return safeCenterW >= 88 ? safeCenterW : Math.min(maxW, Math.max(88, width - 20));
     }
 
     @Override
@@ -163,9 +177,14 @@ public final class PrVideoSettingsScreen extends PrScreen {
         String mc = minecraftLabel();
         int leftW = font.width(version);
         int rightW = font.width(mc);
-        int doneHalf = computeDoneButtonWidth() / 2;
-        boolean footerFits = (2 + leftW + 4 <= width / 2 - doneHalf)
-                && (width - rightW - 2 >= width / 2 + doneHalf + 4);
+        boolean footerFits;
+        if (doneSharesFooterBand()) {
+            int doneHalf = computeDoneButtonWidth() / 2;
+            footerFits = (2 + leftW + 4 <= width / 2 - doneHalf)
+                    && (width - rightW - 2 >= width / 2 + doneHalf + 4);
+        } else {
+            footerFits = (2 + leftW + 8 <= width - rightW - 2);
+        }
         if (footerFits) {
             g.text(font, version, 2, height - 10, VERSION_COLOR);
             g.text(font, mc, width - rightW - 2, height - 10, VERSION_COLOR);

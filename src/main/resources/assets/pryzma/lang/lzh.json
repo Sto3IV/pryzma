@@ -947,6 +947,7 @@
   "pr.options.search.clear": "閉檢索 (Esc)",
   "pr.options.GRAPHICS": "畫質",
   "pr.options.fonts": "字型...",
+  "pr.options.fontCustomization": "自訂字體...",
   "pr.options.fonts.tooltip.1": "系統字型",
   "pr.options.fonts.tooltip.2": "直接選用電腦已安裝的系統字型。",
   "pr.options.fonts.tooltip.3": "透過 Minecraft 原生 FreeType 引擎清晰繪製。",
