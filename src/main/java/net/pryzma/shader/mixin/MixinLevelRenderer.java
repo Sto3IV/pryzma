@@ -159,10 +159,6 @@ public class MixinLevelRenderer {
 
 		if (net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
 			ShaderRenderSystem.backupAndDisableCullingState(pipeline.shouldDisableOcclusionCulling());
-
-			if (PryzmaShaders.shouldActivateWireframe() && Minecraft.getInstance().isLocalServer()) {
-				ShaderRenderSystem.setPolygonMode(GL43C.GL_LINE);
-			}
 		}
 
 		pipeline.beginLevelRendering();
@@ -186,7 +182,7 @@ public class MixinLevelRenderer {
 			pipeline.setPhase(group == ChunkSectionLayerGroup.TRANSLUCENT ? WorldRenderingPhase.TERRAIN_TRANSLUCENT : WorldRenderingPhase.TERRAIN_SOLID);
 		}
 		sampler = pryzma$getTerrainSampler(sampler);
-		original.call(instance, group, renderPass, sampler, atlas, improvedFog, renderWireframeTerrain, hasWaterMask);
+		original.call(instance, group, renderPass, sampler, atlas, improvedFog, renderWireframeTerrain || PryzmaShaders.isWorldWireframeActive(), hasWaterMask);
 		if (pipeline != null) {
 			pipeline.setPhase(WorldRenderingPhase.NONE);
 		}
@@ -198,7 +194,7 @@ public class MixinLevelRenderer {
 			pipeline.setPhase(group == ChunkSectionLayerGroup.TRANSLUCENT ? WorldRenderingPhase.TERRAIN_TRANSLUCENT : WorldRenderingPhase.TERRAIN_SOLID);
 		}
 		sampler = pryzma$getTerrainSampler(sampler);
-		original.call(instance, group, renderPass, sampler, atlas, improvedFog, renderWireframeTerrain, hasWaterMask);
+		original.call(instance, group, renderPass, sampler, atlas, improvedFog, renderWireframeTerrain || PryzmaShaders.isWorldWireframeActive(), hasWaterMask);
 		if (pipeline != null) {
 			pipeline.setPhase(WorldRenderingPhase.NONE);
 		}
@@ -210,7 +206,7 @@ public class MixinLevelRenderer {
 			pipeline.setPhase(WorldRenderingPhase.TERRAIN_TRANSLUCENT);
 		}
 		sampler = pryzma$getTerrainSampler(sampler);
-		original.call(instance, layers, sampler, renderPass, atlas, lightmap, improvedFog, renderWireframeTerrain, oitStage, hasWaterMask);
+		original.call(instance, layers, sampler, renderPass, atlas, lightmap, improvedFog, renderWireframeTerrain || PryzmaShaders.isWorldWireframeActive(), oitStage, hasWaterMask);
 		if (pipeline != null) {
 			pipeline.setPhase(WorldRenderingPhase.NONE);
 		}
@@ -369,10 +365,7 @@ public class MixinLevelRenderer {
 
 		if (net.pryzma.shader.gl.PrGl.isOpenGlActive()) {
 			ShaderRenderSystem.restoreCullingState();
-
-			if (PryzmaShaders.shouldActivateWireframe() && Minecraft.getInstance().isLocalServer()) {
-				ShaderRenderSystem.setPolygonMode(GL43C.GL_FILL);
-			}
+			ShaderRenderSystem.setPolygonMode(org.lwjgl.opengl.GL33C.GL_FILL);
 		}
 	}
 }

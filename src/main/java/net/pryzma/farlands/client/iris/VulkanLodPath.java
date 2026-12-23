@@ -431,7 +431,9 @@ public final class VulkanLodPath implements ShaderPath {
 		int passW = rts.getWidth();
 		int passH = rts.getHeight();
 		RenderPassDescriptor descriptor = descBuilder.build(new RenderPass.RenderArea(0, 0, passW, passH));
-		VulkanRenderPipeline vkPipeline = program.getOrCompileDhPipeline(layout.subpass(0), fluid);
+		VulkanRenderPipeline vkPipeline = program.getOrCompileDhPipeline(
+			layout.subpass(0), fluid, net.pryzma.shader.PryzmaShaders.isWorldWireframeActive()
+		);
 
 		float lodClip = this.gbufferFallback
 			? Math.max(16.0F, (Minecraft.getInstance().options.getEffectiveRenderDistance() - 1) * 16.0F)

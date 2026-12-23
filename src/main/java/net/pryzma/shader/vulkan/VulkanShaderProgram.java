@@ -177,7 +177,7 @@ public final class VulkanShaderProgram implements AutoCloseable {
 	private final VulkanUniformLayout.Member dhLodLavaEntityIdMember;
 	private boolean closed;
 
-	private record DhPipelineKey(RenderPassLayout.Subpass subpass, boolean fluid) {
+	private record DhPipelineKey(RenderPassLayout.Subpass subpass, boolean fluid, boolean wireframe) {
 	}
 
 	private record WorldPipelineKey(
@@ -626,7 +626,11 @@ public final class VulkanShaderProgram implements AutoCloseable {
 	 * {@code irisExtra} RGBA8_UINT@12) with Reverse-Z depth testing.
 	 */
 	public VulkanRenderPipeline getOrCompileDhPipeline(RenderPassLayout.Subpass targetSubpass, boolean fluid) {
-		DhPipelineKey key = new DhPipelineKey(targetSubpass, fluid);
+		return getOrCompileDhPipeline(targetSubpass, fluid, false);
+	}
+
+	public VulkanRenderPipeline getOrCompileDhPipeline(RenderPassLayout.Subpass targetSubpass, boolean fluid, boolean wireframe) {
+		DhPipelineKey key = new DhPipelineKey(targetSubpass, fluid, wireframe);
 		VulkanRenderPipeline existing = dhPipelines.get(key);
 		if (existing != null && !existing.isClosed()) {
 			return existing;
@@ -654,14 +658,14 @@ public final class VulkanShaderProgram implements AutoCloseable {
 		DepthStencilState depthState = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true);
 
 		CompiledRenderPipeline.CreateInfo createInfo = new CompiledRenderPipeline.CreateInfo(
-			"pryzma_vk_dh_" + name + (fluid ? "_fluid" : "_solid"),
+			"pryzma_vk_dh_" + name + (fluid ? "_fluid" : "_solid") + (wireframe ? "_wf" : ""),
 			List.of(vertexStage.module(), fragmentStage.module()),
 			vertexBuffers,
 			attribBindings,
 			createInfoUniforms,
 			0,
 			depthState,
-			PolygonMode.FILL,
+			wireframe ? PolygonMode.WIREFRAME : PolygonMode.FILL,
 			!fluid,
 			colorStates,
 			PrimitiveTopology.TRIANGLES,

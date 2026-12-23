@@ -384,6 +384,9 @@ public final class IrisLodPath implements ShaderPath {
          ? Math.max(16.0F, (Minecraft.getInstance().options.getEffectiveRenderDistance() - 1) * 16.0F)
          : 0.0F;
       IrisLodProgram program = fluid ? this.fluidProgram : this.solidProgram;
+      net.pryzma.shader.gl.ShaderRenderSystem.setPolygonMode(
+         PryzmaShaders.isWorldWireframeActive() ? org.lwjgl.opengl.GL33C.GL_LINE : org.lwjgl.opengl.GL33C.GL_FILL
+      );
       program.bind();
       program.fill(
          this.projection,
@@ -410,6 +413,7 @@ public final class IrisLodPath implements ShaderPath {
 
    @Override
    public void end(boolean fluid) {
+      net.pryzma.shader.gl.ShaderRenderSystem.setPolygonMode(org.lwjgl.opengl.GL33C.GL_FILL);
       IrisLodProgram program = fluid ? this.fluidProgram : this.solidProgram;
       program.unbind();
       PrGl._glBindVertexArray(0);

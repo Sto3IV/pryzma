@@ -779,6 +779,8 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 		);
 	}
 
+	private boolean lastWireframeActive;
+
 	@Override
 	public void beginLevelRendering() {
 		if (destroyed) {
@@ -829,6 +831,12 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 
 		for (VulkanStorageImage img : clearableCustomImages) {
 			img.clear();
+		}
+
+		boolean wfNow = PryzmaShaders.shouldActivateWireframe();
+		if (wfNow != this.lastWireframeActive) {
+			this.lastWireframeActive = wfNow;
+			renderTargets.requestFullClear();
 		}
 
 		Vector3d fog3 = CapturedRenderingState.INSTANCE.getFogColor();

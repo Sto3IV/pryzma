@@ -193,14 +193,34 @@ public class PryzmaShaders {
 				fallback = true;
 			}
 		} else if (wireframeKeybind.consumeClick()) {
-			if (shaderConfig.areDebugOptionsEnabled() && minecraft.player != null && !Minecraft.getInstance().isLocalServer()) {
+			if (minecraft.player != null && !Minecraft.getInstance().isLocalServer()) {
 				minecraft.player.sendSystemMessage(Component.literal("No cheating; wireframe only in singleplayer!"));
 			}
 		}
 	}
 
+	public static KeyMapping getWireframeKeybind() {
+		ensureKeybindsCreated();
+		return wireframeKeybind;
+	}
+
 	public static boolean shouldActivateWireframe() {
-		return shaderConfig.areDebugOptionsEnabled() && wireframeKeybind.isDown();
+		return wireframeKeybind != null
+			&& wireframeKeybind.isDown()
+			&& Minecraft.getInstance().isLocalServer()
+			&& com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo().features().wireframeFillMode();
+	}
+
+	private static boolean renderingVanillaHand;
+
+	public static void setRenderingVanillaHand(boolean active) {
+		renderingVanillaHand = active;
+	}
+
+	public static boolean isWorldWireframeActive() {
+		return (net.pryzma.shader.vertices.ImmediateState.isRenderingLevel || renderingVanillaHand)
+			&& !net.pryzma.shader.shadows.ShadowRenderingState.areShadowsCurrentlyBeingRendered()
+			&& shouldActivateWireframe();
 	}
 
 	public static void toggleShaders(Minecraft minecraft, boolean enabled) throws IOException {

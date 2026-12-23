@@ -584,20 +584,20 @@ public class ShaderRenderSystem {
 	}
 
 	public static void setPolygonMode(int mode) {
-		if (mode != polygonMode) {
-			polygonMode = mode;
-			GL43C.glPolygonMode(GL43C.GL_FRONT_AND_BACK, mode);
-		}
+		// GlRenderPipeline.apply() mutates GL33C.glPolygonMode directly behind our back in 26.4.1,
+		// and GL43C function pointers are null under strict GL 3.3 Core contexts on NVIDIA.
+		polygonMode = mode;
+		GL33C.glPolygonMode(GL33C.GL_FRONT_AND_BACK, mode);
 	}
 
 	public static void overridePolygonMode() {
 		backupPolygonMode = polygonMode;
-		setPolygonMode(GL43C.GL_FILL);
+		setPolygonMode(GL33C.GL_FILL);
 	}
 
 	public static void restorePolygonMode() {
 		setPolygonMode(backupPolygonMode);
-		backupPolygonMode = GL43C.GL_FILL;
+		backupPolygonMode = GL33C.GL_FILL;
 	}
 
 	public static void dispatchComputeIndirect(long offset) {

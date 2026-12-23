@@ -537,6 +537,10 @@ public final class VulkanRenderTargets implements AutoCloseable {
 		);
 	}
 
+	public void requestFullClear() {
+		this.fullClearRequired = true;
+	}
+
 	public void clearColorTargets(Vector4f fogColor) {
 		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
 		boolean full = this.fullClearRequired;
