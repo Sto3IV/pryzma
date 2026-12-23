@@ -14,6 +14,7 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.backend.opengl.GlSampler;
+import com.mojang.renderpearl.backend.vulkan.VulkanDevice;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -23,6 +24,7 @@ import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
+import net.minecraft.client.renderer.oit.OitStage;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.pryzma.PryzmaConfig;
@@ -36,6 +38,8 @@ import net.pryzma.shader.shadows.frustum.fallback.NonCullingFrustum;
 import net.pryzma.shader.uniforms.CapturedRenderingState;
 import net.pryzma.shader.uniforms.ShaderTimeUniforms;
 import net.pryzma.shader.vertices.ImmediateState;
+import net.pryzma.shader.vulkan.PrVk;
+import net.pryzma.shader.vulkan.VulkanTerrainSampler;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -90,10 +94,16 @@ public class MixinLevelRenderer {
 	private GpuSampler pryzma$terrainSampler;
 
 	@Unique
-	private GpuSampler pryzma$lastVanillaChunkSampler;
+	private int pryzma$lastMinFilter = -1;
 
 	@Unique
-	private int pryzma$lastMinFilter = -1;
+	private FilterMode pryzma$lastMagMode;
+
+	@Unique
+	private int pryzma$lastAniso = -1;
+
+	@Unique
+	private boolean pryzma$lastHasMips;
 
 	@Unique
 	private NonCullingFrustum overrideFrustum;
@@ -174,8 +184,8 @@ public class MixinLevelRenderer {
 	private void pryzma$beginTerrainSolidLayer(ChunkSectionsToRender instance, ChunkSectionLayerGroup group, RenderPass renderPass, GpuSampler sampler, GpuTextureView atlas, ChunkSectionsToRender.ImprovedFogTextures improvedFog, boolean renderWireframeTerrain, boolean hasWaterMask, Operation<Void> original) {
 		if (pipeline != null) {
 			pipeline.setPhase(group == ChunkSectionLayerGroup.TRANSLUCENT ? WorldRenderingPhase.TERRAIN_TRANSLUCENT : WorldRenderingPhase.TERRAIN_SOLID);
-			sampler = pryzma$getTerrainSampler(sampler);
 		}
+		sampler = pryzma$getTerrainSampler(sampler);
 		original.call(instance, group, renderPass, sampler, atlas, improvedFog, renderWireframeTerrain, hasWaterMask);
 		if (pipeline != null) {
 			pipeline.setPhase(WorldRenderingPhase.NONE);
@@ -186,38 +196,79 @@ public class MixinLevelRenderer {
 	private void pryzma$beginTerrainTranslucentLayer(ChunkSectionsToRender instance, ChunkSectionLayerGroup group, RenderPass renderPass, GpuSampler sampler, GpuTextureView atlas, ChunkSectionsToRender.ImprovedFogTextures improvedFog, boolean renderWireframeTerrain, boolean hasWaterMask, Operation<Void> original) {
 		if (pipeline != null) {
 			pipeline.setPhase(group == ChunkSectionLayerGroup.TRANSLUCENT ? WorldRenderingPhase.TERRAIN_TRANSLUCENT : WorldRenderingPhase.TERRAIN_SOLID);
-			sampler = pryzma$getTerrainSampler(sampler);
 		}
+		sampler = pryzma$getTerrainSampler(sampler);
 		original.call(instance, group, renderPass, sampler, atlas, improvedFog, renderWireframeTerrain, hasWaterMask);
 		if (pipeline != null) {
 			pipeline.setPhase(WorldRenderingPhase.NONE);
 		}
 	}
 
-	// Celian: Why does grass look smeared through Vaseline only when shaders are on?
-	// Ranni: Vanilla's chunkLayerSampler forces FilterMode.LINEAR. Swapping in a crisp NEAREST-mag sampler before RenderPearl touches GL.
+	@WrapOperation(method = "executeOit", require = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;renderLayers([Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;Lcom/mojang/renderpearl/api/textures/GpuSampler;Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;ZLnet/minecraft/client/renderer/oit/OitStage;Z)V"))
+	private void pryzma$beginTerrainOitLayer(ChunkSectionsToRender instance, ChunkSectionLayer[] layers, GpuSampler sampler, RenderPass renderPass, GpuTextureView atlas, GpuTextureView lightmap, ChunkSectionsToRender.ImprovedFogTextures improvedFog, boolean renderWireframeTerrain, OitStage oitStage, boolean hasWaterMask, Operation<Void> original) {
+		if (pipeline != null) {
+			pipeline.setPhase(WorldRenderingPhase.TERRAIN_TRANSLUCENT);
+		}
+		sampler = pryzma$getTerrainSampler(sampler);
+		original.call(instance, layers, sampler, renderPass, atlas, lightmap, improvedFog, renderWireframeTerrain, oitStage, hasWaterMask);
+		if (pipeline != null) {
+			pipeline.setPhase(WorldRenderingPhase.NONE);
+		}
+	}
+
+	// Do NOT touch magMode or try casting RenderSystem.getDevice() to VulkanDevice directly here.
+	// RenderPearl wraps the device in FrontendGpuDevice, and vanilla 26.4.1 terrain.fsh needs LINEAR mag
+	// for sampleRGSS while shaderpacks smear into Vaseline without NEAREST. Glad pixel-diffs caught both.
 	@Unique
 	private GpuSampler pryzma$getTerrainSampler(GpuSampler vanillaSampler) {
-		int wantedMinFilter = PrTextureFilter.minFilter();
-		if (pryzma$terrainSampler == null || pryzma$lastVanillaChunkSampler != vanillaSampler || pryzma$lastMinFilter != wantedMinFilter) {
+		Minecraft mc = Minecraft.getInstance();
+		net.minecraft.client.Options opts = mc != null ? mc.options : null;
+		boolean hasMips = opts != null && opts.mipmapLevels().get() > 0;
+		boolean shadersActive = PryzmaShaders.isPackInUseQuick();
+		FilterMode magMode = shadersActive ? FilterMode.NEAREST : FilterMode.LINEAR;
+		int wantedAniso = PrTextureFilter.effectiveAnisotropy(opts);
+		int wantedGlMinFilter = hasMips ? PrTextureFilter.minFilter() : GL11C.GL_NEAREST;
+
+		if (pryzma$terrainSampler == null
+			|| pryzma$lastMinFilter != wantedGlMinFilter
+			|| pryzma$lastMagMode != magMode
+			|| pryzma$lastAniso != wantedAniso
+			|| pryzma$lastHasMips != hasMips) {
 			if (pryzma$terrainSampler != null) {
 				pryzma$terrainSampler.close();
 			}
-			int maxAniso = vanillaSampler != null ? vanillaSampler.getMaxAnisotropy() : 1;
-			FilterMode minMode = PryzmaConfig.prMipmapType >= 2 ? FilterMode.LINEAR : FilterMode.NEAREST;
-			pryzma$terrainSampler = RenderSystem.getDevice().createSampler(
-				AddressMode.CLAMP_TO_EDGE,
-				AddressMode.CLAMP_TO_EDGE,
-				minMode,
-				FilterMode.NEAREST,
-				maxAniso,
-				OptionalDouble.empty()
-			);
-			if (pryzma$terrainSampler instanceof GlSampler glSampler) {
-				GL33C.glSamplerParameteri(glSampler.getId(), GL11C.GL_TEXTURE_MIN_FILTER, wantedMinFilter);
+			boolean withinMipLinear = hasMips && PryzmaConfig.prMipmapType >= 2;
+			boolean betweenMipLinear = hasMips && (PryzmaConfig.prMipmapType & 1) != 0;
+			FilterMode minMode = withinMipLinear ? FilterMode.LINEAR : FilterMode.NEAREST;
+
+			var device = RenderSystem.getDevice();
+			VulkanDevice vkDevice = PrVk.vkDevice();
+			if (vkDevice != null) {
+				pryzma$terrainSampler = new VulkanTerrainSampler(
+					vkDevice,
+					minMode,
+					magMode,
+					betweenMipLinear,
+					wantedAniso,
+					hasMips
+				);
+			} else {
+				pryzma$terrainSampler = device.createSampler(
+					AddressMode.CLAMP_TO_EDGE,
+					AddressMode.CLAMP_TO_EDGE,
+					minMode,
+					magMode,
+					wantedAniso,
+					hasMips ? OptionalDouble.empty() : OptionalDouble.of(0.0)
+				);
+				if (pryzma$terrainSampler instanceof GlSampler glSampler) {
+					GL33C.glSamplerParameteri(glSampler.getId(), GL11C.GL_TEXTURE_MIN_FILTER, wantedGlMinFilter);
+				}
 			}
-			pryzma$lastVanillaChunkSampler = vanillaSampler;
-			pryzma$lastMinFilter = wantedMinFilter;
+			pryzma$lastMinFilter = wantedGlMinFilter;
+			pryzma$lastMagMode = magMode;
+			pryzma$lastAniso = wantedAniso;
+			pryzma$lastHasMips = hasMips;
 		}
 		return pryzma$terrainSampler;
 	}
@@ -227,7 +278,9 @@ public class MixinLevelRenderer {
 		if (pryzma$terrainSampler != null) {
 			pryzma$terrainSampler.close();
 			pryzma$terrainSampler = null;
-			pryzma$lastVanillaChunkSampler = null;
+			pryzma$lastMinFilter = -1;
+			pryzma$lastMagMode = null;
+			pryzma$lastAniso = -1;
 		}
 	}
 

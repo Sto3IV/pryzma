@@ -81,9 +81,7 @@ public class PryzmaShaders {
 	private static PipelineManager pipelineManager;
 	private static ShaderConfig shaderConfig;
 	private static FileSystem zipFileSystem;
-	private static KeyMapping reloadKeybind;
 	private static KeyMapping toggleShadersKeybind;
-	private static KeyMapping shaderpackScreenKeybind;
 	private static KeyMapping wireframeKeybind;
 	// Flag variable used when reloading
 	// Used in favor of queueDefaultShaderPackOptionValues() for resetting as the
@@ -148,34 +146,35 @@ public class PryzmaShaders {
 		PryzmaShaders.getPipelineManager().preparePipeline(DimensionId.OVERWORLD);
 	}
 
+	/** Invoked by {@code F3 + R} in {@link net.pryzma.mixin.KeyboardHandlerMixin}. */
+	public static void reloadFromDebugHotkey(Minecraft minecraft) {
+		if (!net.pryzma.shader.vulkan.PrVk.isShadersBackendSupported()) {
+			if (minecraft.player != null) {
+				minecraft.player.sendSystemMessage(Component.literal("Pryzma Shaders require OpenGL or Vulkan.").withStyle(ChatFormatting.YELLOW));
+			}
+			return;
+		}
+		try {
+			reload();
+			if (minecraft.player != null) {
+				Component prefix = Component.translatable("debug.prefix").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD);
+				minecraft.player.sendSystemMessage(Component.empty().append(prefix).append(" ").append(Component.translatable("pryzma.shaders.reloaded")));
+			}
+		} catch (Exception e) {
+			logger.error("Error while reloading Shaders for PryzmaShaders!", e);
+			if (minecraft.player != null) {
+				minecraft.player.sendSystemMessage(Component.translatable("pryzma.shaders.reloaded.failure", Throwables.getRootCause(e).getMessage()).withStyle(ChatFormatting.RED));
+			}
+		}
+	}
+
 	public static void handleKeybinds(Minecraft minecraft) {
 		if (loadShaderPackWhenPossible) {
 			loadShaderPackWhenPossible = false;
 			PryzmaShaders.loadShaderpack();
 		}
 
-		if (reloadKeybind.consumeClick()) {
-			if (!net.pryzma.shader.vulkan.PrVk.isShadersBackendSupported()) {
-				if (minecraft.player != null) {
-					minecraft.player.sendSystemMessage(Component.literal("Pryzma Shaders require OpenGL or Vulkan.").withStyle(ChatFormatting.YELLOW));
-				}
-				return;
-			}
-			try {
-				reload();
-
-				if (minecraft.player != null) {
-					minecraft.player.sendSystemMessage(Component.translatable("pryzma.shaders.reloaded"));
-				}
-
-			} catch (Exception e) {
-				logger.error("Error while reloading Shaders for PryzmaShaders!", e);
-
-				if (minecraft.player != null) {
-					minecraft.player.sendSystemMessage(Component.translatable("pryzma.shaders.reloaded.failure", Throwables.getRootCause(e).getMessage()).withStyle(ChatFormatting.RED));
-				}
-			}
-		} else if (toggleShadersKeybind.consumeClick()) {
+		if (toggleShadersKeybind.consumeClick()) {
 			if (!net.pryzma.shader.vulkan.PrVk.isShadersBackendSupported()) {
 				if (minecraft.player != null) {
 					minecraft.player.sendSystemMessage(Component.literal("Pryzma Shaders require OpenGL or Vulkan.").withStyle(ChatFormatting.YELLOW));
@@ -193,14 +192,6 @@ public class PryzmaShaders {
 				setShadersDisabled();
 				fallback = true;
 			}
-		} else if (shaderpackScreenKeybind.consumeClick()) {
-			if (!net.pryzma.shader.vulkan.PrVk.isShadersBackendSupported()) {
-				if (minecraft.player != null) {
-					minecraft.player.sendSystemMessage(Component.literal("Pryzma Shaders require OpenGL or Vulkan.").withStyle(ChatFormatting.YELLOW));
-				}
-				return;
-			}
-			minecraft.gui.setScreen(new ShaderPackScreen(null));
 		} else if (wireframeKeybind.consumeClick()) {
 			if (shaderConfig.areDebugOptionsEnabled() && minecraft.player != null && !Minecraft.getInstance().isLocalServer()) {
 				minecraft.player.sendSystemMessage(Component.literal("No cheating; wireframe only in singleplayer!"));
@@ -796,10 +787,9 @@ public class PryzmaShaders {
 	public void onEarlyInitialize() {
 		SHADER_VERSION = ShaderPlatformHelpers.getInstance().getVersion();
 
+		// Reload shaders lives on F3+R now so standalone R never collides with JEI, and O is gone because nobody misses accidental shader popups.
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("pryzma", "keybinds"));
-		reloadKeybind = ShaderPlatformHelpers.getInstance().registerKeyBinding(new KeyMapping("pryzma.keybind.reload", InputConstants.Type.KEYBOARD, InputConstants.KEY_R, category));
 		toggleShadersKeybind = ShaderPlatformHelpers.getInstance().registerKeyBinding(new KeyMapping("pryzma.keybind.toggleShaders", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, category));
-		shaderpackScreenKeybind = ShaderPlatformHelpers.getInstance().registerKeyBinding(new KeyMapping("pryzma.keybind.shaderPackSelection", InputConstants.Type.KEYBOARD, InputConstants.KEY_O, category));
 		wireframeKeybind = ShaderPlatformHelpers.getInstance().registerKeyBinding(new KeyMapping("pryzma.keybind.wireframe", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
 
 		try {

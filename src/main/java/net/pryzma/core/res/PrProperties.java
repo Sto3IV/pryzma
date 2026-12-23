@@ -230,7 +230,7 @@ public final class PrProperties {
         return def;
     }
 
-    /** Hex colour ({@code rrggbb}); {@code def} when absent or malformed. */
+    /** Hex colour ({@code rrggbb} or {@code aarrggbb}) normalized to opaque 32-bit ARGB; {@code def} when absent or malformed. */
     public int getColor(String key, int def) {
         return parseColor(values.get(key), def);
     }
@@ -261,8 +261,18 @@ public final class PrProperties {
         if (s == null) {
             return def;
         }
+        String hex = s.trim();
+        if (hex.startsWith("#")) {
+            hex = hex.substring(1);
+        } else if (hex.startsWith("0x") || hex.startsWith("0X")) {
+            hex = hex.substring(2);
+        }
+        if (hex.isEmpty() || hex.length() > 8) {
+            return def;
+        }
         try {
-            return Integer.parseInt(s.trim(), 16) & 0xFFFFFF;
+            long parsed = Long.parseLong(hex, 16);
+            return parsed < 0 ? def : (0xFF000000 | ((int) parsed & 0xFFFFFF));
         } catch (NumberFormatException e) {
             return def;
         }

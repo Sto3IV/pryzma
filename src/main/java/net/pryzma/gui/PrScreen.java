@@ -133,7 +133,17 @@ public abstract class PrScreen extends Screen {
     }
 
     private int searchHeaderY() {
-        return 7;
+        return height < 252 ? 3 : 7;
+    }
+
+    private int titleY() {
+        return height < 252 ? 10 : 15;
+    }
+
+    private int gridTopY() {
+        // Keep Done comfortably off the window floor on 720p/480p (height == 240) instead of leaving a 1 px gap.
+        int classicTop = height / 6 - 12;
+        return Math.max(24, Math.min(classicTop, height - 218));
     }
 
     private void syncSearchHeaderVisibility() {
@@ -307,12 +317,13 @@ public abstract class PrScreen extends Screen {
     }
 
     int cellY(int i) {
-        return height / 6 + 21 * (i / 2) - 12;
+        return gridTopY() + 21 * (i / 2);
     }
 
     /** The y of the Done row. */
     int bottomY() {
-        return height / 6 + 168 + 11;
+        int classicGap = height < 252 ? 22 : 23;
+        return Math.min(gridTopY() + 168 + classicGap, Math.max(24, height - 26));
     }
 
     /** Places {@code entries} in the grid; {@code null} leaves its cell empty. */
@@ -491,7 +502,7 @@ public abstract class PrScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor g) {
         super.extractRenderState(g);
         if (!searchActive) {
-            g.centeredText(font, title, width / 2, 15, 0xFFFFFFFF);
+            g.centeredText(font, title, width / 2, titleY(), 0xFFFFFFFF);
         } else if (isShowingSearchResults()) {
             // Render match counter inside right side of EditBox when it won't overlap typed text
             if (searchBox != null) {

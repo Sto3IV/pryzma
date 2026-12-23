@@ -16,25 +16,25 @@ import net.pryzma.color.PryzmaColormaps;
 public abstract class BiomeMixin {
     @Inject(method = "getGrassColor", at = @At("HEAD"), cancellable = true)
     private void prGrassColor(double x, double z, CallbackInfoReturnable<Integer> cir) {
-        int color = PryzmaColormaps.grass((Biome) (Object) this, x, z);
-        if (color != -1) {
-            cir.setReturnValue(color);
+        int argb = PryzmaColormaps.grass((Biome) (Object) this, x, z);
+        if (argb != PryzmaColormaps.NO_COLOR) {
+            cir.setReturnValue(argb);
         }
     }
 
     @Inject(method = "getFoliageColor", at = @At("HEAD"), cancellable = true)
     private void prFoliageColor(CallbackInfoReturnable<Integer> cir) {
-        int color = PryzmaColormaps.foliage((Biome) (Object) this);
-        if (color != -1) {
-            cir.setReturnValue(color);
+        int argb = PryzmaColormaps.foliage((Biome) (Object) this);
+        if (argb != PryzmaColormaps.NO_COLOR) {
+            cir.setReturnValue(argb);
         }
     }
 
     @Inject(method = "getWaterColor", at = @At("HEAD"), cancellable = true)
     private void prWaterColor(CallbackInfoReturnable<Integer> cir) {
-        int color = PryzmaColormaps.biomeWater((Biome) (Object) this);
-        if (color != -1) {
-            cir.setReturnValue(color);
+        int argb = PryzmaColormaps.biomeWater((Biome) (Object) this);
+        if (argb != PryzmaColormaps.NO_COLOR) {
+            cir.setReturnValue(argb);
         }
     }
 }

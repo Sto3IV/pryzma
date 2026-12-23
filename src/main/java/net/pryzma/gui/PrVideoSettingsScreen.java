@@ -27,14 +27,13 @@ public final class PrVideoSettingsScreen extends PrScreen {
     private static final int RESTART_REQUIRED_COLOR = 0xFFDF5050;
     private static final Component RESTART_REQUIRED = Component.translatable("options.restartRequired");
 
-    private int mipmapsApplied;
     private AbstractWidget guiScale;
     /** Set while leaving for a page or the shader screen, which come back here. */
     private boolean toChild;
 
     public PrVideoSettingsScreen(Screen parent) {
         super(Component.translatable("options.videoTitle"), parent);
-        this.mipmapsApplied = Minecraft.getInstance().options.mipmapLevels().get();
+        net.pryzma.render.PrTextureFilter.captureAtlasState(Minecraft.getInstance());
     }
 
     /** Creates the Quality settings sub-screen directly (used by self-tests and deep links). */
@@ -52,8 +51,8 @@ public final class PrVideoSettingsScreen extends PrScreen {
         toChild = false;
         Options o = minecraft.options;
         List<AbstractWidget> cells = grid(
-                PrOptions.GRAPHICS, vanilla("options.renderDistance", o.renderDistance()),
-                vanilla("options.ao", o.ambientOcclusion()), vanilla("options.simulationDistance", o.simulationDistance()),
+                PrOptions.GRAPHICS, PrOptions.renderDistanceSlider(minecraft),
+                vanilla("options.ao", o.ambientOcclusion()), PrOptions.simulationDistanceSlider(minecraft),
                 PrOptions.AO_LEVEL, PrOptions.FRAMERATE_LIMIT,
                 vanilla("options.guiScale", o.guiScale()), null,
                 // Celian: Menu Background Blur has zero business hiding in the Items tab. Put it here next to Brightness.
@@ -202,11 +201,8 @@ public final class PrVideoSettingsScreen extends PrScreen {
     @Override
     public void removed() {
         super.removed();
-        int mipmaps = minecraft.options.mipmapLevels().get();
-        if (mipmaps != mipmapsApplied && !toChild) {
-            mipmapsApplied = mipmaps;
-            minecraft.updateMaxMipLevel(mipmaps);
-            minecraft.delayTextureReload();
+        if (!toChild) {
+            net.pryzma.render.PrTextureFilter.applyPendingAtlasReloadIfNeeded(minecraft);
         }
     }
 }

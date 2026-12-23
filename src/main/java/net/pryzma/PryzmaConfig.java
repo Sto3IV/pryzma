@@ -105,6 +105,7 @@ public final class PryzmaConfig {
     public static int prDynamicLights = 3;
     public static boolean prCustomEntityModels = true;
     public static boolean prCustomGuis = true;
+    public static boolean prClearWater = false;
     public static boolean prShowGlErrors = true;
     public static int prScreenshotSize = 1;
     public static int prChatBackground = 0;
@@ -355,6 +356,7 @@ public final class PryzmaConfig {
         prScreenshotSize = clampInt(v, "prScreenshotSize", prScreenshotSize, 1, 4);
         prCustomEntityModels = bool(v, "prCustomEntityModels", prCustomEntityModels);
         prCustomGuis = bool(v, "prCustomGuis", prCustomGuis);
+        prClearWater = bool(v, "prClearWater", prClearWater);
         prShowGlErrors = bool(v, "prShowGlErrors", prShowGlErrors);
         prFastMath = bool(v, "prFastMath", prFastMath);
         prFastRender = bool(v, "prFastRender", prFastRender);
@@ -489,6 +491,7 @@ public final class PryzmaConfig {
         m.put("prScreenshotSize", str(prScreenshotSize));
         m.put("prCustomEntityModels", str(prCustomEntityModels));
         m.put("prCustomGuis", str(prCustomGuis));
+        m.put("prClearWater", str(prClearWater));
         m.put("prShowGlErrors", str(prShowGlErrors));
         m.put("prFastMath", str(prFastMath));
         m.put("prFastRender", str(prFastRender));
@@ -545,6 +548,7 @@ public final class PryzmaConfig {
         prScreenshotSize = 1;
         prCustomEntityModels = true;
         prCustomGuis = true;
+        prClearWater = false;
         prShowGlErrors = true;
         prChatBackground = 0;
         prChatShadow = true;

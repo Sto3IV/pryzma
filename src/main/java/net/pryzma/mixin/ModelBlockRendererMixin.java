@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
+import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockQuadOutput;
 import net.minecraft.client.renderer.block.ModelBlockRenderer;
@@ -21,6 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 import net.pryzma.PryzmaConfig;
+import net.pryzma.color.PryzmaColormaps;
 import net.pryzma.render.PrBetterGrass;
 import net.pryzma.render.PrBetterSnow;
 import net.pryzma.render.PrNaturalTextures;
@@ -120,5 +122,26 @@ abstract class ModelBlockRendererMixin {
             quads = PrNaturalTextures.processQuads(PrBetterGrass.getCurrentState(), PrBetterGrass.getCurrentPos(), direction, quads);
         }
         return quads;
+    }
+
+    @WrapOperation(
+        method = "computeTintColor",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/color/block/BlockTintSource;colorInWorld(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;)I"
+        )
+    )
+    private int prCustomBlockTintColor(
+        BlockTintSource tintSource,
+        BlockState state,
+        BlockAndTintGetter level,
+        BlockPos pos,
+        Operation<Integer> original
+    ) {
+        int custom = PryzmaColormaps.blockColor(state, level, pos);
+        if (custom != PryzmaColormaps.NO_COLOR) {
+            return custom;
+        }
+        return original.call(tintSource, state, level, pos);
     }
 }

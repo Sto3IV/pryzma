@@ -15,9 +15,9 @@ import net.pryzma.color.PryzmaColormaps;
 public abstract class BiomeColorsMixin {
     @Inject(method = "getAverageWaterColor", at = @At("HEAD"), cancellable = true)
     private static void prWaterColor(BlockAndTintGetter level, BlockPos pos, CallbackInfoReturnable<Integer> cir) {
-        int color = PryzmaColormaps.waterColor(level, pos);
-        if (color != -1) {
-            cir.setReturnValue(color);
+        int argb = PryzmaColormaps.waterColor(level, pos);
+        if (argb != PryzmaColormaps.NO_COLOR) {
+            cir.setReturnValue(argb);
         }
     }
 }

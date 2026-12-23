@@ -4,7 +4,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.client.model.geom.builders.UVPair;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.Direction;
@@ -65,7 +67,7 @@ public final class PrQuads {
         if (quad == null) {
             MutableQuad mq = new MutableQuad();
             mq.setCubeFace(face, 0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F);
-            mq.setSprite(sprite, layer, null, null, null);
+            assignBlockSprite(mq, sprite, layer);
             mq.setTintIndex(tintIndex >= 0 ? tintIndex : -1);
             mq.bakeUvsFromPosition();
             quad = mq.toBakedQuad();
@@ -81,10 +83,19 @@ public final class PrQuads {
         }
         MutableQuad mq = new MutableQuad();
         mq.setCubeFace(face, 0.0F, 0.0F, 0.0F, 1.0F, yMax / 16.0F, 1.0F);
-        mq.setSprite(sprite, ChunkSectionLayer.SOLID, null, null, null);
+        assignBlockSprite(mq, sprite, ChunkSectionLayer.SOLID);
         mq.setTintIndex(tintIndex >= 0 ? tintIndex : -1);
         mq.bakeUvsFromPosition();
         return mq.toBakedQuad();
+    }
+
+    private static void assignBlockSprite(MutableQuad mq, TextureAtlasSprite sprite, ChunkSectionLayer layer) {
+        // NeoForge 26.4.1 rejects null item render types inside MutableQuad.toBakedQuad(), crashing CTM overlay packs on dirt.
+        boolean translucent = layer.translucent();
+        RenderType itemRt = translucent ? Sheets.translucentBlockItemSheet() : Sheets.cutoutBlockItemSheet();
+        RenderType glintRt = translucent ? Sheets.translucentBlockItemGlintSheet() : Sheets.cutoutBlockItemGlintSheet();
+        RenderType glintSpecRt = translucent ? Sheets.translucentBlockItemGlintSpecialSheet() : Sheets.cutoutBlockItemGlintSpecialSheet();
+        mq.setSprite(sprite, layer, itemRt, glintRt, glintSpecRt);
     }
 
     /** {@code quad} with {@code rgb} multiplied into its vertex colours and no tint index. */

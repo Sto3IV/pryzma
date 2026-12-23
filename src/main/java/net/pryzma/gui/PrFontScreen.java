@@ -66,10 +66,12 @@ public final class PrFontScreen extends FontOptionsScreen {
     private static final int LOCK_BANNER_BORDER = 0xAA58738E;
 
     // Sto3IV caught that the tiny light strip behind §0 looked like a stray band-aid.
-    // Turning the old dummy preview button into a real backdrop cycler fixed two eyesores at once.
+    // Turning the old dummy preview button into a real backdrop cycler fixed two eyesores at once,
+    // and pulling a real nine-slice GUI surface from the active resource pack means pack users see their actual HUD palette.
     private enum PreviewBackdrop {
+        RESOURCE_PACK("pack", 0, 0, 0, COLOR_AMBER, 0xFFE8EEF5, COLOR_MUTED, 0x337CCEF0, true, false),
         DARK("dark", 0xCC121720, 0xFF4A5B6E, 0x887CCEF0, COLOR_AMBER, 0xFFE8EEF5, COLOR_MUTED, 0x337CCEF0, true, false),
-        CLASSIC("classic", 0xFFC6C6C6, 0xFF555555, 0xFFFFFFFF, 0xFF7A4400, 0xFF1F1F1F, 0xFF4A4A4A, 0x55555555, false, true),
+        VANILLA("vanilla", 0xFFC6C6C6, 0xFF555555, 0xFFFFFFFF, 0xFF7A4400, 0xFF1F1F1F, 0xFF4A4A4A, 0x55555555, false, true),
         LIGHT("light", 0xFFF4ECDA, 0xFF9E8E72, 0xFFFFFBF0, 0xFF7A4400, 0xFF1E1B16, 0xFF5A5246, 0x558B7B60, false, true);
 
         final String key;
@@ -104,7 +106,6 @@ public final class PrFontScreen extends FontOptionsScreen {
     }
 
     private static final int ROW_HEIGHT = 15;
-    private static final long DOUBLE_CLICK_MS = 350L;
 
     private final Screen parent;
     private final PrTooltips tooltips = new PrTooltips(this);
@@ -119,8 +120,8 @@ public final class PrFontScreen extends FontOptionsScreen {
     private AbstractWidget forceUnicodeBtn;
     private AbstractWidget japaneseGlyphsBtn;
     private PrButton resetBtn;
-    private PrButton applyBtn;
-    private PreviewBackdrop previewBackdrop = PreviewBackdrop.DARK;
+    private PrPackGuiBackdrop packBackdrop;
+    private PreviewBackdrop previewBackdrop = null;
     private boolean lastForceUnicode;
     private String lastScreenLang = "";
 
@@ -128,8 +129,6 @@ public final class PrFontScreen extends FontOptionsScreen {
     private int scrollPx = 0;
     private int maxScrollPx = 0;
     private boolean draggingScrollbar = false;
-    private int lastClickIndex = -1;
-    private long lastClickTime = 0L;
 
     // Layout bounds computed in init()
     private int listX, listY, listW, listH;
@@ -153,11 +152,29 @@ public final class PrFontScreen extends FontOptionsScreen {
         this.parent = parent;
     }
 
+    private int footerButtonY() {
+        if (height <= 204) {
+            return height - 24;
+        }
+        return height >= 250 ? height - 29 : height - 27;
+    }
+
+    private int footerVeilTopY() {
+        return footerButtonY() - (height <= 204 ? 3 : 5);
+    }
+
     @Override
     protected void init() {
-        boolean tinyH = height <= 195;
+        ensurePackBackdropLoaded();
+        if (previewBackdrop == null) {
+            previewBackdrop = (packBackdrop != null && packBackdrop.isCustomPack())
+                    ? PreviewBackdrop.RESOURCE_PACK
+                    : PreviewBackdrop.DARK;
+        }
+
+        boolean tinyH = height <= 204;
         int top = tinyH ? 28 : 34;
-        int bottom = height - (tinyH ? 26 : 30);
+        int bottom = footerVeilTopY() - 2;
         int margin = width <= 340 ? 6 : 10;
         int totalW = Math.min(Math.max(200, width - margin * 2), 520);
         int startX = (width - totalW) / 2;
@@ -198,17 +215,16 @@ public final class PrFontScreen extends FontOptionsScreen {
         // Live button widget: renders its own label in the previewed font while cycling the GUI preview backdrop.
         previewBgBtn = addRenderableWidget(new PreviewBackdropButton(prevX, prevY, prevW));
 
-        int btnW = Math.min(98, (totalW - 12) / 3);
-        int rowW = btnW * 3 + 12;
+        int footerGap = narrow ? 6 : 10;
+        int btnW = Math.min(150, (totalW - footerGap) / 2);
+        int rowW = btnW * 2 + footerGap;
         int btnX = (width - rowW) / 2;
-        int btnY = height - (tinyH ? 22 : 25);
+        int btnY = footerButtonY();
 
         resetBtn = addRenderableWidget(new PrButton(241, btnX, btnY, btnW,
                 Component.translatable("pr.options.fonts.reset"), b -> resetToDefault()));
         resetBtn.setTooltipKey("pr.options.fonts.reset");
-        applyBtn = addRenderableWidget(new PrButton(242, btnX + btnW + 6, btnY, btnW,
-                Component.translatable("pr.options.fonts.apply"), b -> applySelected()));
-        addRenderableWidget(new PrButton(200, btnX + (btnW + 6) * 2, btnY, btnW,
+        addRenderableWidget(new PrButton(200, btnX + btnW + footerGap, btnY, btnW,
                 CommonComponents.GUI_DONE, b -> onClose()));
 
         lastForceUnicode = isForceUnicodeLocked();
@@ -293,13 +309,19 @@ public final class PrFontScreen extends FontOptionsScreen {
         return (selectedIndex >= 0 && selectedIndex < filteredFonts.size()) ? filteredFonts.get(selectedIndex) : null;
     }
 
-    private void selectIndex(int idx) {
+    private void selectAndApplyIndex(int idx) {
         if (idx < 0 || idx >= filteredFonts.size()) {
             return;
         }
         selectedIndex = idx;
         ensureVisible(idx);
-        rebuildPreviewFont(filteredFonts.get(idx));
+        PrSystemFont chosen = filteredFonts.get(idx);
+        rebuildPreviewFont(chosen);
+        if (!isSystemSelectionLocked() && !chosen.family().equalsIgnoreCase(PryzmaConfig.prSystemFont)) {
+            PryzmaConfig.prSystemFont = chosen.family();
+            PryzmaConfig.save();
+            PrFontUtils.reloadFonts();
+        }
         updateActionButtons();
     }
 
@@ -358,20 +380,10 @@ public final class PrFontScreen extends FontOptionsScreen {
         rebuildWidgets();
     }
 
-    private void applySelected() {
-        if (isSystemSelectionLocked()) {
-            return;
+    private void ensurePackBackdropLoaded() {
+        if (packBackdrop == null && minecraft != null) {
+            packBackdrop = PrPackGuiBackdrop.load(minecraft.getResourceManager());
         }
-        PrSystemFont chosen = getSelectedFont();
-        if (chosen == null) {
-            return;
-        }
-        if (!chosen.family().equalsIgnoreCase(PryzmaConfig.prSystemFont)) {
-            PryzmaConfig.prSystemFont = chosen.family();
-            PryzmaConfig.save();
-            PrFontUtils.reloadFonts();
-        }
-        updateActionButtons();
     }
 
     private void resetToDefault() {
@@ -428,11 +440,6 @@ public final class PrFontScreen extends FontOptionsScreen {
                     || PryzmaConfig.prCustomFonts
                     || unicodeLocked;
         }
-        if (applyBtn != null) {
-            PrSystemFont chosen = getSelectedFont();
-            applyBtn.active = !locked && chosen != null && !chosen.family().equalsIgnoreCase(PryzmaConfig.prSystemFont);
-            applyBtn.setTooltipKey(unicodeLocked ? "pr.options.fonts.lockedUnicode" : (locked ? "pr.options.fonts.locked" : null));
-        }
     }
 
     /** Programmatic helper for dev self-test automation. */
@@ -446,12 +453,24 @@ public final class PrFontScreen extends FontOptionsScreen {
         String needle = familyPrefix.toLowerCase(Locale.ROOT);
         for (int i = 0; i < filteredFonts.size(); i++) {
             if (filteredFonts.get(i).family().toLowerCase(Locale.ROOT).startsWith(needle)) {
-                selectIndex(i);
-                applySelected();
+                selectAndApplyIndex(i);
                 return true;
             }
         }
         return false;
+    }
+
+    /** Programmatic helper for dev self-test automation. */
+    public void selectBackdropFromTest(String key) {
+        for (PreviewBackdrop bd : PreviewBackdrop.values()) {
+            if (bd.key.equalsIgnoreCase(key)) {
+                previewBackdrop = bd;
+                if (previewBgBtn != null) {
+                    previewBgBtn.setMessage(previewBackdropButtonText());
+                }
+                return;
+            }
+        }
     }
 
     /** Programmatic helper for dev self-test automation. */
@@ -559,11 +578,13 @@ public final class PrFontScreen extends FontOptionsScreen {
         super.removed();
         PryzmaConfig.save();
         closePreviewResources();
+        packBackdrop = null;
     }
 
     @Override
     public void onClose() {
         closePreviewResources();
+        packBackdrop = null;
         minecraft.gui.setScreen(parent);
     }
 
@@ -592,14 +613,7 @@ public final class PrFontScreen extends FontOptionsScreen {
             }
             int row = ((int) my - listY + scrollPx) / ROW_HEIGHT;
             if (row >= 0 && row < filteredFonts.size()) {
-                long now = System.currentTimeMillis();
-                boolean isDouble = doubleClick || (row == lastClickIndex && (now - lastClickTime) <= DOUBLE_CLICK_MS);
-                lastClickIndex = row;
-                lastClickTime = now;
-                selectIndex(row);
-                if (isDouble) {
-                    applySelected();
-                }
+                selectAndApplyIndex(row);
                 return true;
             }
         }
@@ -634,15 +648,11 @@ public final class PrFontScreen extends FontOptionsScreen {
         }
         if (!isSystemSelectionLocked()) {
             if (event.key() == InputConstants.KEY_DOWN && !filteredFonts.isEmpty()) {
-                selectIndex(Math.min(filteredFonts.size() - 1, Math.max(0, selectedIndex + 1)));
+                selectAndApplyIndex(Math.min(filteredFonts.size() - 1, Math.max(0, selectedIndex + 1)));
                 return true;
             }
             if (event.key() == InputConstants.KEY_UP && !filteredFonts.isEmpty()) {
-                selectIndex(Math.max(0, selectedIndex <= 0 ? 0 : selectedIndex - 1));
-                return true;
-            }
-            if (event.isConfirmation() && getSelectedFont() != null && !filterBox.isFocused()) {
-                applySelected();
+                selectAndApplyIndex(Math.max(0, selectedIndex <= 0 ? 0 : selectedIndex - 1));
                 return true;
             }
         }
@@ -654,9 +664,9 @@ public final class PrFontScreen extends FontOptionsScreen {
         syncForceUnicodeChange();
         syncPreviewFontState();
         layoutPreviewMetrics();
-        boolean tinyH = height <= 195;
+        boolean tinyH = height <= 204;
         g.fill(0, 0, width, tinyH ? 25 : 30, STRIP_VEIL);
-        g.fill(0, height - (tinyH ? 24 : 28), width, height, STRIP_VEIL);
+        g.fill(0, footerVeilTopY(), width, height, STRIP_VEIL);
         super.extractRenderState(g);
 
         // Header title & active font status
@@ -686,8 +696,7 @@ public final class PrFontScreen extends FontOptionsScreen {
         } else if (isHoveredWidget(resetBtn, mx, my)) {
             key = "pr.options.fonts.reset";
         } else if (isSystemSelectionLocked()
-                && (isHoveredWidget(applyBtn, mx, my)
-                        || isHoveredWidget(filterBox, mx, my)
+                && (isHoveredWidget(filterBox, mx, my)
                         || (mx >= listX && mx < listX + listW && my >= listY && my < listY + listH))) {
             key = unicodeLocked ? "pr.options.fonts.lockedUnicode" : "pr.options.fonts.locked";
         }
@@ -859,8 +868,9 @@ public final class PrFontScreen extends FontOptionsScreen {
     }
 
     private Component previewBackdropButtonText() {
+        PreviewBackdrop active = previewBackdrop != null ? previewBackdrop : PreviewBackdrop.DARK;
         return Component.translatable("pr.options.fonts.preview.bg",
-                Component.translatable("pr.options.fonts.preview.bg." + previewBackdrop.key));
+                Component.translatable("pr.options.fonts.preview.bg." + active.key));
     }
 
     private final class PreviewBackdropButton extends Button {
@@ -963,30 +973,60 @@ public final class PrFontScreen extends FontOptionsScreen {
         if (panelH < 15) {
             return;
         }
-        PreviewBackdrop bd = previewBackdrop;
-        g.fill(prevX, y, prevX + prevW, y + panelH, bd.bg);
-        drawBorder(g, prevX, y, prevW, panelH, bd.border);
-        g.fill(prevX + 1, y + 1, prevX + prevW - 1, y + 2, bd.topAccent);
+        PreviewBackdrop bd = previewBackdrop != null ? previewBackdrop : PreviewBackdrop.DARK;
+        int titleCol = bd.titleColor;
+        int bodyCol = bd.bodyColor;
+        int digitsCol = bd.digitsColor;
+        int dividerCol = bd.dividerColor;
+        boolean shadow = bd.textShadow;
+        boolean darkFmt = bd.darkFormats;
 
-        int innerPad = prevW < 190 ? 5 : 7;
+        if (bd == PreviewBackdrop.RESOURCE_PACK) {
+            ensurePackBackdropLoaded();
+            if (packBackdrop != null) {
+                packBackdrop.render(g, prevX, y, prevW, panelH);
+                titleCol = packBackdrop.titleColor();
+                bodyCol = packBackdrop.bodyColor();
+                digitsCol = packBackdrop.digitsColor();
+                dividerCol = packBackdrop.dividerColor();
+                shadow = packBackdrop.textShadow();
+                darkFmt = packBackdrop.darkFormats();
+            } else {
+                g.fill(prevX, y, prevX + prevW, y + panelH, PreviewBackdrop.VANILLA.bg);
+                drawBorder(g, prevX, y, prevW, panelH, PreviewBackdrop.VANILLA.border);
+            }
+        } else {
+            g.fill(prevX, y, prevX + prevW, y + panelH, bd.bg);
+            drawBorder(g, prevX, y, prevW, panelH, bd.border);
+            g.fill(prevX + 1, y + 1, prevX + prevW - 1, y + 2, bd.topAccent);
+        }
+
+        int basePad = prevW < 190 ? 5 : 7;
+        int packInset = (bd == PreviewBackdrop.RESOURCE_PACK && packBackdrop != null)
+                ? (prevW < 140 ? Math.min(2, packBackdrop.contentInsetX()) : packBackdrop.contentInsetX())
+                : 0;
+        int innerPad = basePad + packInset;
         int innerX = prevX + innerPad;
         int innerW = Math.max(16, prevW - innerPad * 2);
         boolean tightCard = panelH <= 66;
-        int ty = y + (tightCard ? 4 : 5);
+        int packInsetY = (!tightCard && bd == PreviewBackdrop.RESOURCE_PACK && packBackdrop != null)
+                ? packBackdrop.contentInsetY()
+                : 0;
+        int ty = y + (tightCard ? 4 : 5) + packInsetY;
         int panelBottom = y + panelH - 2;
 
         g.enableScissor(prevX + 1, y + 1, prevX + prevW - 1, y + panelH - 1);
-        g.text(sampleFont, trimToWidth(sampleFont, previewName, innerW), innerX, ty, bd.titleColor, bd.textShadow);
+        g.text(sampleFont, trimToWidth(sampleFont, previewName, innerW), innerX, ty, titleCol, shadow);
         ty += tightCard ? 9 : 10;
 
         // When vertical height is very tight, prioritize the §-color/format showcase over the descriptive line.
         boolean showBody = panelH >= 52;
         if (showBody && ty + 8 <= panelBottom) {
-            g.text(sampleFont, trimToWidth(sampleFont, previewGuiBody(), innerW), innerX, ty, bd.bodyColor, bd.textShadow);
+            g.text(sampleFont, trimToWidth(sampleFont, previewGuiBody(), innerW), innerX, ty, bodyCol, shadow);
             ty += tightCard ? 9 : 10;
         }
         if (panelH >= 40 && ty + 8 <= panelBottom) {
-            g.text(sampleFont, trimToWidth(sampleFont, "0123456789  +-*/  !?.,:;  ()[]", innerW), innerX, ty, bd.digitsColor, bd.textShadow);
+            g.text(sampleFont, trimToWidth(sampleFont, "0123456789  +-*/  !?.,:;  ()[]", innerW), innerX, ty, digitsCol, shadow);
             ty += tightCard ? 10 : 11;
         }
 
@@ -1001,7 +1041,7 @@ public final class PrFontScreen extends FontOptionsScreen {
         }
         int neededForCodes = splitColors ? 20 : 15;
         if (ty + neededForCodes <= panelBottom) {
-            g.fill(innerX, ty, innerX + innerW, ty + 1, bd.dividerColor);
+            g.fill(innerX, ty, innerX + innerW, ty + 1, dividerCol);
             ty += tightCard ? 2 : 4;
             if (!splitColors) {
                 g.text(sampleFont, colorsFull, innerX, ty, 0xFFFFFFFF, true);
@@ -1015,11 +1055,11 @@ public final class PrFontScreen extends FontOptionsScreen {
                 }
             }
             if (ty + 8 <= panelBottom) {
-                FormattedCharSequence fmtLine = buildMinecraftFormatsLine("  ", bd.darkFormats);
+                FormattedCharSequence fmtLine = buildMinecraftFormatsLine("  ", darkFmt);
                 if (sampleFont.width(fmtLine) > innerW) {
-                    fmtLine = buildMinecraftFormatsLine(" ", bd.darkFormats);
+                    fmtLine = buildMinecraftFormatsLine(" ", darkFmt);
                 }
-                g.text(sampleFont, fmtLine, innerX, ty, 0xFFFFFFFF, !bd.darkFormats);
+                g.text(sampleFont, fmtLine, innerX, ty, 0xFFFFFFFF, !darkFmt);
             }
         }
         g.disableScissor();

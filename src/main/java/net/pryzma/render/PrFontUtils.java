@@ -26,6 +26,10 @@ import net.pryzma.mixin.MinecraftAccessor;
  * resource pack font filtering when custom fonts are disabled, and live font reloading.
  */
 public final class PrFontUtils {
+    private static final Object RELOAD_LOCK = new Object();
+    private static boolean reloadInFlight = false;
+    private static boolean reloadPending = false;
+
     private PrFontUtils() {}
 
     /** Returns true when vanilla Force Unicode Font is active (overrides both OS and resource-pack fonts). */
@@ -164,12 +168,14 @@ public final class PrFontUtils {
             || "mod_resources".equals(packId)
             || "programmer_art".equals(packId)
             || "high_contrast".equals(packId)
+            || packId.startsWith("mod/")
             || packId.startsWith("mod:");
     }
 
     /**
      * Asynchronously triggers a dynamic reload of the Minecraft FontManager without
      * reloading the entire texture manager or triggering an expensive texture atlas rebuild.
+     * Coalesces rapid sequential selections so fast arrow-key scrolling never finishes out of order.
      */
     public static void reloadFonts() {
         Minecraft mc = Minecraft.getInstance();
@@ -185,8 +191,39 @@ public final class PrFontUtils {
             return;
         }
 
+        synchronized (RELOAD_LOCK) {
+            if (reloadInFlight) {
+                reloadPending = true;
+                return;
+            }
+            reloadInFlight = true;
+        }
+
         PreparableReloadListener.PreparationBarrier barrier = CompletableFuture::completedFuture;
         Executor background = Util.backgroundExecutor();
-        fontManager.reload(new PreparableReloadListener.SharedState(resourceManager), background, barrier, mc);
+        try {
+            fontManager.reload(new PreparableReloadListener.SharedState(resourceManager), background, barrier, mc)
+                    .whenComplete((v, err) -> finishReload(mc));
+        } catch (RuntimeException t) {
+            finishReload(mc);
+            throw t;
+        }
+    }
+
+    private static void finishReload(Minecraft mc) {
+        boolean runAgain;
+        synchronized (RELOAD_LOCK) {
+            if (reloadPending) {
+                reloadPending = false;
+                reloadInFlight = false;
+                runAgain = true;
+            } else {
+                reloadInFlight = false;
+                runAgain = false;
+            }
+        }
+        if (runAgain && mc != null) {
+            mc.execute(PrFontUtils::reloadFonts);
+        }
     }
 }

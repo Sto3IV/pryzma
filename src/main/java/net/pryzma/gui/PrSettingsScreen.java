@@ -55,12 +55,12 @@ final class PrSettingsScreen extends PrScreen {
             case DETAILS -> {
                 grid(PrOptions.CLOUDS, PrOptions.CLOUD_HEIGHT,
                         PrOptions.TREES, PrOptions.RAIN,
-                        PrOptions.SKY, PrOptions.STARS,
-                        PrOptions.SUN_MOON, PrOptions.SHOW_CAPES,
+                        split(PrOptions.SKY, PrOptions.STARS), PrOptions.SHOW_CAPES,
                         PrOptions.FOG_FANCY, PrOptions.FOG_START,
-                        vanilla("options.viewBobbing", o.bobView()), PrOptions.HELD_ITEM_TOOLTIPS,
-                        PrOptions.VIGNETTE, PrOptions.SWAMP_COLORS,
-                        PrOptions.DETAIL_DISTANCE, PrOptions.ALTERNATE_BLOCKS,
+                        PrOptions.SUN_MOON, PrOptions.HELD_ITEM_TOOLTIPS,
+                        vanilla("options.viewBobbing", o.bobView()), PrOptions.SWAMP_COLORS,
+                        PrOptions.VIGNETTE, PrOptions.ALTERNATE_BLOCKS,
+                        PrOptions.DETAIL_DISTANCE, PrOptions.NATURAL_TEXTURES,
                         vanilla("options.entityDistanceScaling", o.entityDistanceScaling()),
                         vanilla("options.biomeBlendRadius", o.biomeBlendRadius()));
                 done(centeredDoneX, centeredDoneW);
@@ -75,21 +75,20 @@ final class PrSettingsScreen extends PrScreen {
                 onOptionsChanged();
             }
             case QUALITY -> {
+                net.pryzma.render.PrTextureFilter.captureAtlasState(minecraft);
                 grid(split(PrOptions.MIPMAP_LEVELS, PrOptions.MIPMAP_TYPE),
                         vanilla("options.textureFiltering", o.textureFiltering()),
                         PrOptions.AF_LEVEL, PrOptions.DYNAMIC_FOV,
-                        PrOptions.EMISSIVE_TEXTURES, PrOptions.RANDOM_ENTITIES,
+                        PrOptions.CLEAR_WATER, PrOptions.RANDOM_ENTITIES,
                         PrOptions.BETTER_GRASS, PrOptions.BETTER_SNOW,
                         vanilla("options.improvedTransparency", o.improvedTransparency()),
                         PrOptions.CUSTOM_COLORS,
-                        PrOptions.CONNECTED_TEXTURES, PrOptions.NATURAL_TEXTURES,
+                        PrOptions.CONNECTED_TEXTURES, PrOptions.EMISSIVE_TEXTURES,
                         PrOptions.CUSTOM_SKY, PrOptions.CUSTOM_ITEMS,
                         PrOptions.CUSTOM_ENTITY_MODELS, PrOptions.CUSTOM_GUIS,
                         vanilla("options.screenEffectScale", o.screenEffectScale()),
                         vanilla("options.fovEffectScale", o.fovEffectScale()));
-                addOption(action(226, "pr.options.fonts", () -> openChildScreen(new PrFontScreen(this))),
-                        gridLeft(), bottomY(), colWidth());
-                done(gridRight(), colWidth());
+                done(centeredDoneX, centeredDoneW);
                 onOptionsChanged();
             }
             case ANIMATIONS -> {
@@ -218,6 +217,14 @@ final class PrSettingsScreen extends PrScreen {
         super.extractRenderState(g);
         if (page == Page.OTHER && minecraft.options.isRestartRequiredToApplyVideoSettings()) {
             g.centeredText(font, RESTART_REQUIRED, width / 2, bottomY() - 14, RESTART_REQUIRED_COLOR);
+        }
+    }
+
+    @Override
+    public void removed() {
+        super.removed();
+        if (!(parent instanceof PrScreen)) {
+            net.pryzma.render.PrTextureFilter.applyPendingAtlasReloadIfNeeded(minecraft);
         }
     }
 

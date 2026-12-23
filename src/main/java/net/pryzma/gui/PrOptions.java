@@ -92,6 +92,42 @@ public final class PrOptions {
             dir -> PryzmaConfig.prDynamicLights = nextValue(PryzmaConfig.prDynamicLights, PryzmaConfig.DYNAMIC_LIGHTS_VALUES));
 
     /**
+     * Compact-label slider backed directly by vanilla's Render Distance {@link OptionInstance}.
+     * Keeps full {@code options.renderDistance} tooltip &amp; search semantics while fitting 150 px buttons cleanly.
+     */
+    public static PrOption.Slider renderDistanceSlider(Minecraft mc) {
+        return vanillaChunkSlider("options.renderDistance", "pr.options.renderShort",
+                mc.options.renderDistance(), 2, 32);
+    }
+
+    /**
+     * Compact-label slider backed directly by vanilla's Simulation Distance {@link OptionInstance}.
+     * Keeps full {@code options.simulationDistance} tooltip &amp; search semantics while fitting 150 px buttons cleanly.
+     */
+    public static PrOption.Slider simulationDistanceSlider(Minecraft mc) {
+        return vanillaChunkSlider("options.simulationDistance", "pr.options.simulationShort",
+                mc.options.simulationDistance(), 5, 32);
+    }
+
+    private static PrOption.Slider vanillaChunkSlider(String tooltipKey, String shortCaptionKey,
+            net.minecraft.client.OptionInstance<Integer> backing, int fallbackMin, int fallbackMax) {
+        int min = fallbackMin;
+        int max = fallbackMax;
+        if (backing.values() instanceof net.minecraft.client.OptionInstance.IntRangeBase range) {
+            min = range.minInclusive();
+            max = range.maxInclusive();
+        }
+        final int lo = min;
+        final int span = Math.max(1, max - min);
+        return new PrOption.Slider(tooltipKey, span, true,
+                () -> backing.get(),
+                v -> backing.set(Math.clamp((int) Math.round(v), lo, lo + span)),
+                p -> (double) (lo + Math.round(p * span)),
+                v -> Math.clamp((v - lo) / span, 0.0, 1.0),
+                v -> Component.literal(I18n.get(shortCaptionKey) + ": " + I18n.get("options.chunks", (int) Math.round(v))));
+    }
+
+    /**
      * Max Framerate as Pryzma 1.x showed it: the lowest position is VSync. Positions follow
      * vanilla's 10 fps steps, the grid its framerate option can store.
      */
@@ -222,7 +258,7 @@ public final class PrOptions {
     public static final PrOption.Cycle FOG_START = cycle("pr.options.FOG_START",
             () -> Float.toString(PryzmaConfig.prFogStart),
             dir -> {
-                if (net.pryzma.farlands.DistantHorizonsBridge.isDhActive()) {
+                if (net.pryzma.farlands.DistantHorizonsBridge.isDhActive() || PryzmaConfig.isFogOff()) {
                     return;
                 }
                 PryzmaConfig.prFogStart += 0.2F;
@@ -278,6 +314,7 @@ public final class PrOptions {
                     return;
                 }
                 PryzmaConfig.prMipmapType = PryzmaConfig.prMipmapType + dir & 3;
+                net.pryzma.render.PrTextureFilter.resetTerrainSampler();
             });
     public static final PrOption.Slider AF_LEVEL = steppedSlider("pr.options.AF_LEVEL", AF_VALUES,
             () -> {
@@ -302,14 +339,16 @@ public final class PrOptions {
         if (mc != null && mc.options != null) {
             if (PryzmaConfig.prAfLevel > 1) {
                 mc.options.textureFiltering().set(TextureFilteringMethod.ANISOTROPIC);
-                int bit = Integer.numberOfTrailingZeros(PryzmaConfig.prAfLevel);
-                mc.options.maxAnisotropyBit().set(bit);
+                // Vanilla maxAnisotropyBit validates IntRange(1, 3) (2x..8x); 16x (bit 4) is kept in
+                // PryzmaConfig.prAfLevel and fed directly to Stitcher + terrain samplers by PrTextureFilter.
+                int vanillaBit = Math.clamp(Integer.numberOfTrailingZeros(PryzmaConfig.prAfLevel), 1, 3);
+                mc.options.maxAnisotropyBit().set(vanillaBit);
             } else {
                 if (mc.options.textureFiltering().get() == TextureFilteringMethod.ANISOTROPIC) {
                     mc.options.textureFiltering().set(TextureFilteringMethod.NONE);
                 }
-                mc.options.maxAnisotropyBit().set(0);
             }
+            net.pryzma.render.PrTextureFilter.resetTerrainSampler();
         }
     }
     public static final PrOption.Cycle EMISSIVE_TEXTURES = bool("pr.options.EMISSIVE_TEXTURES",
@@ -382,7 +421,15 @@ public final class PrOptions {
                 reloadTextures();
             });
     public static final PrOption.Cycle CUSTOM_GUIS = bool("pr.options.CUSTOM_GUIS",
-            () -> PryzmaConfig.prCustomGuis, v -> PryzmaConfig.prCustomGuis = v);
+            () -> PryzmaConfig.prCustomGuis, v -> {
+                PryzmaConfig.prCustomGuis = v;
+                reloadTextures();
+            });
+    public static final PrOption.Cycle CLEAR_WATER = bool("pr.options.CLEAR_WATER",
+            () -> PryzmaConfig.prClearWater, v -> {
+                PryzmaConfig.prClearWater = v;
+                allChanged();
+            });
 
     // ------------------------------------------------------------------ animations
 

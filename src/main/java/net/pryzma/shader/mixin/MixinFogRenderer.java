@@ -44,10 +44,8 @@ public class MixinFogRenderer {
 					fogData.environmentalStart = 1000000.0F;
 					fogData.environmentalEnd = 1000001.0F;
 				} else if (PryzmaConfig.isFogFast()) {
-					fogData.renderDistanceStart = far * 0.25F;
+					fogData.renderDistanceStart = far * PryzmaConfig.prFogStart;
 					fogData.renderDistanceEnd = far;
-					fogData.environmentalStart = Math.min(fogData.environmentalStart, far * 0.25F);
-					fogData.environmentalEnd = Math.min(fogData.environmentalEnd, far);
 				} else if (PryzmaConfig.isFogFancy()) {
 					fogData.renderDistanceStart = far * PryzmaConfig.prFogStart;
 					fogData.renderDistanceEnd = far;

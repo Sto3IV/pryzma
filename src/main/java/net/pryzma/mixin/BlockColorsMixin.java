@@ -19,7 +19,7 @@ public abstract class BlockColorsMixin {
     private void prCustomBlockColor(BlockState state, BlockAndTintGetter level, BlockPos pos, int tintIndex,
             CallbackInfoReturnable<Integer> cir) {
         int color = PryzmaColormaps.blockColor(state, level, pos);
-        if (color != -1) {
+        if (color != PryzmaColormaps.NO_COLOR) {
             cir.setReturnValue(color);
         }
     }

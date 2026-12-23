@@ -72,7 +72,7 @@ public final class PrCapeScreen extends Screen {
         this.buttonCopyLink.setVisible(this.linkUrl != null);
         this.addRenderableWidget(this.buttonCopyLink);
 
-        int row3Y = this.height / 6 + 24 * 6;
+        int row3Y = Math.min(this.height - 28, this.height / 6 + 24 * 6);
         this.addRenderableWidget(Button.builder(
                 CommonComponents.GUI_DONE,
                 btn -> this.onClose())

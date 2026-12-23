@@ -72,7 +72,7 @@ final class PrOptionCatalog {
         nav(list, "pr.options.farlandsOptions", "options.videoTitle", null,
                 new String[]{"farlands", "lod", "distant", "dh", "horizon", "遠景", "远景", "дальний ландшафт"},
                 s -> s.openChildScreen(new PrSettingsScreen(PrSettingsScreen.Page.FARLANDS, s)));
-        nav(list, "pr.options.fonts", "pr.options.qualityTitle", "options.videoTitle",
+        nav(list, "pr.options.fonts", "options.language", null,
                 new String[]{"fonts", "font", "font settings", "system font", "unicode", "ttf", "otf", "typeface", "フォント", "字体", "шрифт", "шрифты"},
                 s -> s.openChildScreen(new PrFontScreen(s)));
         nav(list, "pr.options.quality", "options.videoTitle", null,
@@ -97,12 +97,12 @@ final class PrOptionCatalog {
         // --- Root Video Settings ---
         opt(list, "options.graphics", "options.videoTitle", null, mc -> PrOptions.GRAPHICS,
                 "graphics", "fast", "fancy", "preset", "グラフィックス", "画质", "графика");
-        vanillaOpt(list, "options.renderDistance", "options.videoTitle", null, o -> o.renderDistance(),
-                "render distance", "chunks", "view distance", "描画距離", "渲染距离", "렌더 거리", "дальность прорисовки");
+        opt(list, "options.renderDistance", "options.videoTitle", null, PrOptions::renderDistanceSlider,
+                "render distance", "render", "chunks", "view distance", "描画距離", "渲染距离", "렌더 거리", "дальность прорисовки", "прорисовка");
         vanillaOpt(list, "options.ao", "options.videoTitle", null, o -> o.ambientOcclusion(),
                 "smooth lighting", "ambient occlusion", "ao", "スムースライティング", "平滑光照", "мягкое освещение");
-        vanillaOpt(list, "options.simulationDistance", "options.videoTitle", null, o -> o.simulationDistance(),
-                "simulation distance", "ticks", "シミュレーション距離", "模拟距离", "дальность симуляции");
+        opt(list, "options.simulationDistance", "options.videoTitle", null, PrOptions::simulationDistanceSlider,
+                "simulation distance", "simulation", "ticks", "シミュレーション距離", "模拟距离", "дальность симуляции", "симуляция");
         opt(list, "pr.options.AO_LEVEL", "options.videoTitle", null, mc -> PrOptions.AO_LEVEL,
                 "smooth lighting level", "ao level", "ambient occlusion");
         opt(list, "options.framerateLimit", "options.videoTitle", null, mc -> PrOptions.FRAMERATE_LIMIT,
@@ -135,6 +135,8 @@ final class PrOptionCatalog {
         opt(list, "pr.options.SWAMP_COLORS", det, null, mc -> PrOptions.SWAMP_COLORS, "swamp", "biome color", "沼地", "болото");
         opt(list, "pr.options.DETAIL_DISTANCE", det, null, mc -> PrOptions.DETAIL_DISTANCE, "detail distance", "foliage", "grass", "flowers", "草", "花");
         opt(list, "pr.options.ALTERNATE_BLOCKS", det, null, mc -> PrOptions.ALTERNATE_BLOCKS, "alternate blocks", "grass rotation", "代替ブロック");
+        opt(list, "pr.options.NATURAL_TEXTURES", det, null, mc -> PrOptions.NATURAL_TEXTURES,
+                "natural textures", "tiling", "grid", "自然なテクスチャ", "естественные текстуры");
         vanillaOpt(list, "options.entityDistanceScaling", det, null, o -> o.entityDistanceScaling(),
                 "entity distance", "mobs", "エンティティの描画距離", "实体距离", "дальность сущностей");
         vanillaOpt(list, "options.biomeBlendRadius", det, null, o -> o.biomeBlendRadius(),
@@ -166,11 +168,13 @@ final class PrOptionCatalog {
         opt(list, "pr.options.MIPMAP_TYPE", qual, null, mc -> PrOptions.MIPMAP_TYPE,
                 "mipmap type", "bilinear", "trilinear", "nearest", "linear");
         vanillaOpt(list, "options.textureFiltering", qual, null, o -> o.textureFiltering(),
-                "texture filtering", "anisotropic", "trilinear", "bilinear", "テクスチャフィルタリング", "纹理过滤", "фильтрация текстур");
+                "texture filtering", "rgss", "anisotropic", "trilinear", "bilinear", "テクスチャフィルタリング", "纹理过滤", "фильтрация текстур");
         opt(list, "pr.options.AF_LEVEL", qual, null, mc -> PrOptions.AF_LEVEL,
                 "anisotropic", "af", "異方性フィルタリング", "各向异性过滤", "анизотропная");
         opt(list, "pr.options.DYNAMIC_FOV", qual, null, mc -> PrOptions.DYNAMIC_FOV,
                 "dynamic fov", "sprint", "bow", "動的視野角", "动态视野");
+        opt(list, "pr.options.CLEAR_WATER", qual, null, mc -> PrOptions.CLEAR_WATER,
+                "clear water", "underwater", "water fog", "water clarity", "прозрачная вода", "чистая вода", "透明な水", "清澈水");
         opt(list, "pr.options.EMISSIVE_TEXTURES", qual, null, mc -> PrOptions.EMISSIVE_TEXTURES,
                 "emissive", "glowing", "発光テクスチャ", "自发光", "свечение");
         opt(list, "pr.options.RANDOM_ENTITIES", qual, null, mc -> PrOptions.RANDOM_ENTITIES,
@@ -179,18 +183,16 @@ final class PrOptionCatalog {
                 "better grass", "grass side", "美しい草", "更好的草方块");
         opt(list, "pr.options.BETTER_SNOW", qual, null, mc -> PrOptions.BETTER_SNOW,
                 "better snow", "snow", "美しい雪", "更好的雪");
-        opt(list, "pr.options.CUSTOM_FONTS", "pr.options.fontsTitle", qual, mc -> PrOptions.CUSTOM_FONTS,
+        opt(list, "pr.options.CUSTOM_FONTS", "pr.options.fontsTitle", "options.language", mc -> PrOptions.CUSTOM_FONTS,
                 "resourcepack font", "resource pack font", "custom fonts", "font", "リソースパックフォント", "カスタムフォント", "资源包字体", "自定义字体", "шрифт ресурспака", "особый шрифт");
-        vanillaOpt(list, "options.forceUnicodeFont", "pr.options.fontsTitle", qual, o -> o.forceUnicodeFont(),
+        vanillaOpt(list, "options.forceUnicodeFont", "pr.options.fontsTitle", "options.language", o -> o.forceUnicodeFont(),
                 "force unicode", "unicode font", "unifont", "unicodeフォント", "强制使用unicode字体", "шрифт unicode", "юникод");
-        vanillaOpt(list, "options.japaneseGlyphVariants", "pr.options.fontsTitle", qual, o -> o.japaneseGlyphVariants(),
+        vanillaOpt(list, "options.japaneseGlyphVariants", "pr.options.fontsTitle", "options.language", o -> o.japaneseGlyphVariants(),
                 "japanese glyph", "cjk", "kanji", "日本語の字形", "日文字形", "японский стандарт иероглифов");
         opt(list, "pr.options.CUSTOM_COLORS", qual, null, mc -> PrOptions.CUSTOM_COLORS,
                 "custom colors", "colormap", "lightmap", "polytone", "カスタムカラー");
         opt(list, "pr.options.CONNECTED_TEXTURES", qual, null, mc -> PrOptions.CONNECTED_TEXTURES,
                 "connected textures", "ctm", "glass", "continuity", "連結テクスチャ", "连接纹理");
-        opt(list, "pr.options.NATURAL_TEXTURES", qual, null, mc -> PrOptions.NATURAL_TEXTURES,
-                "natural textures", "tiling", "grid", "自然なテクスチャ");
         opt(list, "pr.options.CUSTOM_SKY", qual, null, mc -> PrOptions.CUSTOM_SKY,
                 "custom sky", "skybox", "stars", "カスタム空");
         opt(list, "pr.options.CUSTOM_ITEMS", qual, null, mc -> PrOptions.CUSTOM_ITEMS,
@@ -341,7 +343,7 @@ final class PrOptionCatalog {
         if (isAniso && PryzmaConfig.prAfLevel <= 1) {
             int bit = mc.options.maxAnisotropyBit().get();
             PryzmaConfig.prAfLevel = bit > 0 ? (1 << bit) : 4;
-            mc.options.maxAnisotropyBit().set(Integer.numberOfTrailingZeros(PryzmaConfig.prAfLevel));
+            PrOptions.syncVanillaAnisotropy();
         }
         boolean isExclusiveFullscreen = mc.options.fullscreen().get() && mc.options.exclusiveFullscreen().get();
         boolean cloudsOff = PrOptions.isCloudsOff();
@@ -402,7 +404,7 @@ final class PrOptionCatalog {
                         b.refresh();
                     }
                 } else if (opt == PrOptions.FOG_START) {
-                    b.active = !dhActive;
+                    b.active = !dhActive && !PryzmaConfig.isFogOff();
                     b.refresh();
                 } else if (opt == PrOptions.FARLANDS_QUALITY || opt == PrOptions.FARLANDS_GENERATE
                         || opt == PrOptions.FARLANDS_VEGETATION || opt == PrOptions.FARLANDS_TEXTURES
