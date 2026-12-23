@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "Le shader demande une fonction (SSBO) non prise en charge par votre GPU et pourrait mal fonctionner.",
   "pryzma.keybind.wireframe": "Fil de fer (solo)",
   "pryzma.keybind.toggleShaders": "Activer/désactiver shaders",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Échec du rechargement des shaders! Raison : %s",
   "pryzma.shaders.toggled.failure": "Échec du basculement des shaders! Raison : %s",
   "pryzma.nec.failure.title": "[%s] Not Enough Crashes détecté!",
@@ -998,5 +998,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  Non - visibilité et brouillard sous-marin par défaut",
   "pr.options.CLEAR_WATER.tooltip.3": "  Oui - eau limpide et vision sous-marine nette",
   "pr.options.CLEAR_WATER.tooltip.4": "Supprime le voile et le brouillard sous-marins,",
-  "pr.options.CLEAR_WATER.tooltip.5": "et améliore la transparence vue de la surface."
+  "pr.options.CLEAR_WATER.tooltip.5": "et améliore la transparence vue de la surface.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "˙ʎןʇɔǝɹɹoɔ ʞɹoʍ ʇou ʎɐɯ ʇᴉ '∩Ԁ⅁ ɹnoʎ ʎq pǝʇɹoddns ʇou sᴉ ʇɐɥʇ (OᗺSS) ǝɹnʇɐǝɟ ɔᴉɟᴉɔǝds ɐ pǝʇsǝnbǝɹ ɹǝpɐɥs ǝɥ⊥",
   "pryzma.keybind.wireframe": "(ʎןuo ԀS) ǝɯɐɹɟǝɹᴉM",
   "pryzma.keybind.toggleShaders": "sɹǝpɐɥS ǝןƃƃo⊥",
-  "pryzma.keybinds": "sɹǝpɐɥS ɐɯzʎɹԀ",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "%s :uosɐǝᴚ ¡sɹǝpɐɥs pɐoןǝɹ oʇ pǝןᴉɐℲ",
   "pryzma.shaders.toggled.failure": "%s :uosɐǝᴚ ¡sɹǝpɐɥs ǝןƃƃoʇ oʇ pǝןᴉɐℲ",
   "pryzma.nec.failure.title": "¡pǝʇɔǝʇǝp sǝɥsɐɹƆ ɥᵷnouƎ ʇoN [%s]",
@@ -991,5 +991,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  ℲℲO - ᵷoɟ puɐ ʎʇᴉꞁᴉqᴉsᴉʌ ɹǝʇɐʍ ʇꞁnɐɟǝp",
   "pr.options.CLEAR_WATER.tooltip.3": "  NO - ʍǝᴉʌ ɹǝʇɐʍɹǝpun puɐ ɹǝʇɐʍ ɹɐǝꞁɔ ꞁɐʇsʎɹɔ",
   "pr.options.CLEAR_WATER.tooltip.4": "˙ǝʌoqɐ ɯoɹɟ ʎʇᴉɹɐꞁɔ ɹǝʇɐʍ ǝɔɐɟɹns sǝʌoɹdɯᴉ puɐ",
-  "pr.options.CLEAR_WATER.tooltip.5": ",ꞁᴉǝʌ uǝǝɹɔs puɐ ᵷoɟ ɹǝʇɐʍɹǝpun ʎʞɹnɯ sɹɐǝꞁƆ"
+  "pr.options.CLEAR_WATER.tooltip.5": ",ꞁᴉǝʌ uǝǝɹɔs puɐ ᵷoɟ ɹǝʇɐʍɹǝpun ʎʞɹnɯ sɹɐǝꞁƆ",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

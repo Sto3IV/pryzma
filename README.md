@@ -84,11 +84,10 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 | Keybind / Menu | Action |
 | :--- | :--- |
 | **Options → Video Settings → Shaders...** | Open the shaderpack selector & profile options |
-| **`K`** | Toggle active shaders on/off live |
+| **`C`** *(Controls → Key Binds → Pryzma)* | Hold for smooth 4x optical zoom |
 | **`F3 + R`** | Hot-reload the current shaderpack (keeps plain `R` free for recipe mods) |
-| **`C`** | Hold for smooth 4x optical zoom |
 | **`Ctrl + F`** / **`/`** *(in Video Settings)* | Search settings across all categories and languages |
-| **`F3`** | Open GPU-cached debug telemetry overlay |
+| **Unbound** *(Controls → Key Binds → Pryzma)* | Toggle active shaders on/off live (optional hotkey) |
 
 ---
 

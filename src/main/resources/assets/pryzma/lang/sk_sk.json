@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "Shader vyžaduje funkciu SSBO nepodporovanú vaším GPU a nemusí fungovať správne.",
   "pryzma.keybind.wireframe": "Drôtový model (len SP)",
   "pryzma.keybind.toggleShaders": "Prepnúť tieňovače",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Nepodarilo sa obnoviť tieňovače! Dôvod: %s",
   "pryzma.shaders.toggled.failure": "Nepodarilo sa prepnúť tieňovače! Dôvod: %s",
   "pryzma.nec.failure.title": "[%s] Zistený mod Not Enough Crashes!",
@@ -992,5 +992,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  VYP - predvolená viditeľnosť a hmla pod vodou",
   "pr.options.CLEAR_WATER.tooltip.3": "  ZAP - krištáľovo čistá voda a výhľad pod hladinou",
   "pr.options.CLEAR_WATER.tooltip.4": "Odstraňuje kalnú hmlu a závoj pod vodou",
-  "pr.options.CLEAR_WATER.tooltip.5": "a zlepšuje priehľadnosť hladiny zhora."
+  "pr.options.CLEAR_WATER.tooltip.5": "a zlepšuje priehľadnosť hladiny zhora.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

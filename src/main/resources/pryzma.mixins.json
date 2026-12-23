@@ -39,6 +39,8 @@
     "HumanoidArmorLayerMixin",
     "ItemEntityRendererMixin",
     "ItemModelResolverMixin",
+    "KeyBindsListMixin",
+    "KeyMappingCategoryAccessor",
     "KeyboardHandlerMixin",
     "LayerRenderStateMixin",
     "LeavesCullMixin",

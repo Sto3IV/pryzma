@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "El shader ha sol·licitat una funció (SSBO) no admesa per la teva GPU; pot no funcionar bé.",
   "pryzma.keybind.wireframe": "Mode filferro (només 1 jugador)",
   "pryzma.keybind.toggleShaders": "Activar/desactivar shaders",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Error en recarregar els shaders! Motiu: %s",
   "pryzma.shaders.toggled.failure": "Error en canviar els shaders! Motiu: %s",
   "pryzma.nec.failure.title": "[%s] S'ha detectat Not Enough Crashes!",
@@ -1019,5 +1019,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  NO - visibilitat i boira submarina per defecte",
   "pr.options.CLEAR_WATER.tooltip.3": "  SI - aigua cristal·lina i visió clara sota l'aigua",
   "pr.options.CLEAR_WATER.tooltip.4": "Elimina la boira i el vel tèrbol sota l'aigua,",
-  "pr.options.CLEAR_WATER.tooltip.5": "i millora la claredat del fons des de dalt."
+  "pr.options.CLEAR_WATER.tooltip.5": "i millora la claredat del fons des de dalt.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

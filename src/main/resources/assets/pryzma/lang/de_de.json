@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "Der Shader benötigt SSBO-Unterstützung, die deine GPU nicht bietet. Er funktioniert möglicherweise nicht korrekt.",
   "pryzma.keybind.wireframe": "Drahtgitter (nur SP)",
   "pryzma.keybind.toggleShaders": "Shader umschalten",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Shader konnte nicht neu geladen werden! Grund: %s",
   "pryzma.shaders.toggled.failure": "Shader konnte nicht umgeschaltet werden! Grund: %s",
   "pryzma.nec.failure.title": "[%s] Not Enough Crashes erkannt!",
@@ -1007,5 +1007,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  Aus - normale Sichtweite und Unterwassernebel",
   "pr.options.CLEAR_WATER.tooltip.3": "  An - kristallklares Wasser und klare Unterwassersicht",
   "pr.options.CLEAR_WATER.tooltip.4": "Entfernt trüben Unterwassernebel und Schleier",
-  "pr.options.CLEAR_WATER.tooltip.5": "und macht den Grund von oben besser sichtbar."
+  "pr.options.CLEAR_WATER.tooltip.5": "und macht den Grund von oben besser sichtbar.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

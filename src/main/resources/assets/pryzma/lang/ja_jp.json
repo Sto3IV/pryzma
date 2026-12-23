@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "このシェーダーはGPUが非対応の機能（SSBO）を要求しているため、正しく動作しない可能性があります。",
   "pryzma.keybind.wireframe": "ワイヤーフレーム（シングル専用）",
   "pryzma.keybind.toggleShaders": "シェーダーを切り替え",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "シェーダーの再読み込みに失敗しました！ 理由: %s",
   "pryzma.shaders.toggled.failure": "シェーダーの切り替えに失敗しました！ 理由: %s",
   "pryzma.nec.failure.title": "[%s] Not Enough Crashes が検出されました！",
@@ -1010,5 +1010,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  オフ - 標準の水中視界と霧",
   "pr.options.CLEAR_WATER.tooltip.3": "  オン - 澄んだ水とクリアな水中視界",
   "pr.options.CLEAR_WATER.tooltip.4": "濁った水中の霧と画面オーバーレイを取り除き、",
-  "pr.options.CLEAR_WATER.tooltip.5": "水上から水底を見やすくします。"
+  "pr.options.CLEAR_WATER.tooltip.5": "水上から水底を見やすくします。",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

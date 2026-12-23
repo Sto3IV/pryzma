@@ -784,13 +784,33 @@ public class PryzmaShaders {
 	 *
 	 * <p>This is called right before options are loaded, so we can add key bindings here.</p>
 	 */
+	public static synchronized void ensureKeybindsCreated() {
+		if (toggleShadersKeybind != null) {
+			return;
+		}
+		// Reload shaders lives on F3+R now so standalone R never collides with JEI, O is gone,
+		// and Toggle Shaders starts unbound so nobody flips their shaderpack off mid-fight by accident.
+		toggleShadersKeybind = ShaderPlatformHelpers.getInstance().registerKeyBinding(new KeyMapping(
+			"pryzma.keybind.toggleShaders",
+			InputConstants.Type.KEYBOARD,
+			InputConstants.UNKNOWN.getValue(),
+			net.pryzma.gui.PrKeyMappings.CATEGORY,
+			1
+		));
+		wireframeKeybind = ShaderPlatformHelpers.getInstance().registerKeyBinding(new KeyMapping(
+			"pryzma.keybind.wireframe",
+			InputConstants.Type.KEYBOARD,
+			InputConstants.UNKNOWN.getValue(),
+			net.pryzma.gui.PrKeyMappings.CATEGORY,
+			2
+		));
+	}
+
 	public void onEarlyInitialize() {
 		SHADER_VERSION = ShaderPlatformHelpers.getInstance().getVersion();
 
-		// Reload shaders lives on F3+R now so standalone R never collides with JEI, and O is gone because nobody misses accidental shader popups.
-		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("pryzma", "keybinds"));
-		toggleShadersKeybind = ShaderPlatformHelpers.getInstance().registerKeyBinding(new KeyMapping("pryzma.keybind.toggleShaders", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, category));
-		wireframeKeybind = ShaderPlatformHelpers.getInstance().registerKeyBinding(new KeyMapping("pryzma.keybind.wireframe", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
+		ensureKeybindsCreated();
+		net.pryzma.gui.PrKeyMappings.ensureSecondPosition();
 
 		try {
 			if (!Files.exists(getShaderpacksDirectory())) {

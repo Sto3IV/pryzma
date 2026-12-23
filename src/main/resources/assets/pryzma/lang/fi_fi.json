@@ -721,8 +721,8 @@
   "pryzma.load.failure.generic": "Pryzma kohtasi virheen varjostinta ladattaessa.",
   "pryzma.shaders.ssbofailure": "Varjostin pyysi ominaisuutta (SSBO), jota GPU:si ei tue; se ei välttämättä toimi oikein.",
   "pryzma.keybind.wireframe": "Rautalankamalli (vain yksinpeli)",
-  "pryzma.keybind.toggleShaders": "Ota shaderit käyttöön / pois käytöstä",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybind.toggleShaders": "Varjostimet päälle/pois",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Shaderien lataus epäonnistui! Syy: %s",
   "pryzma.shaders.toggled.failure": "Shaderien käyttöönotto epäonnistui! Syy: %s",
   "pryzma.nec.failure.title": "[%s] Not Enough Crashes havaittu!",
@@ -992,5 +992,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  Pois - normaali veden näkyvyys ja sumu",
   "pr.options.CLEAR_WATER.tooltip.3": "  Päällä - kristallinkirkas vesi ja vedenalainen näkyvyys",
   "pr.options.CLEAR_WATER.tooltip.4": "Poistaa samean vedenalaisen sumun ja kalvon,",
-  "pr.options.CLEAR_WATER.tooltip.5": "parantaen pohjan näkyvyyttä pinnan yläpuolelta."
+  "pr.options.CLEAR_WATER.tooltip.5": "parantaen pohjan näkyvyyttä pinnan yläpuolelta.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

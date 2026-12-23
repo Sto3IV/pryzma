@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "De shader heeft om een specifieke functie (SSBO) gevraagd die niet door uw GPU wordt ondersteund, deze werkt mogelijk niet.",
   "pryzma.keybind.wireframe": "Draadmodel (alleen SP)",
   "pryzma.keybind.toggleShaders": "Shaders In- Of Uitschakelen",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Shaders herladen is mislukt! Reden: %s",
   "pryzma.shaders.toggled.failure": "Het is niet gelukt om shaders in of uit te schakelen! Reden: %s",
   "pryzma.nec.failure.title": "[%s] Not Enough Crashes is gedetecteerd!",
@@ -992,5 +992,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  UIT - standaard zicht en mist onder water",
   "pr.options.CLEAR_WATER.tooltip.3": "  AAN - kristalhelder water en helder zicht",
   "pr.options.CLEAR_WATER.tooltip.4": "Verwijdert troebele onderwatermist en waas,",
-  "pr.options.CLEAR_WATER.tooltip.5": "waardoor de bodem van boven beter zichtbaar is."
+  "pr.options.CLEAR_WATER.tooltip.5": "waardoor de bodem van boven beter zichtbaar is.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

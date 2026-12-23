@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "Varjutaja taotles konkreetset funktsiooni (SSBO), mis ei ole sinu videokaardi poolt toetatud, see ei pruugi korrektselt töötada.",
   "pryzma.keybind.wireframe": "Traatraam (ainult üksikmäng)",
   "pryzma.keybind.toggleShaders": "Lülita varjutajad sisse/välja",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Varjutajate taaslaadimine ebaõnnestus! Põhjus: %s",
   "pryzma.shaders.toggled.failure": "Varjutajate lülitamine ebaõnnestus! Põhjus: %s",
   "pryzma.nec.failure.title": "[%s] Tuvastati Not Enough Crashes!",
@@ -993,5 +993,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  VÄLJAS - tavaline vee selgus ja veealune udu",
   "pr.options.CLEAR_WATER.tooltip.3": "  SEES - kristallselge vesi ja selge vaade vee all",
   "pr.options.CLEAR_WATER.tooltip.4": "Eemaldab häguse veealuse udu ja loori",
-  "pr.options.CLEAR_WATER.tooltip.5": "ning muudab veekogu põhja ülalt selgemaks."
+  "pr.options.CLEAR_WATER.tooltip.5": "ning muudab veekogu põhja ülalt selgemaks.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

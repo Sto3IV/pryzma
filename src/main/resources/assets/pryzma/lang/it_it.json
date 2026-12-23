@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "Lo shader richiede una funzione (SSBO) non supportata dalla tua GPU e potrebbe non funzionare correttamente.",
   "pryzma.keybind.wireframe": "Wireframe (solo SP)",
   "pryzma.keybind.toggleShaders": "Attiva/Disattiva Shaders",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Impossibile ricaricare le shaders! Motivo: %s",
   "pryzma.shaders.toggled.failure": "Impossibile attivare le shaders! Motico: %s",
   "pryzma.nec.failure.title": "[%s] Not Enough Crashes Trovato!",
@@ -994,5 +994,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  No - visibilità e nebbia subacquea predefinite",
   "pr.options.CLEAR_WATER.tooltip.3": "  Sì - acqua cristallina e vista chiara sott'acqua",
   "pr.options.CLEAR_WATER.tooltip.4": "Rimuove la nebbia e il velo torbido sott'acqua,",
-  "pr.options.CLEAR_WATER.tooltip.5": "migliorando la nitidezza del fondale dall'alto."
+  "pr.options.CLEAR_WATER.tooltip.5": "migliorando la nitidezza del fondale dall'alto.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

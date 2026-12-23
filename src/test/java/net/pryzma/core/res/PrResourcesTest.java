@@ -193,7 +193,7 @@ class PrResourcesTest {
         assertEquals(-3, p.getIntSigned("b", 7));
         assertEquals(7, p.getInt("c", 7));
         assertTrue(p.getBool("d", false));
-        assertEquals(0xFF8800, p.getColor("e", -1));
+        assertEquals(0xFFFF8800, p.getColor("e", -1));
         assertEquals(-1, p.getColor("c", -1));
         assertEquals(2.5F, p.getFloat("f", 0F));
     }

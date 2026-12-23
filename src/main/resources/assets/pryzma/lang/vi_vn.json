@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "Shader yêu cầu tính năng (SSBO) mà GPU của bạn không hỗ trợ; nó có thể hoạt động không đúng.",
   "pryzma.keybind.wireframe": "Khung dây (chỉ Chơi đơn)",
   "pryzma.keybind.toggleShaders": "Bật/Tắt Shader",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Tải lại shader thất bại! Lý do: %s",
   "pryzma.shaders.toggled.failure": "Chuyển đổi shader thất bại! Lý do: %s",
   "pryzma.nec.failure.title": "[%s] Phát hiện Not Enough Crashes!",
@@ -1005,5 +1005,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  Tắt - độ trong và sương mù dưới nước mặc định",
   "pr.options.CLEAR_WATER.tooltip.3": "  Bật - nước trong vắt, nhìn rõ dưới nước",
   "pr.options.CLEAR_WATER.tooltip.4": "Xóa lớp mờ và sương mù đục dưới nước,",
-  "pr.options.CLEAR_WATER.tooltip.5": "giúp nhìn rõ đáy nước hơn từ trên cao."
+  "pr.options.CLEAR_WATER.tooltip.5": "giúp nhìn rõ đáy nước hơn từ trên cao.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

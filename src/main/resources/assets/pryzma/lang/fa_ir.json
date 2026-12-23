@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "شیدر ویژگی خاصی (SSBO) درخواست کرد که GPU شما پشتیبانی نمی‌کند؛ ممکن است درست کار نکند.",
   "pryzma.keybind.wireframe": "حالت سیمی (فقط تک‌نفره)",
   "pryzma.keybind.toggleShaders": "روشن/خاموش کردن شیدرها",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "خطا در بارگیری مجدد shader ها ، علت : %s",
   "pryzma.shaders.toggled.failure": "تغییر وضعیت شیدرها ناموفق بود! دلیل: %s",
   "pryzma.nec.failure.title": "[%s] ماد Not Enough Crashes شناسایی شد!",
@@ -992,5 +992,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  خاموش - وضوح و مه زیر آب پیش‌فرض",
   "pr.options.CLEAR_WATER.tooltip.3": "  روشن - آب زلال و دید شفاف زیر آب",
   "pr.options.CLEAR_WATER.tooltip.4": "مه و لایه کدر زیر آب را برمی‌دارد",
-  "pr.options.CLEAR_WATER.tooltip.5": "و دید کف آب را از بالا شفاف‌تر می‌کند."
+  "pr.options.CLEAR_WATER.tooltip.5": "و دید کف آب را از بالا شفاف‌تر می‌کند.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

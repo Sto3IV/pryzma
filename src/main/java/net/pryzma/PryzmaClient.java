@@ -3,7 +3,10 @@ package net.pryzma;
 import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.gui.screens.options.FontOptionsScreen;
 import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
+import net.minecraft.client.gui.screens.options.controls.ControlsScreen;
+import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
 import net.minecraft.resources.Identifier;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
@@ -29,10 +32,10 @@ import net.pryzma.entity.model.PrCemContext;
 import net.pryzma.ctm.PrCtmSpriteSource;
 import net.pryzma.ctm.PryzmaCtm;
 import net.pryzma.gui.PrFontScreen;
+import net.pryzma.gui.PrKeyMappings;
 import net.pryzma.gui.PrOptions;
 import net.pryzma.gui.PrVideoSettingsScreen;
 import net.pryzma.gui.PrZoom;
-import net.pryzma.shader.platform.ShaderForgeHelpers;
 import net.pryzma.sky.PrSkyBlend;
 import net.pryzma.item.PrCitModels;
 import net.pryzma.item.PrCitSpriteSource;
@@ -68,13 +71,14 @@ public final class PryzmaClient {
             net.pryzma.render.PrNaturalTextures.clearCaches();
         });
         modBus.addListener(ModelEvent.BakingCompleted.class, PrCitModels::onBakingCompleted);
-        modBus.addListener(RegisterKeyMappingsEvent.class, PrZoom::onRegisterKeys);
-        modBus.addListener(RegisterKeyMappingsEvent.class, event -> {
-            ShaderForgeHelpers.KEYLIST.forEach(event::register);
-            ShaderForgeHelpers.KEYLIST.clear();
-        });
+        modBus.addListener(RegisterKeyMappingsEvent.class, PrKeyMappings::onRegisterKeyMappings);
         gameBus.addListener(ViewportEvent.ComputeFov.class, PrZoom::onComputeFov);
         gameBus.addListener(ScreenEvent.Opening.class, PryzmaClient::onScreenOpening);
+        gameBus.addListener(EventPriority.LOWEST, ScreenEvent.Opening.class, event -> {
+            if (event.getNewScreen() instanceof KeyBindsScreen || event.getNewScreen() instanceof ControlsScreen) {
+                PrKeyMappings.ensureSecondPosition();
+            }
+        });
         gameBus.addListener(ServerStartedEvent.class, event -> PrServerPriority.apply());
         gameBus.addListener(ServerTickEvent.Post.class, PrWorldControl::onServerTick);
         gameBus.addListener(ViewportEvent.RenderFog.class, PrRenderHooks::onRenderFog);

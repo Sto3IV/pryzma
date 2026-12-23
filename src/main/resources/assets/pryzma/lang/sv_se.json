@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "Shadern begärde en funktion (SSBO) som din GPU inte stöder; den kan fungera felaktigt.",
   "pryzma.keybind.wireframe": "Trådram (endast SP)",
   "pryzma.keybind.toggleShaders": "Växla shaders",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Kunde inte ladda om shaders! Orsak: %s",
   "pryzma.shaders.toggled.failure": "Kunde inte växla shaders! Orsak: %s",
   "pryzma.nec.failure.title": "[%s] Not Enough Crashes upptäckt!",
@@ -999,5 +999,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  AV - vanlig sikt och undervattensdimma",
   "pr.options.CLEAR_WATER.tooltip.3": "  PÅ - kristallklart vatten och klar undervattenssikt",
   "pr.options.CLEAR_WATER.tooltip.4": "Tar bort grumlig undervattensdimma och slöja,",
-  "pr.options.CLEAR_WATER.tooltip.5": "och gör botten tydligare ovanifrån."
+  "pr.options.CLEAR_WATER.tooltip.5": "och gör botten tydligare ovanifrån.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

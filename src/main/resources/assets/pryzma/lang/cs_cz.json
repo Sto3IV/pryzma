@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "Shader vyžaduje funkci SSBO nepodporovanou vaším GPU a nemusí fungovat správně.",
   "pryzma.keybind.wireframe": "Drátěný model (jen SP)",
   "pryzma.keybind.toggleShaders": "Přepnout shadery",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Nepodařilo se znovu načíst shadery! Důvod: %s",
   "pryzma.shaders.toggled.failure": "Nepodařilo se přepnout shadery! Důvod: %s",
   "pryzma.nec.failure.title": "[%s] Zjištěn mod Not Enough Crashes!",
@@ -992,5 +992,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  NE - výchozí viditelnost a mlha pod vodou",
   "pr.options.CLEAR_WATER.tooltip.3": "  ANO - křišťálově čistá voda a výhled pod hladinou",
   "pr.options.CLEAR_WATER.tooltip.4": "Odstraňuje kalnou mlhu a závoj pod vodou",
-  "pr.options.CLEAR_WATER.tooltip.5": "a zlepšuje průhlednost hladiny shora."
+  "pr.options.CLEAR_WATER.tooltip.5": "a zlepšuje průhlednost hladiny shora.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

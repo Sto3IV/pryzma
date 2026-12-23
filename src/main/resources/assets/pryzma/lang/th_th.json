@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "เชเดอร์ต้องการฟีเจอร์เฉพาะ (SSBO) ที่ GPU ของคุณไม่รองรับ อาจทำงานไม่ถูกต้อง",
   "pryzma.keybind.wireframe": "โครงลวด (เล่นคนเดียวเท่านั้น)",
   "pryzma.keybind.toggleShaders": "เปิด/ปิดแสงเงา",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "เกิดข้อผิดพลาดในการโหลดแสงเงาใหม่! สาเหตุ: %s",
   "pryzma.shaders.toggled.failure": "เกิดข้อผิดพลาดในการเปิด/ปิดแสงเงา! สาเหตุ: %s",
   "pryzma.nec.failure.title": "[%s] ตรวจพบ Not Enough Crashes!",
@@ -992,5 +992,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  ปิด - ความขุ่นและหมอกใต้น้ำตามปกติ",
   "pr.options.CLEAR_WATER.tooltip.3": "  เปิด - น้ำใสสะอาด มองเห็นใต้น้ำได้ชัดเจน",
   "pr.options.CLEAR_WATER.tooltip.4": "ลบหมอกและม่านขุ่นมัวใต้น้ำออก",
-  "pr.options.CLEAR_WATER.tooltip.5": "และช่วยให้มองเห็นก้นน้ำจากด้านบนชัดขึ้น"
+  "pr.options.CLEAR_WATER.tooltip.5": "และช่วยให้มองเห็นก้นน้ำจากด้านบนชัดขึ้น",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

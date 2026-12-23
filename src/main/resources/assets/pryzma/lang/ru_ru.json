@@ -720,9 +720,9 @@
   "pryzma.load.failure.shader": "Не удалось загрузить шейдерпак! Пожалуйста, сообщите об ошибке разработчику шейдера. ",
   "pryzma.load.failure.generic": "Pryzma столкнулась с ошибкой при загрузке шейдера.",
   "pryzma.shaders.ssbofailure": "Запрашиваемая шейдером функция (SSBO) не поддерживается вашим ГП, шейдер может работать неправильно.",
-  "pryzma.keybind.wireframe": "Каркасный режим (только в одиночной игре)",
+  "pryzma.keybind.wireframe": "Каркасный режим (одиночная игра)",
   "pryzma.keybind.toggleShaders": "Переключить шейдеры",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Не удалось перезагрузить шейдеры. Причина: %s",
   "pryzma.shaders.toggled.failure": "Не удалось переключить шейдеры. Причина: %s",
   "pryzma.nec.failure.title": "[%s] обнаружен Not Enough Crashes!",
@@ -991,5 +991,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  Выкл - обычная прозрачность и подводный туман",
   "pr.options.CLEAR_WATER.tooltip.3": "  Вкл - кристально чистая вода и обзор под водой",
   "pr.options.CLEAR_WATER.tooltip.4": "Убирает мутную пелену и туман под водой,",
-  "pr.options.CLEAR_WATER.tooltip.5": "позволяя лучше видеть дно водоёмов сверху."
+  "pr.options.CLEAR_WATER.tooltip.5": "позволяя лучше видеть дно водоёмов сверху.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

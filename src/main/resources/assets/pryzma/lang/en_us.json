@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "The shader requested a specific feature (SSBO) that is not supported by your GPU, it may not work correctly.",
   "pryzma.keybind.wireframe": "Wireframe (SP only)",
   "pryzma.keybind.toggleShaders": "Toggle Shaders",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Failed to reload shaders! Reason: %s",
   "pryzma.shaders.toggled.failure": "Failed to toggle shaders! Reason: %s",
   "pryzma.nec.failure.title": "[%s] Not Enough Crashes detected!",
@@ -989,5 +989,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  OFF - default water visibility and fog",
   "pr.options.CLEAR_WATER.tooltip.3": "  ON - crystal clear water and underwater view",
   "pr.options.CLEAR_WATER.tooltip.4": "Clears murky underwater fog and screen veil,",
-  "pr.options.CLEAR_WATER.tooltip.5": "and improves surface water clarity from above."
+  "pr.options.CLEAR_WATER.tooltip.5": "and improves surface water clarity from above.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

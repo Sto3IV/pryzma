@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "This Glass Eye asks fer SSBO, which yer GPU doesn't carry—it may look crooked.",
   "pryzma.keybind.wireframe": "Hull Ribs (SP only)",
   "pryzma.keybind.toggleShaders": "Toggle ye special glass",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Failed to clean ye Glass eyes! Reason: %s",
   "pryzma.shaders.toggled.failure": "Failed to place ye Glass eyes back in! Reason: %s",
   "pryzma.nec.failure.title": "[%s] Not Enough Crashes spotted!",
@@ -989,5 +989,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  OFF - murky seas an' fog",
   "pr.options.CLEAR_WATER.tooltip.3": "  ON - clear waters t' spy th' seabed",
   "pr.options.CLEAR_WATER.tooltip.4": "Clears th' murky fog beneath th' waves",
-  "pr.options.CLEAR_WATER.tooltip.5": "an' makes th' surface easier t' peer through."
+  "pr.options.CLEAR_WATER.tooltip.5": "an' makes th' surface easier t' peer through.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "Dis shader wants SSBO, which ur GPU doesnt have—stuffz might luk weird.",
   "pryzma.keybind.wireframe": "Wireframe (SP only)",
   "pryzma.keybind.toggleShaders": "Toggwe Shadews",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "cant turn off and on fanceh! Reason: %s",
   "pryzma.shaders.toggled.failure": "cant toggle fanceh! Reason: %s",
   "pryzma.nec.failure.title": "[%s] Not Enough Crashes spotted!",
@@ -989,5 +989,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  OFF - normal murky watur",
   "pr.options.CLEAR_WATER.tooltip.3": "  ON - super clear watur n seabed view",
   "pr.options.CLEAR_WATER.tooltip.4": "Removs murky underwatur fog n overlay,",
-  "pr.options.CLEAR_WATER.tooltip.5": "makin watur ez 2 see thru from above."
+  "pr.options.CLEAR_WATER.tooltip.5": "makin watur ez 2 see thru from above.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

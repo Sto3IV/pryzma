@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "De Shader brauch eng Funktioun (SSBO), déi deng GPU net ënnerstëtzt; hie funktionéiert eventuell net richteg.",
   "pryzma.keybind.wireframe": "Drotmodell (nëmmen SP)",
   "pryzma.keybind.toggleShaders": "Shader ëmschalten",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Shader konnten net nei geluede ginn! Grond: %s",
   "pryzma.shaders.toggled.failure": "Shader konnten net ëmgestallt ginn! Grond: %s",
   "pryzma.nec.failure.title": "[%s] Not Enough Crashes erkannt!",
@@ -1005,5 +1005,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  Aus - normal Siicht an Ënnerwaasserniwwel",
   "pr.options.CLEAR_WATER.tooltip.3": "  Un - kristallkloert Waasser a kloer Siicht",
   "pr.options.CLEAR_WATER.tooltip.4": "Entfernt dréiwen Ënnerwaasserniwwel a Schleier",
-  "pr.options.CLEAR_WATER.tooltip.5": "a mécht de Buedem vun uewe besser siichtbar."
+  "pr.options.CLEAR_WATER.tooltip.5": "a mécht de Buedem vun uewe besser siichtbar.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

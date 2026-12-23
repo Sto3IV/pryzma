@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "光影要求特定功能（SSBO），但您的 GPU 不支援，因此它可能無法正常運作。",
   "pryzma.keybind.wireframe": "線框模式（僅單人）",
   "pryzma.keybind.toggleShaders": "開關光影",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "無法重新載入光影！原因：%s",
   "pryzma.shaders.toggled.failure": "無法使用光影！原因：%s",
   "pryzma.nec.failure.title": "%s：已偵測到「Not Enough Crashes」！",
@@ -992,5 +992,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  關閉 - 預設水下能見度與水霧",
   "pr.options.CLEAR_WATER.tooltip.3": "  開啟 - 清澈水面與清晰水下視野",
   "pr.options.CLEAR_WATER.tooltip.4": "移除混濁的水下霧氣與畫面遮罩，",
-  "pr.options.CLEAR_WATER.tooltip.5": "從水面之上也能更清楚看見水底。"
+  "pr.options.CLEAR_WATER.tooltip.5": "從水面之上也能更清楚看見水底。",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

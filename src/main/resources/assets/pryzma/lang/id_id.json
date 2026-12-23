@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "Shader meminta fitur khusus (SSBO) yang tidak didukung GPU kamu; shader mungkin tidak bekerja dengan benar.",
   "pryzma.keybind.wireframe": "Wireframe (Hanya SP)",
   "pryzma.keybind.toggleShaders": "Alihkan Shader",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Gagal memuat ulang shader! Alasan: %s",
   "pryzma.shaders.toggled.failure": "Gagal mengalihkan shader! Alasan: %s",
   "pryzma.nec.failure.title": "[%s] Not Enough Crashes terdeteksi!",
@@ -992,5 +992,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  Mati - jarak pandang dan kabut bawah air standar",
   "pr.options.CLEAR_WATER.tooltip.3": "  Hidup - air sebening kristal dan pandangan jelas",
   "pr.options.CLEAR_WATER.tooltip.4": "Menghapus kabut dan lapisan keruh di bawah air,",
-  "pr.options.CLEAR_WATER.tooltip.5": "serta memperjelas dasar air dilihat dari atas."
+  "pr.options.CLEAR_WATER.tooltip.5": "serta memperjelas dasar air dilihat dari atas.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

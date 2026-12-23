@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "Шейдърът изисква функцията SSBO, която не се поддържа от вашия GPU, и може да не работи коректно.",
   "pryzma.keybind.wireframe": "Мрежа (само SP)",
   "pryzma.keybind.toggleShaders": "Превключи шейдъри",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Неуспешно презареждане на шейдъри! Причина: %s",
   "pryzma.shaders.toggled.failure": "Неуспешно превключване на шейдъри! Причина: %s",
   "pryzma.nec.failure.title": "[%s] Открит е Not Enough Crashes!",
@@ -992,5 +992,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  Изкл. - стандартна видимост и подводна мъгла",
   "pr.options.CLEAR_WATER.tooltip.3": "  Вкл. - кристално чиста вода и подводна видимост",
   "pr.options.CLEAR_WATER.tooltip.4": "Премахва мътната подводна мъгла и воал,",
-  "pr.options.CLEAR_WATER.tooltip.5": "и подобрява видимостта към дъното отгоре."
+  "pr.options.CLEAR_WATER.tooltip.5": "и подобрява видимостта към дъното отгоре.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

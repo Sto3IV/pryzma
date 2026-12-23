@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "Shader, GPU'nuzun desteklemediği bir özellik (SSBO) istedi; düzgün çalışmayabilir.",
   "pryzma.keybind.wireframe": "Tel Kafes (Yalnızca Tek Oyunculu)",
   "pryzma.keybind.toggleShaders": "Shaderları Aç/Kapa",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Shaderları yenileme başarısız! Sebep: %s",
   "pryzma.shaders.toggled.failure": "Shaderları açma/kapama başarısız! Sebep: %s",
   "pryzma.nec.failure.title": "[%s] Not Enough Crashes algılandı!",
@@ -992,5 +992,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  KAPALI - varsayılan su görüşü ve su altı sisi",
   "pr.options.CLEAR_WATER.tooltip.3": "  AÇIK - kristal berraklığında su ve su altı görüşü",
   "pr.options.CLEAR_WATER.tooltip.4": "Bulanık su altı sisini ve perdesini kaldırır,",
-  "pr.options.CLEAR_WATER.tooltip.5": "yukarıdan su tabanını daha net gösterir."
+  "pr.options.CLEAR_WATER.tooltip.5": "yukarıdan su tabanını daha net gösterir.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

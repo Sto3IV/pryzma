@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "El shader solicitó una función (SSBO) no soportada por tu GPU; es posible que no funcione bien.",
   "pryzma.keybind.wireframe": "Modo alambre (solo 1 jugador)",
   "pryzma.keybind.toggleShaders": "Alternar Shaders",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "¡Error al recargar los Shaders! Razón: %s",
   "pryzma.shaders.toggled.failure": "¡Error al activar shaders! Razón: %s",
   "pryzma.nec.failure.title": "[%s] ¡Se ha detectado Not Enough Crashes!",
@@ -1020,5 +1020,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  NO - visibilidad y niebla submarina normales",
   "pr.options.CLEAR_WATER.tooltip.3": "  SÍ - agua cristalina y visión clara bajo el agua",
   "pr.options.CLEAR_WATER.tooltip.4": "Elimina la niebla y el velo turbio bajo el agua,",
-  "pr.options.CLEAR_WATER.tooltip.5": "mejorando la visibilidad del fondo desde arriba."
+  "pr.options.CLEAR_WATER.tooltip.5": "mejorando la visibilidad del fondo desde arriba.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "O recurso requisitado pelo sombreador (SSBO) não é suportado pelo seu GPU e pode não funcionar corretamente.",
   "pryzma.keybind.wireframe": "Wireframe (apenas SP)",
   "pryzma.keybind.toggleShaders": "Alternar sombreadores",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Falha ao recarregar sombreadores! Motivo: %s",
   "pryzma.shaders.toggled.failure": "Falha ao alternar sombreadores! Motivo: %s",
   "pryzma.nec.failure.title": "[%s] Not Enough Crashes detectado!",
@@ -992,5 +992,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  Não - visibilidade e névoa subaquática padrão",
   "pr.options.CLEAR_WATER.tooltip.3": "  Sim - água cristalina e visão limpa sob a água",
   "pr.options.CLEAR_WATER.tooltip.4": "Remove a névoa e o véu turvo debaixo d'água,",
-  "pr.options.CLEAR_WATER.tooltip.5": "melhorando a clareza do fundo visto de cima."
+  "pr.options.CLEAR_WATER.tooltip.5": "melhorando a clareza do fundo visto de cima.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "此影所求之能（SSBO）弗為汝 GPU 所支援，或弗能常行。",
   "pryzma.keybind.wireframe": "線框之象（唯單人）",
   "pryzma.keybind.toggleShaders": "影之啟閉",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "以%s故，弗能重載影！",
   "pryzma.shaders.toggled.failure": "以%s故，弗能用影！",
   "pryzma.nec.failure.title": "[%s] 察見 Not Enough Crashes！",
@@ -989,5 +989,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  關 - 常態水霧與水色",
   "pr.options.CLEAR_WATER.tooltip.3": "  開 - 水清見底，水中明澈",
   "pr.options.CLEAR_WATER.tooltip.4": "去水中濁霧與蒙翳，",
-  "pr.options.CLEAR_WATER.tooltip.5": "自水上俯視亦見水底。"
+  "pr.options.CLEAR_WATER.tooltip.5": "自水上俯視亦見水底。",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

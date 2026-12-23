@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "A shader olyan funkciót (SSBO) kér, amit a GPU-d nem támogat; lehet, hogy nem fog megfelelően működni.",
   "pryzma.keybind.wireframe": "Drótváz (csak egyjátékos)",
   "pryzma.keybind.toggleShaders": "Shader-ek váltása",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Nem sikerült a shader-ek újratöltése! A hiba oka: %s",
   "pryzma.shaders.toggled.failure": "Nem sikerült a shader-eket bekapcsolni! A hiba oka: %s",
   "pryzma.nec.failure.title": "[%s] Not Enough Crashes észlelve!",
@@ -992,5 +992,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  KI - alapértelmezett vízátlátszóság és köd",
   "pr.options.CLEAR_WATER.tooltip.3": "  BE - kristálytiszta víz és víz alatti látás",
   "pr.options.CLEAR_WATER.tooltip.4": "Eltünteti a zavaros víz alatti ködöt és fátylat,",
-  "pr.options.CLEAR_WATER.tooltip.5": "és fentről is jobban láthatóvá teszi a medret."
+  "pr.options.CLEAR_WATER.tooltip.5": "és fentről is jobban láthatóvá teszi a medret.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

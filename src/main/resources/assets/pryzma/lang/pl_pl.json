@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "Shader wymaga funkcji SSBO nieobsługiwanej przez Twoje GPU — może działać niepoprawnie.",
   "pryzma.keybind.wireframe": "Siatka (tylko SP)",
   "pryzma.keybind.toggleShaders": "Przełącz Shadery",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Nie udało się przeładować Shaderów! Powód: %s",
   "pryzma.shaders.toggled.failure": "Nie udało się przełączyć Shaderów! Powód: %s",
   "pryzma.nec.failure.title": "[%s] Wykryto Not Enough Crashes!",
@@ -992,5 +992,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  Wył. - domyślna widoczność i mgła pod wodą",
   "pr.options.CLEAR_WATER.tooltip.3": "  Wł. - krystalicznie czysta woda i widok pod wodą",
   "pr.options.CLEAR_WATER.tooltip.4": "Usuwa mętną mgłę i filtr pod powierzchnią,",
-  "pr.options.CLEAR_WATER.tooltip.5": "poprawiając przejrzystość wody z góry."
+  "pr.options.CLEAR_WATER.tooltip.5": "poprawiając przejrzystość wody z góry.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }

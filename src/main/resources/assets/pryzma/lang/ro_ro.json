@@ -722,7 +722,7 @@
   "pryzma.shaders.ssbofailure": "Shaderul a solicitat o funcție (SSBO) nesuportată de GPU-ul tău și ar putea să nu funcționeze corect.",
   "pryzma.keybind.wireframe": "Wireframe (doar SP)",
   "pryzma.keybind.toggleShaders": "Comută shaderele",
-  "pryzma.keybinds": "Pryzma Shaders",
+  "pryzma.keybinds": "Pryzma",
   "pryzma.shaders.reloaded.failure": "Reîncărcarea shaderelor a eșuat! Motiv: %s",
   "pryzma.shaders.toggled.failure": "Comutarea shaderelor a eșuat! Motiv: %s",
   "pryzma.nec.failure.title": "[%s] Not Enough Crashes detectat!",
@@ -993,5 +993,6 @@
   "pr.options.CLEAR_WATER.tooltip.2": "  Nu - vizibilitate și ceață subacvatică standard",
   "pr.options.CLEAR_WATER.tooltip.3": "  Da - apă cristalină și vedere clară sub apă",
   "pr.options.CLEAR_WATER.tooltip.4": "Elimină ceața și vălul tulbure sub apă,",
-  "pr.options.CLEAR_WATER.tooltip.5": "îmbunătățind claritatea fundului de deasupra."
+  "pr.options.CLEAR_WATER.tooltip.5": "îmbunătățind claritatea fundului de deasupra.",
+  "key.category.pryzma.keybinds": "Pryzma"
 }
