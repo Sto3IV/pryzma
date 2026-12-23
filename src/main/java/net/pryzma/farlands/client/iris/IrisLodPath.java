@@ -385,7 +385,7 @@ public final class IrisLodPath implements ShaderPath {
          : 0.0F;
       IrisLodProgram program = fluid ? this.fluidProgram : this.solidProgram;
       net.pryzma.shader.gl.ShaderRenderSystem.setPolygonMode(
-         PryzmaShaders.isWorldWireframeActive() ? org.lwjgl.opengl.GL33C.GL_LINE : org.lwjgl.opengl.GL33C.GL_FILL
+         net.pryzma.shader.debug.PrMeshDebug.isWorldMeshActive() ? org.lwjgl.opengl.GL33C.GL_LINE : org.lwjgl.opengl.GL33C.GL_FILL
       );
       program.bind();
       program.fill(

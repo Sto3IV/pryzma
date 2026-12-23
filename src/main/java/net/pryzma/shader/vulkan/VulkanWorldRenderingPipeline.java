@@ -779,7 +779,7 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 		);
 	}
 
-	private boolean lastWireframeActive;
+	private boolean lastMeshViewActive;
 
 	@Override
 	public void beginLevelRendering() {
@@ -833,9 +833,9 @@ public final class VulkanWorldRenderingPipeline implements WorldRenderingPipelin
 			img.clear();
 		}
 
-		boolean wfNow = PryzmaShaders.shouldActivateWireframe();
-		if (wfNow != this.lastWireframeActive) {
-			this.lastWireframeActive = wfNow;
+		boolean meshNow = net.pryzma.shader.debug.PrMeshDebug.isMeshViewRequested();
+		if (meshNow != this.lastMeshViewActive) {
+			this.lastMeshViewActive = meshNow;
 			renderTargets.requestFullClear();
 		}
 

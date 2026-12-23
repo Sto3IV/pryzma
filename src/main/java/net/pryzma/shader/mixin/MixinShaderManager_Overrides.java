@@ -56,7 +56,7 @@ public abstract class MixinShaderManager_Overrides {
 
 	@ModifyVariable(method = "getCompiledPipelineNullable", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private static RenderPipeline pryzma$applyWorldWireframe(RenderPipeline renderPipeline) {
-		if (!PryzmaShaders.isWorldWireframeActive() || renderPipeline == null) {
+		if (!net.pryzma.shader.debug.PrMeshDebug.isWorldMeshActive() || renderPipeline == null) {
 			return renderPipeline;
 		}
 		if (renderPipeline.getPolygonMode() == PolygonMode.WIREFRAME || renderPipeline.getDepthStencilState() == null) {

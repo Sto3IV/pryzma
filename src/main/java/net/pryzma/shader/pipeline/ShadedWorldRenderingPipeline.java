@@ -768,7 +768,7 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 	}
 
 	private boolean shouldRemovePhase = false;
-	private boolean lastWireframeActive = false;
+	private boolean lastMeshViewActive = false;
 
 	@Override
 	public WorldRenderingPhase getPhase() {
@@ -979,11 +979,11 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 
 		final ImmutableList<ClearPass> passes;
 
-		boolean wfNow = PryzmaShaders.shouldActivateWireframe();
-		boolean wfToggled = wfNow != this.lastWireframeActive;
-		this.lastWireframeActive = wfNow;
+		boolean meshNow = net.pryzma.shader.debug.PrMeshDebug.isMeshViewRequested();
+		boolean meshToggled = meshNow != this.lastMeshViewActive;
+		this.lastMeshViewActive = meshNow;
 
-		if (renderTargets.isFullClearRequired() || wfToggled) {
+		if (renderTargets.isFullClearRequired() || meshToggled) {
 			renderTargets.onFullClear();
 			passes = clearPassesFull;
 		} else {

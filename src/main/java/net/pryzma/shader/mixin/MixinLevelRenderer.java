@@ -182,7 +182,7 @@ public class MixinLevelRenderer {
 			pipeline.setPhase(group == ChunkSectionLayerGroup.TRANSLUCENT ? WorldRenderingPhase.TERRAIN_TRANSLUCENT : WorldRenderingPhase.TERRAIN_SOLID);
 		}
 		sampler = pryzma$getTerrainSampler(sampler);
-		original.call(instance, group, renderPass, sampler, atlas, improvedFog, renderWireframeTerrain || PryzmaShaders.isWorldWireframeActive(), hasWaterMask);
+		original.call(instance, group, renderPass, sampler, atlas, improvedFog, renderWireframeTerrain || net.pryzma.shader.debug.PrMeshDebug.isWorldMeshActive(), hasWaterMask);
 		if (pipeline != null) {
 			pipeline.setPhase(WorldRenderingPhase.NONE);
 		}
@@ -194,7 +194,7 @@ public class MixinLevelRenderer {
 			pipeline.setPhase(group == ChunkSectionLayerGroup.TRANSLUCENT ? WorldRenderingPhase.TERRAIN_TRANSLUCENT : WorldRenderingPhase.TERRAIN_SOLID);
 		}
 		sampler = pryzma$getTerrainSampler(sampler);
-		original.call(instance, group, renderPass, sampler, atlas, improvedFog, renderWireframeTerrain || PryzmaShaders.isWorldWireframeActive(), hasWaterMask);
+		original.call(instance, group, renderPass, sampler, atlas, improvedFog, renderWireframeTerrain || net.pryzma.shader.debug.PrMeshDebug.isWorldMeshActive(), hasWaterMask);
 		if (pipeline != null) {
 			pipeline.setPhase(WorldRenderingPhase.NONE);
 		}
@@ -206,7 +206,7 @@ public class MixinLevelRenderer {
 			pipeline.setPhase(WorldRenderingPhase.TERRAIN_TRANSLUCENT);
 		}
 		sampler = pryzma$getTerrainSampler(sampler);
-		original.call(instance, layers, sampler, renderPass, atlas, lightmap, improvedFog, renderWireframeTerrain || PryzmaShaders.isWorldWireframeActive(), oitStage, hasWaterMask);
+		original.call(instance, layers, sampler, renderPass, atlas, lightmap, improvedFog, renderWireframeTerrain || net.pryzma.shader.debug.PrMeshDebug.isWorldMeshActive(), oitStage, hasWaterMask);
 		if (pipeline != null) {
 			pipeline.setPhase(WorldRenderingPhase.NONE);
 		}

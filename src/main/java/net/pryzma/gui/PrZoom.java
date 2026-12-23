@@ -12,7 +12,7 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
  */
 public final class PrZoom {
     public static final KeyMapping KEY = new KeyMapping(
-            "pr.key.zoom",
+            PrKeyMappings.KEY_ZOOM,
             InputConstants.Type.KEYBOARD,
             InputConstants.KEY_C,
             PrKeyMappings.CATEGORY,

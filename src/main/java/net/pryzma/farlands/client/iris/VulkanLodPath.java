@@ -432,7 +432,7 @@ public final class VulkanLodPath implements ShaderPath {
 		int passH = rts.getHeight();
 		RenderPassDescriptor descriptor = descBuilder.build(new RenderPass.RenderArea(0, 0, passW, passH));
 		VulkanRenderPipeline vkPipeline = program.getOrCompileDhPipeline(
-			layout.subpass(0), fluid, net.pryzma.shader.PryzmaShaders.isWorldWireframeActive()
+			layout.subpass(0), fluid, net.pryzma.shader.debug.PrMeshDebug.isWorldMeshActive()
 		);
 
 		float lodClip = this.gbufferFallback

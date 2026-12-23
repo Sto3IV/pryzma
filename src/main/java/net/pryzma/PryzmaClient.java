@@ -79,6 +79,7 @@ public final class PryzmaClient {
                 PrKeyMappings.ensureSecondPosition();
             }
         });
+        gameBus.addListener(ScreenEvent.Render.Foreground.class, PrKeyMappings::onScreenRenderForeground);
         gameBus.addListener(ServerStartedEvent.class, event -> PrServerPriority.apply());
         gameBus.addListener(ServerTickEvent.Post.class, PrWorldControl::onServerTick);
         gameBus.addListener(ViewportEvent.RenderFog.class, PrRenderHooks::onRenderFog);

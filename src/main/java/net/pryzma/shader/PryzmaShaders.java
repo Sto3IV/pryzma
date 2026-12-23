@@ -82,7 +82,6 @@ public class PryzmaShaders {
 	private static ShaderConfig shaderConfig;
 	private static FileSystem zipFileSystem;
 	private static KeyMapping toggleShadersKeybind;
-	private static KeyMapping wireframeKeybind;
 	// Flag variable used when reloading
 	// Used in favor of queueDefaultShaderPackOptionValues() for resetting as the
 	// behavior is more concrete and therefore is more likely to repair a user's issues
@@ -192,35 +191,9 @@ public class PryzmaShaders {
 				setShadersDisabled();
 				fallback = true;
 			}
-		} else if (wireframeKeybind.consumeClick()) {
-			if (minecraft.player != null && !Minecraft.getInstance().isLocalServer()) {
-				minecraft.player.sendSystemMessage(Component.literal("No cheating; wireframe only in singleplayer!"));
-			}
+		} else {
+			net.pryzma.shader.debug.PrMeshDebug.pollNotice(minecraft);
 		}
-	}
-
-	public static KeyMapping getWireframeKeybind() {
-		ensureKeybindsCreated();
-		return wireframeKeybind;
-	}
-
-	public static boolean shouldActivateWireframe() {
-		return wireframeKeybind != null
-			&& wireframeKeybind.isDown()
-			&& Minecraft.getInstance().isLocalServer()
-			&& com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo().features().wireframeFillMode();
-	}
-
-	private static boolean renderingVanillaHand;
-
-	public static void setRenderingVanillaHand(boolean active) {
-		renderingVanillaHand = active;
-	}
-
-	public static boolean isWorldWireframeActive() {
-		return (net.pryzma.shader.vertices.ImmediateState.isRenderingLevel || renderingVanillaHand)
-			&& !net.pryzma.shader.shadows.ShadowRenderingState.areShadowsCurrentlyBeingRendered()
-			&& shouldActivateWireframe();
 	}
 
 	public static void toggleShaders(Minecraft minecraft, boolean enabled) throws IOException {
@@ -811,19 +784,13 @@ public class PryzmaShaders {
 		// Reload shaders lives on F3+R now so standalone R never collides with JEI, O is gone,
 		// and Toggle Shaders starts unbound so nobody flips their shaderpack off mid-fight by accident.
 		toggleShadersKeybind = ShaderPlatformHelpers.getInstance().registerKeyBinding(new KeyMapping(
-			"pryzma.keybind.toggleShaders",
+			"pr.key.toggle_shaders",
 			InputConstants.Type.KEYBOARD,
 			InputConstants.UNKNOWN.getValue(),
 			net.pryzma.gui.PrKeyMappings.CATEGORY,
 			1
 		));
-		wireframeKeybind = ShaderPlatformHelpers.getInstance().registerKeyBinding(new KeyMapping(
-			"pryzma.keybind.wireframe",
-			InputConstants.Type.KEYBOARD,
-			InputConstants.UNKNOWN.getValue(),
-			net.pryzma.gui.PrKeyMappings.CATEGORY,
-			2
-		));
+		net.pryzma.shader.debug.PrMeshDebug.ensureKeyRegistered();
 	}
 
 	public void onEarlyInitialize() {

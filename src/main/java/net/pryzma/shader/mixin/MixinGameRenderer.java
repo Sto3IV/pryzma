@@ -50,13 +50,13 @@ public class MixinGameRenderer {
 	@Inject(method = "renderItemInHand", at = @At("HEAD"))
 	private void pryzma$beginVanillaHandScope(CallbackInfo ci) {
 		if (!PryzmaShaders.isPackInUseQuick()) {
-			PryzmaShaders.setRenderingVanillaHand(true);
+			net.pryzma.shader.debug.PrMeshDebug.setRenderingVanillaHand(true);
 		}
 	}
 
 	@Inject(method = "renderItemInHand", at = @At("RETURN"))
 	private void pryzma$endVanillaHandScope(CallbackInfo ci) {
-		PryzmaShaders.setRenderingVanillaHand(false);
+		net.pryzma.shader.debug.PrMeshDebug.setRenderingVanillaHand(false);
 	}
 
 	@Redirect(method = "renderItemInHand", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;submitHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;Lnet/minecraft/client/renderer/state/level/FirstPersonHandsAndItemsRenderState;)V"))

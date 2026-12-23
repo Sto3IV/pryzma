@@ -54,4 +54,11 @@ class PrKeyMappingsTest {
                 order
         );
     }
+
+    @Test
+    void allPryzmaKeybindIdsShareUnifiedPrKeyPrefix() {
+        for (String id : List.of(PrKeyMappings.KEY_ZOOM, PrKeyMappings.KEY_TOGGLE_SHADERS, PrKeyMappings.KEY_MESH_VIEW)) {
+            org.junit.jupiter.api.Assertions.assertTrue(id.startsWith("pr.key."), "Expected pr.key.* prefix, got: " + id);
+        }
+    }
 }
