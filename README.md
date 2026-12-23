@@ -83,10 +83,11 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 
 | Keybind / Menu | Action |
 | :--- | :--- |
-| **`O`** *(or Video Settings → Shaders)* | Open the shaderpack selector & profile options |
+| **Options → Video Settings → Shaders...** | Open the shaderpack selector & profile options |
 | **`K`** | Toggle active shaders on/off live |
-| **`R`** | Hot-reload the current shaderpack |
+| **`F3 + R`** | Hot-reload the current shaderpack (keeps plain `R` free for recipe mods) |
 | **`C`** | Hold for smooth 4x optical zoom |
+| **`Ctrl + F`** / **`/`** *(in Video Settings)* | Search settings across all categories and languages |
 | **`F3`** | Open GPU-cached debug telemetry overlay |
 
 ---
@@ -196,7 +197,7 @@ Hold **`C`** to drop FOV smoothly 4x with camera damping — zero hotbar slot co
 ![Vanilla vs Pryzma Smooth Zoom](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_cmp_zoom.png)
 
 ### 10. GPU Performance Tuning & Cached F3 HUD
-Caches static F3 overlay geometry on the GPU instead of rebuilding thousands of text vertices per frame, batches hanging paintings into minimal draw calls, and culls distant ground decorators beyond `48–128` blocks.
+Caches static F3 overlay geometry on the GPU instead of rebuilding thousands of text vertices per frame, batches hanging paintings into minimal draw calls, and culls distant ground decorators beyond a configurable `48–256` block radius (`OFF` by default).
 
 ![Hardware F3 Telemetry Cache on Minecraft 26.3](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_f3_panel.png)
 
