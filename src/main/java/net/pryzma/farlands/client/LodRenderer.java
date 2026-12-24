@@ -119,6 +119,8 @@ public final class LodRenderer {
    private final List<LodRenderer.Mesh> waterDraws = new ArrayList<>();
    private boolean waterLayer;
    private boolean vanillaWater;
+   private int appliedBetterGrass = net.pryzma.PryzmaConfig.prBetterGrass;
+   private boolean appliedBetterSnow = net.pryzma.PryzmaConfig.prBetterSnow;
    private final AtomicBoolean vanillaWaterFlag = new AtomicBoolean();
    private @Nullable CompiledRenderPipeline plainTranslucent;
    private boolean pipelineProbed;
@@ -346,6 +348,14 @@ public final class LodRenderer {
          if (layer != this.waterLayer) {
             this.clearMeshes();
             this.waterLayer = layer;
+         }
+
+         int bgMode = net.pryzma.PryzmaConfig.prBetterGrass;
+         boolean bsMode = net.pryzma.PryzmaConfig.prBetterSnow;
+         if (bgMode != this.appliedBetterGrass || bsMode != this.appliedBetterSnow) {
+            this.clearMeshes();
+            this.appliedBetterGrass = bgMode;
+            this.appliedBetterSnow = bsMode;
          }
 
          // In MC 26.4 vanilla ChunkSectionLayer.TRANSLUCENT uses vertex-pulling TerrainVertexBuffer

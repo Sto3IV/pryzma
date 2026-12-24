@@ -1547,8 +1547,12 @@ public final class NoiseTerrain implements TerrainSource {
                int biomeId = this.biomeIds.id(biome);
                int fluid = w.fluidTop[i];
                boolean cold = !((Biome)biome.value()).warmEnoughToRain(pos.set(bx, Math.max(w.top[i], fluid), bz), this.seaLevel);
-               int gradientX = border ? 0 : Math.round((float)(this.surface(w, cx + 1, cz) - this.surface(w, cx - 1, cz)) / step);
-               int gradientZ = border ? 0 : Math.round((float)(this.surface(w, cx, cz + 1) - this.surface(w, cx, cz - 1)) / step);
+               int cxLo = Math.max(-1, cx - 1);
+               int cxHi = Math.min(64, cx + 1);
+               int czLo = Math.max(-1, cz - 1);
+               int czHi = Math.min(64, cz + 1);
+               int gradientX = cxHi == cxLo ? 0 : Math.round(2.0F * (this.surface(w, cxHi, cz) - this.surface(w, cxLo, cz)) / ((cxHi - cxLo) * step));
+               int gradientZ = czHi == czLo ? 0 : Math.round(2.0F * (this.surface(w, cx, czHi) - this.surface(w, cx, czLo)) / ((czHi - czLo) * step));
                boolean materials = rule != null;
                if (materials) {
                   try {
@@ -1586,7 +1590,7 @@ public final class NoiseTerrain implements TerrainSource {
 
                int cut = w.cut[i] < w.top[i] ? w.cut[i] : top;
                int floorTop = Math.min(top, cut);
-               boolean snow = cold && !border && snowCover && !iceberg && fluid == Integer.MIN_VALUE && cut >= top;
+               boolean snow = cold && snowCover && !iceberg && fluid == Integer.MIN_VALUE && cut >= top;
                if (iceberg) {
                   this.addIceberg(b, w.surfaceColumn, top, fluid, cold, biomeId, iceId, Block.getId(this.defaultFluid));
                } else if (fluid != Integer.MIN_VALUE) {
@@ -1626,6 +1630,26 @@ public final class NoiseTerrain implements TerrainSource {
                      int runBiome = this.biomeIds.id(biomeGetter.getBiome(bx, runTop - 1, bz));
                      if (this.materialRun(b, context, rule, bx, bz, runTop, runTop, runBottom, fullDepth, gapWater, runBiome, groundSky, false, snowId)) {
                         degraded = true;
+                     }
+                  }
+
+                  b.end(cx, cz);
+               } else if (materials) {
+                  // The 66x66 DensityVolume was already sampled for the [-1, 64] halo, yet skipping surface rules
+                  // on border cells filled the entire halo with bare stone (and turned the snow branch below into
+                  // dead code), drawing ruler-straight 64x64 dirt seams across every Fancy mountain slope.
+                  // One 1-block surface probe here kills the grid lines completely. Do not put !border back.
+                  int waterHeight = fluid == Integer.MIN_VALUE ? Integer.MIN_VALUE : fluid;
+                  if (this.materialRun(b, context, rule, bx, bz, top, floorTop, w.bottom[i], 1, waterHeight, biomeId, groundSky, snow, snowId)) {
+                     degraded = true;
+                  }
+
+                  for (int r = 0; r < w.runCount[i]; r++) {
+                     int runTop = w.runs[(i * 8 + r) * 2];
+                     int above = r == 0 ? w.bottom[i] : w.runs[(i * 8 + r - 1) * 2 + 1];
+                     this.gapFluid(b, runTop, above, biomeId, fluidId);
+                     if (runTop > w.runs[(i * 8 + r) * 2 + 1]) {
+                        b.add(Span.pack(runTop, w.runs[(i * 8 + r) * 2 + 1], defaultId, biomeId, groundSky, 0));
                      }
                   }
 

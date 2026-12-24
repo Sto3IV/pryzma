@@ -10,22 +10,25 @@ import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.CrossCollisionBlock;
 import net.minecraft.world.level.block.DiodeBlock;
-import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.FlowerPotBlock;
 import net.minecraft.world.level.block.IronBarsBlock;
 import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.LilyPadBlock;
 import net.minecraft.world.level.block.RedstoneWireBlock;
 import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.SugarCaneBlock;
+import net.minecraft.world.level.block.VegetationBlock;
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
@@ -33,7 +36,6 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * Universal Better Snow engine for Vanilla and modded blocks.
@@ -67,68 +69,117 @@ public final class PrBetterSnow {
     }
 
     /**
-     * Determines whether {@code state} can receive Better Snow underneath/around it.
+     * Determines whether {@code state} is a block type that can host a ground snow layer,
+     * independent of world position.
      */
-    public static boolean isSnowEligible(BlockState state, BlockAndTintGetter level, BlockPos pos) {
-        if (state.isAir()) {
+    public static boolean isSnowBlockCandidate(BlockState state) {
+        if (state == null || state.isAir() || state.isSolidRender()) {
             return false;
         }
-        if (state.is(Blocks.SNOW) || state.is(Blocks.SNOW_BLOCK)) {
+        if (state.is(BlockTags.SNOW) || state.is(Blocks.SNOW) || state.is(Blocks.SNOW_BLOCK)) {
+            return false;
+        }
+        if (!state.getFluidState().isEmpty()) {
+            return false;
+        }
+
+        Block block = state.getBlock();
+        // Mojang quietly split BushBlock into VegetationBlock in 26.4, and half the ecosystem tags
+        // flowering tree leaves under #minecraft:flowers. Filter leaves and waterlilies up front or
+        // blossom canopies turn into cursed z-fighting snowballs.
+        if (block instanceof LeavesBlock || state.is(BlockTags.LEAVES) || block instanceof LilyPadBlock) {
+            return false;
+        }
+        if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
+                && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) != DoubleBlockHalf.LOWER) {
             return false;
         }
 
         // Fences, walls, glass panes, iron bars
-        if (state.getBlock() instanceof FenceBlock
-                || state.getBlock() instanceof WallBlock
-                || state.getBlock() instanceof IronBarsBlock
-                || state.getBlock() instanceof CrossCollisionBlock
-                || state.getBlock() instanceof FenceGateBlock) {
+        if (block instanceof FenceBlock
+                || block instanceof WallBlock
+                || block instanceof IronBarsBlock
+                || block instanceof CrossCollisionBlock
+                || block instanceof FenceGateBlock) {
             return true;
         }
 
         // Stairs & Slabs (must be bottom half)
-        if (state.getBlock() instanceof StairBlock) {
+        if (block instanceof StairBlock) {
             return state.hasProperty(BlockStateProperties.HALF) && state.getValue(BlockStateProperties.HALF) == Half.BOTTOM;
         }
-        if (state.getBlock() instanceof SlabBlock) {
+        if (block instanceof SlabBlock) {
             return state.hasProperty(BlockStateProperties.SLAB_TYPE) && state.getValue(BlockStateProperties.SLAB_TYPE) == SlabType.BOTTOM;
         }
 
-        // Plants, flowers, saplings, crops
-        if (state.getBlock() instanceof BushBlock || state.getBlock() instanceof SugarCaneBlock) {
-            if (state.getBlock() instanceof DoublePlantBlock) {
-                return state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
-                        && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER;
-            }
+        // All 26.4+ vegetation (short/tall grass, ferns, clovers, shrubs, flowers, saplings, crops, mushrooms)
+        if (block instanceof VegetationBlock || block instanceof SugarCaneBlock) {
             return true;
         }
 
         // Floor attachments: levers, buttons, redstone wire, lanterns, flower pots
-        if (state.getBlock() instanceof RedstoneWireBlock || state.getBlock() instanceof FlowerPotBlock) {
+        if (block instanceof RedstoneWireBlock || block instanceof FlowerPotBlock || block instanceof DiodeBlock) {
             return true;
         }
-        if (state.getBlock() instanceof LeverBlock || state.getBlock() instanceof ButtonBlock) {
+        if (block instanceof LeverBlock || block instanceof ButtonBlock) {
             return state.hasProperty(BlockStateProperties.ATTACH_FACE) && state.getValue(BlockStateProperties.ATTACH_FACE) == AttachFace.FLOOR;
         }
-        if (state.getBlock() instanceof DiodeBlock) {
-            return true;
-        }
-        if (state.getBlock() instanceof LanternBlock) {
+        if (block instanceof LanternBlock) {
             return state.hasProperty(BlockStateProperties.HANGING) && !state.getValue(BlockStateProperties.HANGING);
         }
 
-        // Tag fallback
-        return state.is(BlockTags.FLOWERS) || state.is(BlockTags.CROPS) || state.is(BlockTags.SAPLINGS);
+        // Tag fallback for modded non-VegetationBlock flora & pots
+        return state.is(BlockTags.FLOWERS)
+                || state.is(BlockTags.SMALL_FLOWERS)
+                || state.is(BlockTags.FLOWER_POTS)
+                || state.is(BlockTags.CROPS)
+                || state.is(BlockTags.SAPLINGS);
     }
 
     /**
-     * Checks whether at least one horizontal neighbor is a snow block or layer.
+     * Verifies that the block directly below {@code pos} provides a valid surface for a snow layer,
+     * preventing floating snow sheets over water, air, or lower plant stems.
+     */
+    public static boolean hasSnowSupport(@Nullable BlockAndTintGetter level, @Nullable BlockPos pos) {
+        if (level == null || pos == null) {
+            return true;
+        }
+        BlockPos belowPos = pos.below();
+        BlockState belowState = level.getBlockState(belowPos);
+        if (belowState.isAir() || !belowState.getFluidState().isEmpty() || belowState.is(BlockTags.CANNOT_SUPPORT_SNOW_LAYER)) {
+            return false;
+        }
+        if (belowState.is(BlockTags.SUPPORT_OVERRIDE_SNOW_LAYER)
+                || belowState.is(BlockTags.SUPPORTS_CROPS)
+                || belowState.is(Blocks.FARMLAND)
+                || belowState.is(Blocks.DIRT_PATH)
+                || Blocks.FARMLAND.getClass().isInstance(belowState.getBlock())
+                || Blocks.DIRT_PATH.getClass().isInstance(belowState.getBlock())) {
+            return true;
+        }
+        if (belowState.is(Blocks.SNOW)
+                && belowState.hasProperty(SnowLayerBlock.LAYERS)
+                && belowState.getValue(SnowLayerBlock.LAYERS) == 8) {
+            return true;
+        }
+        return Block.isFaceFull(belowState.getCollisionShape(level, belowPos), Direction.UP);
+    }
+
+    /**
+     * Determines whether {@code state} can receive Better Snow underneath/around it at {@code pos}.
+     */
+    public static boolean isSnowEligible(BlockState state, BlockAndTintGetter level, BlockPos pos) {
+        return isSnowBlockCandidate(state) && hasSnowSupport(level, pos);
+    }
+
+    /**
+     * Checks whether at least one horizontal neighbor is a snow block, snow layer, or snowy turf.
      */
     public static boolean hasSnowNeighbours(BlockAndTintGetter level, BlockPos pos) {
         for (Direction dir : Direction.Plane.HORIZONTAL) {
             BlockPos neighborPos = pos.relative(dir);
             BlockState neighbor = level.getBlockState(neighborPos);
-            if (neighbor.is(Blocks.SNOW) || neighbor.is(Blocks.SNOW_BLOCK)) {
+            if (neighbor.is(BlockTags.SNOW) || neighbor.is(Blocks.SNOW) || neighbor.is(Blocks.SNOW_BLOCK)) {
                 return true;
             }
             if (neighbor.hasProperty(BlockStateProperties.SNOWY) && neighbor.getValue(BlockStateProperties.SNOWY)) {
@@ -143,8 +194,10 @@ public final class PrBetterSnow {
     }
 
     /**
-     * Performs auxiliary rendering of a 1-layer snow model at {@code pos},
-     * negating the host block's offset so the snow layer sits flush on the grid.
+     * Performs auxiliary rendering of a 1-layer snow model at {@code pos}.
+     * In MC 26.4+, {@link ModelBlockRenderer#tesselateBlock} receives grid-aligned {@code (x, y, z)}
+     * coordinates before applying {@code blockState.getOffset(pos)} internally, so passing {@code (x, y, z)}
+     * directly places the snow layer flush on the block grid without double-offsetting XZ-shifted flora.
      */
     public static void renderSnow(
             ModelBlockRenderer renderer,
@@ -166,11 +219,9 @@ public final class PrBetterSnow {
                 snowModel = model;
             }
             if (model != null) {
-                Vec3 offset = hostState.getOffset(pos);
-                float ox = (float) (x - offset.x);
-                float oy = (float) (y - offset.y);
-                float oz = (float) (z - offset.z);
-                renderer.tesselateBlock(output, ox, oy, oz, level, pos, snowState, model, seed);
+                // 26.4 tesselateBlock already adds host getOffset(pos) internally — subtracting it manually
+                // like the old pipeline shifted every snow plate off-grid under XZ-jittered tall grass.
+                renderer.tesselateBlock(output, x, y, z, level, pos, snowState, model, seed);
             }
         } finally {
             RENDERING_SNOW.set(false);

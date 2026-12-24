@@ -28,6 +28,10 @@ public final class PrCtmModel extends DelegateBlockStateModel {
         super(original);
     }
 
+    public static boolean isDynamicPart(@Nullable BlockStateModelPart part) {
+        return part instanceof PrCtmPart;
+    }
+
     @Override
     public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, List<BlockStateModelPart> parts) {
         if (!PryzmaCtm.enabled()) {

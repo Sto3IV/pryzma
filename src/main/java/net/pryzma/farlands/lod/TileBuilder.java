@@ -127,7 +127,7 @@ public final class TileBuilder {
             for (int i = 0; i < count - 1; i++) {
                long upper = this.data[base + i];
                int gap = Span.bottom(upper) - Span.top(this.data[base + i + 1]);
-               if (gap > 0 && gap <= maxGap && Block.stateById(Span.state(upper)).getFluidState().isEmpty() && !BlockShapes.loose(Span.state(upper))) {
+               if (gap > 0 && gap <= maxGap && canCloseGap(Span.state(upper))) {
                   this.data[base + i] = Span.withBottom(upper, Span.top(this.data[base + i + 1]));
                }
             }
@@ -137,6 +137,14 @@ public final class TileBuilder {
 
    public boolean has(int x, int z) {
       return this.counts[LodTile.cell(x, z)] > 0;
+   }
+
+   private static boolean canCloseGap(int stateId) {
+      try {
+         return Block.stateById(stateId).getFluidState().isEmpty() && !BlockShapes.loose(stateId);
+      } catch (Throwable ignored) {
+         return false;
+      }
    }
 
    public LodTile build(int level, int tx, int tz, long realMask, boolean complete) {

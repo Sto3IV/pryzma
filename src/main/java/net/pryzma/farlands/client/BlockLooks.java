@@ -28,9 +28,12 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.material.FluidState;
+import net.pryzma.render.PrBetterGrass;
+import net.pryzma.render.PrBetterSnow;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
@@ -42,6 +45,8 @@ public final class BlockLooks {
    private static final int TINT_BITS = 14;
    private volatile BlockLooks.Look[] looks = new BlockLooks.Look[0];
    private volatile BlockLooks.Tint[] tints = new BlockLooks.Tint[16384];
+   private volatile BlockLooks.@Nullable Look cachedSnowLayerLook;
+   private int snowLayerStateId = -1;
    private final ThreadLocal<TintLevel> tintLevels = ThreadLocal.withInitial(TintLevel::new);
    private final ThreadLocal<MutableBlockPos> tintPositions = ThreadLocal.withInitial(MutableBlockPos::new);
    private final ThreadLocal<List<BlockStateModelPart>> parts = ThreadLocal.withInitial(ArrayList::new);
@@ -53,6 +58,31 @@ public final class BlockLooks {
    public void clear() {
       this.looks = new BlockLooks.Look[0];
       this.tints = new BlockLooks.Tint[16384];
+      this.cachedSnowLayerLook = null;
+   }
+
+   public void putLook(int stateId, BlockLooks.Look look) {
+      this.remember(stateId, look);
+   }
+
+   public void setSnowLayerStateId(int stateId) {
+      this.snowLayerStateId = stateId;
+      this.cachedSnowLayerLook = null;
+   }
+
+   public BlockLooks.@Nullable Look snowLayerLook() {
+      BlockLooks.Look known = this.cachedSnowLayerLook;
+      if (known != null) {
+         return known;
+      }
+      try {
+         int id = this.snowLayerStateId >= 0 ? this.snowLayerStateId : Block.getId(Blocks.SNOW.defaultBlockState());
+         known = this.look(id);
+         this.cachedSnowLayerLook = known;
+         return known;
+      } catch (Throwable ignored) {
+         return null;
+      }
    }
 
    public BlockLooks.Look look(int stateId) {
@@ -115,8 +145,29 @@ public final class BlockLooks {
             float[] cover = cover(list);
             int segments = cover[0] > 0.0F && cover[0] >= cover[1] ? Math.max(1, Math.min(4, Math.round(cover[0] * 4.0F))) : 0;
             int height = segments > 0 ? Math.max(1, Math.min(15, Math.round(cover[2] * 16.0F))) : 16;
+            boolean snowHost = PrBetterSnow.isSnowBlockCandidate(state);
             return new BlockLooks.Look(
-               sprite, sprite, sprite, tintIndex, tintIndex, tintIndex, false, true, height, material(state, false), true, false, water, segments, false
+               sprite,
+               sprite,
+               sprite,
+               tintIndex,
+               tintIndex,
+               tintIndex,
+               false,
+               true,
+               height,
+               material(state, false),
+               true,
+               false,
+               water,
+               segments,
+               false,
+               false,
+               false,
+               false,
+               snowHost,
+               false,
+               -1
             );
          } else {
             BakedQuad up = find(list, Direction.UP);
@@ -133,6 +184,15 @@ public final class BlockLooks {
             BakedQuad any = up != null ? up : side;
             boolean translucent = any != null && any.materialInfo().layer() == ChunkSectionLayer.TRANSLUCENT;
             boolean mixed = mixedSides(list);
+            boolean dirtPath = PrBetterGrass.isDirtPathState(state);
+            boolean distinctTopBottom = up != null && down != null && up.materialInfo().sprite() != down.materialInfo().sprite();
+            boolean turf = PrBetterGrass.isExplicitTurfState(state) || (distinctTopBottom && PrBetterGrass.isHeuristicTurfState(state));
+            boolean snowSource = isSnowSourceState(state);
+            boolean snowHost = PrBetterSnow.isSnowBlockCandidate(state);
+            boolean snowSupport = isSnowSupportState(state);
+            int snowyStateId = state.hasProperty(BlockStateProperties.SNOWY) && !state.getValue(BlockStateProperties.SNOWY)
+               ? Block.getId(state.setValue(BlockStateProperties.SNOWY, true))
+               : -1;
             BlockLooks.Look own = new BlockLooks.Look(
                top,
                sideSprite,
@@ -148,7 +208,13 @@ public final class BlockLooks {
                translucent,
                -1,
                0,
-               sideSprite != baseSide
+               sideSprite != baseSide,
+               turf,
+               dirtPath,
+               snowSource,
+               snowHost,
+               snowSupport,
+               snowyStateId
             );
             BlockState plain = state.getBlock().defaultBlockState();
             if (mixed && plain != state && onlyFlags(state, plain) && uniformSides(plain)) {
@@ -168,12 +234,45 @@ public final class BlockLooks {
                   own.translucent(),
                   -1,
                   0,
-                  base.layered()
+                  base.layered(),
+                  own.turf(),
+                  own.dirtPath(),
+                  own.snowSource(),
+                  own.snowHost(),
+                  own.snowSupport(),
+                  own.snowyStateId()
                );
             } else {
                return own;
             }
          }
+      }
+   }
+
+   private static boolean isSnowSourceState(BlockState state) {
+      if (state.is(BlockTags.SNOW) || state.is(Blocks.SNOW) || state.is(Blocks.SNOW_BLOCK)) {
+         return true;
+      }
+      return state.hasProperty(BlockStateProperties.SNOWY) && state.getValue(BlockStateProperties.SNOWY);
+   }
+
+   private static boolean isSnowSupportState(BlockState state) {
+      if (state.isAir() || !state.getFluidState().isEmpty() || state.is(BlockTags.CANNOT_SUPPORT_SNOW_LAYER)) {
+         return false;
+      }
+      if (state.is(BlockTags.SUPPORT_OVERRIDE_SNOW_LAYER)
+         || state.is(BlockTags.SUPPORTS_CROPS)
+         || state.is(Blocks.FARMLAND)
+         || PrBetterGrass.isDirtPathState(state)) {
+         return true;
+      }
+      if (state.is(Blocks.SNOW) && state.hasProperty(SnowLayerBlock.LAYERS) && state.getValue(SnowLayerBlock.LAYERS) == 8) {
+         return true;
+      }
+      try {
+         return Block.isFaceFull(state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO), Direction.UP);
+      } catch (RuntimeException e) {
+         return state.isSolidRender();
       }
    }
 
@@ -377,8 +476,8 @@ public final class BlockLooks {
       return this.tint(stateId, tintIndex, fluid, biomeId, biomes, 0, 0);
    }
 
-   public int tint(int stateId, int tintIndex, boolean fluid, int biomeId, Registry<Biome> biomes, int x, int z) {
-      if (tintIndex < 0) {
+   public int tint(int stateId, int tintIndex, boolean fluid, int biomeId, @Nullable Registry<Biome> biomes, int x, int z) {
+      if (tintIndex < 0 || biomes == null) {
          return 16777215;
       }
 
@@ -446,8 +545,55 @@ public final class BlockLooks {
       boolean translucent,
       int water,
       int segments,
-      boolean layered
+      boolean layered,
+      boolean turf,
+      boolean dirtPath,
+      boolean snowSource,
+      boolean snowHost,
+      boolean snowSupport,
+      int snowyStateId
    ) {
+      public Look(
+         int top,
+         int side,
+         int bottom,
+         int topTint,
+         int sideTint,
+         int bottomTint,
+         boolean fluid,
+         boolean cutout,
+         int height,
+         int material,
+         boolean plant,
+         boolean translucent,
+         int water,
+         int segments,
+         boolean layered
+      ) {
+         this(
+            top,
+            side,
+            bottom,
+            topTint,
+            sideTint,
+            bottomTint,
+            fluid,
+            cutout,
+            height,
+            material,
+            plant,
+            translucent,
+            water,
+            segments,
+            layered,
+            false,
+            false,
+            false,
+            false,
+            false,
+            -1
+         );
+      }
    }
 
    private record Tint(long key, int color) {

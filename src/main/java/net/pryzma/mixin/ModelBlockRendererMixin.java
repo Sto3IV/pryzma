@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockQuadOutput;
@@ -20,7 +21,9 @@ import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.pryzma.PryzmaConfig;
 import net.pryzma.color.PryzmaColormaps;
 import net.pryzma.render.PrBetterGrass;
@@ -58,6 +61,44 @@ abstract class ModelBlockRendererMixin {
         CallbackInfo ci
     ) {
         PrBetterGrass.setContext(level, pos, state);
+    }
+
+    @WrapOperation(
+        method = "tesselateBlock(Lnet/minecraft/client/renderer/block/BlockQuadOutput;FFFLnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;J)V",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/block/dispatch/BlockStateModel;collectParts(Lnet/minecraft/client/renderer/block/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;Ljava/util/List;)V"
+        )
+    )
+    private void prCollectSnowyTurfParts(
+        BlockStateModel model,
+        BlockAndTintGetter level,
+        BlockPos pos,
+        BlockState state,
+        RandomSource random,
+        List<BlockStateModelPart> parts,
+        Operation<Void> original
+    ) {
+        if (PryzmaConfig.prBetterSnow
+                && !PrBetterSnow.isRenderingSnow()
+                && state.hasProperty(BlockStateProperties.SNOWY)
+                && !state.getValue(BlockStateProperties.SNOWY)) {
+            BlockPos abovePos = pos.above();
+            BlockState aboveState = level.getBlockState(abovePos);
+            if (PrBetterSnow.shouldRender(level, aboveState, abovePos)) {
+                BlockState snowyState = state.setValue(BlockStateProperties.SNOWY, true);
+                BlockStateModel snowyModel = Minecraft.getInstance()
+                        .getModelManager()
+                        .getBlockStateModelSet()
+                        .get(snowyState);
+                if (snowyModel != null) {
+                    PrBetterGrass.setContext(level, pos, snowyState);
+                    original.call(snowyModel, level, pos, snowyState, random, parts);
+                    return;
+                }
+            }
+        }
+        original.call(model, level, pos, state, random, parts);
     }
 
     @Inject(
