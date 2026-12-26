@@ -114,7 +114,9 @@ void main() {
     vec3 color = (materialFlags & 1u) != 0u ? average.rgb * 0.62 : average.rgb;
     float alpha = layered ? 1.0 : min(average.a, 1.0);
     bool plant = (materialFlags & 4u) != 0u;
-    if (plant && FarlandsParams.y < 0.5) {
+    // Bit 0 belongs to SkyFog; shifting the cutoff into the upper bits lets the slider sweep 64m..512m live with zero remeshing.
+    int plantCutoff = FarlandsCameraBlock.w >> 1;
+    if (plant && (FarlandsParams.y < 0.5 || plantCutoff <= 0 || cylindricalVertexDistance > float(plantCutoff))) {
         discard;
     }
     uint segments = (materialFlags >> 4) & 7u;

@@ -16,9 +16,12 @@ import net.minecraft.client.resources.language.I18n;
 final class PrTooltips {
     private static int DELAY_MS = 700;
     private static final int MAX_LINES = 10;
-    private static final int PANEL = 0xE0000000;
+    private static final int PANEL = 0xF7080B10;
+    private static final int BORDER = 0x884A5B6E;
+    private static final int TITLE_TEXT = 0xFFFFFFFF;
     private static final int TEXT = 0xFFDDDDDD;
     private static final int WARNING = 0xFFFF2020;
+    private static final int BREADCRUMB = 0xFF7CCEF0;
 
     private final Screen screen;
     private int lastX;
@@ -31,6 +34,30 @@ final class PrTooltips {
 
     /** @param keyOf tooltip key of a widget, or {@code null} when it has none */
     void render(GuiGraphicsExtractor g, int x, int y, List<AbstractWidget> widgets, Function<AbstractWidget, String> keyOf) {
+        render(g, x, y, widgets, keyOf, null);
+    }
+
+    /** Renders tooltip with an optional category breadcrumb line (used in search results). */
+    void render(GuiGraphicsExtractor g, int x, int y, List<AbstractWidget> widgets,
+                Function<AbstractWidget, String> keyOf, Function<AbstractWidget, String> breadcrumbOf) {
+        AbstractWidget hovered = widgetAt(widgets, x, y);
+        String key = hovered == null ? null : keyOf.apply(hovered);
+        String breadcrumb = (hovered == null || breadcrumbOf == null) ? null : breadcrumbOf.apply(hovered);
+        renderKey(g, x, y, key, breadcrumb);
+    }
+
+    /** Renders tooltip for a resolved key and optional breadcrumb (supports non-widget regions like lists). */
+    void renderKey(GuiGraphicsExtractor g, int x, int y, String key, String breadcrumb) {
+        renderKeyInternal(g, x, y, key, breadcrumb, 6);
+    }
+
+    /** Renders a bordered tooltip card over dense scrollable lists with custom header/footer clearance. */
+    void renderOverList(GuiGraphicsExtractor g, int x, int y, String key, int verticalMargin) {
+        renderKeyInternal(g, x, y, key, null, verticalMargin);
+    }
+
+    private void renderKeyInternal(GuiGraphicsExtractor g, int x, int y, String key, String breadcrumb,
+                                   int verticalMargin) {
         if (DELAY_MS > 0 && (Math.abs(x - lastX) > 5 || Math.abs(y - lastY) > 5)) {
             lastX = x;
             lastY = y;
@@ -40,16 +67,19 @@ final class PrTooltips {
         if (System.currentTimeMillis() < stillSince + DELAY_MS) {
             return;
         }
-        AbstractWidget hovered = widgetAt(widgets, x, y);
-        String key = hovered == null ? null : keyOf.apply(hovered);
         List<String> rawLines = key == null ? List.of() : lines(key);
-        if (rawLines.isEmpty()) {
+        if (rawLines.isEmpty() && (breadcrumb == null || breadcrumb.isEmpty())) {
             return;
         }
 
         net.minecraft.client.gui.Font font = screen.getMinecraft().font;
         int maxAllowedLineWidth = Math.max(200, Math.min(320, screen.width - 32));
-        List<String> lines = wrapLines(font, rawLines, maxAllowedLineWidth);
+        List<String> lines = new ArrayList<>();
+        boolean hasBreadcrumb = breadcrumb != null && !breadcrumb.isEmpty();
+        if (hasBreadcrumb) {
+            lines.add(breadcrumb);
+        }
+        lines.addAll(wrapLines(font, rawLines, maxAllowedLineWidth));
         if (lines.size() > MAX_LINES) {
             lines = new ArrayList<>(lines.subList(0, MAX_LINES));
             lines.set(MAX_LINES - 1, lines.get(MAX_LINES - 1) + " ...");
@@ -62,22 +92,41 @@ final class PrTooltips {
         int panelWidth = Math.min(Math.max(200, maxTextWidth + 14), screen.width - 16);
         int panelHeight = 8 + lines.size() * 11;
         int x1 = Math.max(8, Math.min(screen.width / 2 - panelWidth / 2, screen.width - panelWidth - 8));
-        
-        // Position panel at top or bottom half opposite to the hovered cursor so it never covers the button
+
+        // Position panel at top or bottom half opposite to the hovered cursor so it never covers the hovered control
+        int margin = Math.max(4, verticalMargin);
         int y1;
         if (y < screen.height / 2) {
-            y1 = screen.height - panelHeight - 6;
+            y1 = screen.height - panelHeight - margin;
         } else {
-            y1 = 6;
+            y1 = margin;
         }
         y1 = Math.max(4, Math.min(y1, screen.height - panelHeight - 4));
 
+        int titleLineIndex = hasBreadcrumb ? 1 : 0;
+
+        // The old 0xE0000000 slab bled white KeyBindsList labels right through the tooltip body,
+        // and split(" ") down in wrapLines was quietly eating our two-space bullet indents whenever a line wrapped.
         g.nextStratum();
         g.fill(x1, y1, x1 + panelWidth, y1 + panelHeight, PANEL);
+        g.fill(x1, y1, x1 + panelWidth, y1 + 1, BORDER);
+        g.fill(x1, y1 + panelHeight - 1, x1 + panelWidth, y1 + panelHeight, BORDER);
+        g.fill(x1, y1, x1 + 1, y1 + panelHeight, BORDER);
+        g.fill(x1 + panelWidth - 1, y1, x1 + panelWidth, y1 + panelHeight, BORDER);
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
             if (!line.isEmpty()) {
-                g.text(font, line, x1 + 7, y1 + 5 + i * 11, line.endsWith("!") ? WARNING : TEXT, true);
+                int color;
+                if (i == 0 && hasBreadcrumb) {
+                    color = BREADCRUMB;
+                } else if (line.endsWith("!")) {
+                    color = WARNING;
+                } else if (i == titleLineIndex) {
+                    color = TITLE_TEXT;
+                } else {
+                    color = TEXT;
+                }
+                g.text(font, line, x1 + 7, y1 + 5 + i * 11, color, true);
             }
         }
     }
@@ -93,25 +142,34 @@ final class PrTooltips {
                 wrapped.add(raw);
                 continue;
             }
-            String[] words = raw.split(" ");
-            StringBuilder sb = new StringBuilder();
+            int lead = 0;
+            while (lead < raw.length() && raw.charAt(lead) == ' ') {
+                lead++;
+            }
+            String indent = raw.substring(0, lead);
+            String[] words = raw.substring(lead).split(" +");
+            StringBuilder sb = new StringBuilder(indent);
             for (String word : words) {
-                if (font.width(word) > maxLineWidth) {
-                    if (sb.length() > 0) {
+                if (word.isEmpty()) {
+                    continue;
+                }
+                if (font.width(indent + word) > maxLineWidth) {
+                    // CJK/Thai/long token without spaces: break cleanly by character width
+                    if (sb.length() > indent.length()) {
                         wrapped.add(sb.toString());
-                        sb = new StringBuilder();
+                        sb = new StringBuilder(indent);
                     }
-                    StringBuilder chunk = new StringBuilder();
+                    StringBuilder chunk = new StringBuilder(indent);
                     for (int idx = 0; idx < word.length(); idx++) {
                         char ch = word.charAt(idx);
-                        if (chunk.length() > 0 && font.width(chunk.toString() + ch) > maxLineWidth) {
+                        if (chunk.length() > indent.length() && font.width(chunk.toString() + ch) > maxLineWidth) {
                             wrapped.add(chunk.toString());
-                            chunk = new StringBuilder();
+                            chunk = new StringBuilder(indent);
                         }
                         chunk.append(ch);
                     }
                     sb = chunk;
-                } else if (sb.length() == 0) {
+                } else if (sb.length() == indent.length()) {
                     sb.append(word);
                 } else {
                     String test = sb + " " + word;
@@ -119,11 +177,11 @@ final class PrTooltips {
                         sb.append(" ").append(word);
                     } else {
                         wrapped.add(sb.toString());
-                        sb = new StringBuilder(word);
+                        sb = new StringBuilder(indent).append(word);
                     }
                 }
             }
-            if (sb.length() > 0) {
+            if (sb.length() > indent.length()) {
                 wrapped.add(sb.toString());
             }
         }

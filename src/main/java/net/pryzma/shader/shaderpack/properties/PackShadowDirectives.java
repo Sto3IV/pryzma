@@ -25,6 +25,7 @@ public class PackShadowDirectives {
 	private final boolean shouldRenderTranslucent;
 	private final boolean shouldRenderEntities;
 	private final boolean shouldRenderPlayer;
+	private final boolean playerShadowExplicitlyDisabled;
 	private final boolean shouldRenderBlockEntities;
 	private final boolean shouldRenderLightBlockEntities;
 	private final ShadowCullState cullingState;
@@ -88,6 +89,7 @@ public class PackShadowDirectives {
 		this.shouldRenderTranslucent = properties.getShadowTranslucent().orElse(true);
 		this.shouldRenderEntities = properties.getShadowEntities().orElse(true);
 		this.shouldRenderPlayer = properties.getShadowPlayer().orElse(false);
+		this.playerShadowExplicitlyDisabled = properties.getShadowPlayer() == OptionalBoolean.FALSE;
 		this.shouldRenderBlockEntities = properties.getShadowBlockEntities().orElse(true);
 		this.shouldRenderLightBlockEntities = properties.getShadowLightBlockEntities().orElse(false);
 		this.cullingState = properties.getShadowCulling();
@@ -116,6 +118,7 @@ public class PackShadowDirectives {
 		this.shouldRenderTranslucent = shadowDirectives.shouldRenderTranslucent;
 		this.shouldRenderEntities = shadowDirectives.shouldRenderEntities;
 		this.shouldRenderPlayer = shadowDirectives.shouldRenderPlayer;
+		this.playerShadowExplicitlyDisabled = shadowDirectives.playerShadowExplicitlyDisabled;
 		this.shouldRenderBlockEntities = shadowDirectives.shouldRenderBlockEntities;
 		this.shouldRenderLightBlockEntities = shadowDirectives.shouldRenderLightBlockEntities;
 		this.cullingState = shadowDirectives.cullingState;
@@ -267,6 +270,10 @@ public class PackShadowDirectives {
 
 	public boolean shouldRenderPlayer() {
 		return shouldRenderPlayer;
+	}
+
+	public boolean isPlayerShadowExplicitlyDisabled() {
+		return playerShadowExplicitlyDisabled;
 	}
 
 	public boolean shouldRenderBlockEntities() {

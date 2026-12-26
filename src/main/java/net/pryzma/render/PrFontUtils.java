@@ -26,16 +26,26 @@ import net.pryzma.mixin.MinecraftAccessor;
  * resource pack font filtering when custom fonts are disabled, and live font reloading.
  */
 public final class PrFontUtils {
+    private static final Object RELOAD_LOCK = new Object();
+    private static boolean reloadInFlight = false;
+    private static boolean reloadPending = false;
+
     private PrFontUtils() {}
+
+    /** Returns true when vanilla Force Unicode Font is active (overrides both OS and resource-pack fonts). */
+    public static boolean isForceUnicodeActive() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc != null && mc.options != null && Boolean.TRUE.equals(mc.options.forceUnicodeFont().get());
+    }
 
     /**
      * Resolves high-definition bitmap font textures (Classic resource-pack formats)
-     * when Custom Fonts is enabled.
+     * when Custom Fonts is enabled and Force Unicode is off.
      *
      * <p>Checks {@code assets/<namespace>/optifine/font/...} and {@code assets/<namespace>/mcpatcher/font/...}.
      */
     public static Identifier getHdFontLocation(Identifier fontLoc, ResourceManager rm) {
-        if (!PryzmaConfig.prCustomFonts || fontLoc == null || rm == null) {
+        if (!PryzmaConfig.prCustomFonts || isForceUnicodeActive() || fontLoc == null || rm == null) {
             return fontLoc;
         }
 
@@ -74,7 +84,7 @@ public final class PrFontUtils {
         Identifier location,
         Operation<InputStream> original
     ) throws IOException {
-        if (!PryzmaConfig.prCustomFonts) {
+        if (!PryzmaConfig.prCustomFonts || isForceUnicodeActive()) {
             try {
                 List<Resource> stack = rm.getResourceStack(location);
                 for (Resource res : stack) {
@@ -99,7 +109,7 @@ public final class PrFontUtils {
      * stripping any font definitions originating from custom resource packs (e.g. TTF/OTF definitions).
      */
     public static List<Resource> filterCustomFontResources(List<Resource> resources) {
-        if (resources == null || resources.isEmpty() || PryzmaConfig.prCustomFonts) {
+        if (resources == null || resources.isEmpty() || (PryzmaConfig.prCustomFonts && !isForceUnicodeActive())) {
             return resources;
         }
 
@@ -110,6 +120,34 @@ public final class PrFontUtils {
             }
         }
         return filtered;
+    }
+
+    /**
+     * Checks whether any non-vanilla user resource pack currently provides a custom default font
+     * (either via a {@code font/default.json} / {@code font/include/default.json} definition or
+     * custom bitmap sheets under {@code textures/font/}, {@code optifine/font/}, or {@code mcpatcher/font/}).
+     */
+    public static boolean hasResourcePackDefaultFont(ResourceManager rm) {
+        if (rm == null) {
+            return false;
+        }
+        Identifier[] candidates = {
+            Identifier.withDefaultNamespace("font/default.json"),
+            Identifier.withDefaultNamespace("font/include/default.json"),
+            Identifier.withDefaultNamespace("textures/font/ascii.png"),
+            Identifier.withDefaultNamespace("optifine/font/ascii.png"),
+            Identifier.withDefaultNamespace("mcpatcher/font/ascii.png"),
+            Identifier.withDefaultNamespace("textures/font/nonlatin_european.png")
+        };
+        for (Identifier loc : candidates) {
+            List<Resource> stack = rm.getResourceStack(loc);
+            for (Resource res : stack) {
+                if (!isVanillaPack(res)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -130,12 +168,14 @@ public final class PrFontUtils {
             || "mod_resources".equals(packId)
             || "programmer_art".equals(packId)
             || "high_contrast".equals(packId)
+            || packId.startsWith("mod/")
             || packId.startsWith("mod:");
     }
 
     /**
      * Asynchronously triggers a dynamic reload of the Minecraft FontManager without
      * reloading the entire texture manager or triggering an expensive texture atlas rebuild.
+     * Coalesces rapid sequential selections so fast arrow-key scrolling never finishes out of order.
      */
     public static void reloadFonts() {
         Minecraft mc = Minecraft.getInstance();
@@ -151,8 +191,39 @@ public final class PrFontUtils {
             return;
         }
 
+        synchronized (RELOAD_LOCK) {
+            if (reloadInFlight) {
+                reloadPending = true;
+                return;
+            }
+            reloadInFlight = true;
+        }
+
         PreparableReloadListener.PreparationBarrier barrier = CompletableFuture::completedFuture;
         Executor background = Util.backgroundExecutor();
-        fontManager.reload(new PreparableReloadListener.SharedState(resourceManager), background, barrier, mc);
+        try {
+            fontManager.reload(new PreparableReloadListener.SharedState(resourceManager), background, barrier, mc)
+                    .whenComplete((v, err) -> finishReload(mc));
+        } catch (RuntimeException t) {
+            finishReload(mc);
+            throw t;
+        }
+    }
+
+    private static void finishReload(Minecraft mc) {
+        boolean runAgain;
+        synchronized (RELOAD_LOCK) {
+            if (reloadPending) {
+                reloadPending = false;
+                reloadInFlight = false;
+                runAgain = true;
+            } else {
+                reloadInFlight = false;
+                runAgain = false;
+            }
+        }
+        if (runAgain && mc != null) {
+            mc.execute(PrFontUtils::reloadFonts);
+        }
     }
 }

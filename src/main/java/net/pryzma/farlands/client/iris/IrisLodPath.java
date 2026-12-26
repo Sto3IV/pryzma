@@ -341,8 +341,9 @@ public final class IrisLodPath implements ShaderPath {
       // Celian: Why are water reflections drawing dark seams along distant terrain edges?
       // Ranni: DepthTransformer flips Farlands shaders into Reverse-Z, while this buffer stayed cleared to 1.0 with GL_LEQUAL.
       boolean reverse = true;
-      this.saveState();
+      // Restore blend overrides before snapshotting so we don't save a locked state from the previous draw.
       net.pryzma.shader.gl.blending.BlendModeOverride.restore();
+      this.saveState();
       GlFramebuffer target = fluid ? this.fluidTarget : this.solidTarget;
       if (!this.gbufferFallback) {
          target.addDepthAttachmentBypass(this.depth.getTextureId());
@@ -383,6 +384,9 @@ public final class IrisLodPath implements ShaderPath {
          ? Math.max(16.0F, (Minecraft.getInstance().options.getEffectiveRenderDistance() - 1) * 16.0F)
          : 0.0F;
       IrisLodProgram program = fluid ? this.fluidProgram : this.solidProgram;
+      net.pryzma.shader.gl.ShaderRenderSystem.setPolygonMode(
+         net.pryzma.shader.debug.PrMeshDebug.isWorldMeshActive() ? org.lwjgl.opengl.GL33C.GL_LINE : org.lwjgl.opengl.GL33C.GL_FILL
+      );
       program.bind();
       program.fill(
          this.projection,
@@ -409,12 +413,13 @@ public final class IrisLodPath implements ShaderPath {
 
    @Override
    public void end(boolean fluid) {
+      net.pryzma.shader.gl.ShaderRenderSystem.setPolygonMode(org.lwjgl.opengl.GL33C.GL_FILL);
       IrisLodProgram program = fluid ? this.fluidProgram : this.solidProgram;
       program.unbind();
       GlStateManager._glBindVertexArray(0);
       if (!this.gbufferFallback && !fluid && this.depth != null && this.depthNoTranslucent != null) {
-         GL43C.glCopyImageSubData(
-            this.depth.getTextureId(), 3553, 0, 0, 0, 0, this.depthNoTranslucent.getTextureId(), 3553, 0, 0, 0, 0, this.width, this.height, 1
+         net.pryzma.shader.gl.ShaderRenderSystem.copyImageSubData2D(
+            this.depth.getTextureId(), this.depthNoTranslucent.getTextureId(), this.width, this.height
          );
       }
 
@@ -436,8 +441,8 @@ public final class IrisLodPath implements ShaderPath {
          GL30C.glClearBufferfv(6145, 0, DEPTH_CLEAR_ZERO);
          GlStateManager._depthMask(mask);
          if (this.depthNoTranslucent != null) {
-            GL43C.glCopyImageSubData(
-               this.depth.getTextureId(), 3553, 0, 0, 0, 0, this.depthNoTranslucent.getTextureId(), 3553, 0, 0, 0, 0, this.width, this.height, 1
+            net.pryzma.shader.gl.ShaderRenderSystem.copyImageSubData2D(
+               this.depth.getTextureId(), this.depthNoTranslucent.getTextureId(), this.width, this.height
             );
          }
 

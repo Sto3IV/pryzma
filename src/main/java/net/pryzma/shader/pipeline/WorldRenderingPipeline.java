@@ -99,4 +99,11 @@ public interface WorldRenderingPipeline {
 
 	default void onSetAlbedoTex(com.mojang.renderpearl.api.textures.GpuTextureView id) {
 	}
+
+	default boolean hasDistantSolidWork() {
+		return false;
+	}
+
+	default void renderDistantSolid() {
+	}
 }

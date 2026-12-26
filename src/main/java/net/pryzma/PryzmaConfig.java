@@ -23,12 +23,6 @@ import net.minecraft.client.Minecraft;
 public final class PryzmaConfig {
     public static final String FILE_NAME = "optionspr.txt";
 
-    // Option value ids shared by the Quick Info options (Pryzma 1.x OptionValueInt ids).
-    public static final int VALUE_OFF = 3;
-    public static final int VALUE_COMPACT = 5;
-    public static final int VALUE_FULL = 6;
-    public static final int VALUE_DETAILED = 7;
-
     public static final int[] TREES_VALUES = {0, 1, 4, 2};
     public static final int[] DYNAMIC_LIGHTS_VALUES = {3, 1, 2};
     public static final int[] TELEMETRY_VALUES = {0, 1, 2};
@@ -74,6 +68,8 @@ public final class PryzmaConfig {
     public static boolean prSwampColors = true;
     public static boolean prRandomEntities = true;
     public static boolean prCustomFonts = true;
+    /** Installed OS font family name (empty = default Minecraft or resource-pack font). */
+    public static String prSystemFont = "";
     public static boolean prCustomColors = true;
     public static boolean prCustomSky = true;
     public static boolean prShowCapes = true;
@@ -83,9 +79,9 @@ public final class PryzmaConfig {
     public static boolean prEmissiveTextures = true;
     public static boolean prFastMath = false;
     public static boolean prFastRender = false;
-    /** Phase B4 decorator LOD: radius in blocks beyond which decorators are not drawn; 0 = off. */
+    /** Phase B4 decorator LOD: radius in blocks beyond which decorators are not drawn; -1 = hidden everywhere, 0 = drawn everywhere. */
     public static int prDetailDistance = 0;
-    public static final int[] DETAIL_DISTANCE_VALUES = {0, 48, 64, 96, 128, 160, 192, 256};
+    public static final int[] DETAIL_DISTANCE_VALUES = {-1, 48, 64, 96, 128, 160, 192, 256, 0};
     /** Farlands LOD: radius in chunks of the native distant terrain drawn beyond the render distance; 0 = off. */
     public static int prFarlandsDistance = 0;
     public static final int[] FARLANDS_DISTANCE_VALUES = {0, 16, 32, 48, 64, 96, 128, 160, 192, 256, 384, 512, 768, 1024};
@@ -103,12 +99,16 @@ public final class PryzmaConfig {
     public static int prFarlandsFog = 2;
     /** Farlands Scale Modded Fog: scale dimension/mod fog to Farlands radius. */
     public static boolean prFarlandsScaleModFog = false;
+    /** Farlands small-plant LOD radius in blocks: -1 = hidden everywhere, 64..512 = distance cutoff, 0 = drawn across all level-0 LODs. */
+    public static int prFarlandsPlantDistance = 0;
+    public static final int[] FARLANDS_PLANT_DISTANCE_VALUES = {-1, 64, 96, 128, 192, 256, 384, 512, 0};
     public static boolean prDynamicFov = true;
     public static int prDroppedItems = DROPPED_ITEMS_DEFAULT;
     public static boolean prAlternateBlocks = true;
     public static int prDynamicLights = 3;
     public static boolean prCustomEntityModels = true;
     public static boolean prCustomGuis = true;
+    public static boolean prClearWater = false;
     public static boolean prShowGlErrors = true;
     public static int prScreenshotSize = 1;
     public static int prChatBackground = 0;
@@ -142,25 +142,6 @@ public final class PryzmaConfig {
     public static boolean prRemoveRealms = true;
     /** Shows "Telemetry Data" and "Credits &amp; Attribution" in the options menu. False = compact 4-row grid. */
     public static boolean prTelemetryAttribution = false;
-
-    public static boolean prQuickInfo = false;
-    public static int prQuickInfoFps = VALUE_FULL;
-    public static boolean prQuickInfoChunks = true;
-    public static boolean prQuickInfoEntities = true;
-    public static boolean prQuickInfoParticles = false;
-    public static boolean prQuickInfoUpdates = true;
-    public static boolean prQuickInfoGpu = false;
-    public static int prQuickInfoPos = VALUE_COMPACT;
-    public static int prQuickInfoFacing = VALUE_OFF;
-    public static boolean prQuickInfoBiome = false;
-    public static boolean prQuickInfoLight = false;
-    public static int prQuickInfoMemory = VALUE_OFF;
-    public static int prQuickInfoNativeMemory = VALUE_OFF;
-    public static int prQuickInfoTargetBlock = VALUE_OFF;
-    public static int prQuickInfoTargetFluid = VALUE_OFF;
-    public static int prQuickInfoTargetEntity = VALUE_OFF;
-    public static int prQuickInfoLabels = VALUE_COMPACT;
-    public static boolean prQuickInfoBackground = false;
 
     public static boolean isDroppedItemsFancy() {
         if (prDroppedItems == DROPPED_ITEMS_DEFAULT) {
@@ -232,6 +213,7 @@ public final class PryzmaConfig {
         net.pryzma.farlands.FarlandsSettings.fog = prFarlandsFog != 3;
         net.pryzma.farlands.FarlandsSettings.fogMode = prFarlandsFog;
         net.pryzma.farlands.FarlandsSettings.scaleModFog = prFarlandsScaleModFog;
+        net.pryzma.farlands.FarlandsSettings.plantDistance = prFarlandsPlantDistance;
         net.pryzma.farlands.FarlandsSettings.changed();
     }
 
@@ -358,6 +340,10 @@ public final class PryzmaConfig {
         prSwampColors = bool(v, "prSwampColors", prSwampColors);
         prRandomEntities = bool(v, "prRandomEntities", prRandomEntities);
         prCustomFonts = bool(v, "prCustomFonts", prCustomFonts);
+        String sysFont = v.get("prSystemFont");
+        if (sysFont != null) {
+            prSystemFont = sysFont.trim();
+        }
         prCustomColors = bool(v, "prCustomColors", prCustomColors);
         prCustomItems = bool(v, "prCustomItems", prCustomItems);
         prCustomSky = bool(v, "prCustomSky", prCustomSky);
@@ -374,10 +360,11 @@ public final class PryzmaConfig {
         prScreenshotSize = clampInt(v, "prScreenshotSize", prScreenshotSize, 1, 4);
         prCustomEntityModels = bool(v, "prCustomEntityModels", prCustomEntityModels);
         prCustomGuis = bool(v, "prCustomGuis", prCustomGuis);
+        prClearWater = bool(v, "prClearWater", prClearWater);
         prShowGlErrors = bool(v, "prShowGlErrors", prShowGlErrors);
         prFastMath = bool(v, "prFastMath", prFastMath);
         prFastRender = bool(v, "prFastRender", prFastRender);
-        prDetailDistance = oneOf(v, "prDetailDistance", prDetailDistance, DETAIL_DISTANCE_VALUES);
+        prDetailDistance = oneOf(v, "prDetailDistance", prDetailDistance, DETAIL_DISTANCE_VALUES, 0);
         prFarlandsDistance = oneOf(v, "prFarlandsDistance", prFarlandsDistance, FARLANDS_DISTANCE_VALUES);
         prFarlandsQuality = clampInt(v, "prFarlandsQuality", prFarlandsQuality, 0, 3);
         prFarlandsThreads = clampInt(v, "prFarlandsThreads", prFarlandsThreads, 0, net.pryzma.farlands.FarlandsSettings.maxThreads());
@@ -395,6 +382,7 @@ public final class PryzmaConfig {
             }
         }
         prFarlandsScaleModFog = bool(v, "prFarlandsScaleModFog", prFarlandsScaleModFog);
+        prFarlandsPlantDistance = oneOf(v, "prFarlandsPlantDistance", prFarlandsPlantDistance, FARLANDS_PLANT_DISTANCE_VALUES, 0);
         syncFarlandsSettings();
         if (v.containsKey("prChatBackground")) {
             prChatBackground = parseInt(v.get("prChatBackground"), prChatBackground);
@@ -406,25 +394,6 @@ public final class PryzmaConfig {
         prRemoveRealms = bool(v, "prRemoveRealms", prRemoveRealms);
         prTelemetryAttribution = bool(v, "prTelemetryAttribution", prTelemetryAttribution);
         prHeldItemTooltips = bool(v, "prHeldItemTooltips", prHeldItemTooltips);
-
-        prQuickInfo = bool(v, "prQuickInfo", prQuickInfo);
-        prQuickInfoFps = quickValue(v, "prQuickInfoFps", prQuickInfoFps, false);
-        prQuickInfoChunks = bool(v, "prQuickInfoChunks", prQuickInfoChunks);
-        prQuickInfoEntities = bool(v, "prQuickInfoEntities", prQuickInfoEntities);
-        prQuickInfoParticles = bool(v, "prQuickInfoParticles", prQuickInfoParticles);
-        prQuickInfoUpdates = bool(v, "prQuickInfoUpdates", prQuickInfoUpdates);
-        prQuickInfoGpu = bool(v, "prQuickInfoGpu", prQuickInfoGpu);
-        prQuickInfoPos = quickValue(v, "prQuickInfoPos", prQuickInfoPos, false);
-        prQuickInfoFacing = quickValue(v, "prQuickInfoFacing", prQuickInfoFacing, false);
-        prQuickInfoBiome = bool(v, "prQuickInfoBiome", prQuickInfoBiome);
-        prQuickInfoLight = bool(v, "prQuickInfoLight", prQuickInfoLight);
-        prQuickInfoMemory = quickValue(v, "prQuickInfoMemory", prQuickInfoMemory, false);
-        prQuickInfoNativeMemory = quickValue(v, "prQuickInfoNativeMemory", prQuickInfoNativeMemory, false);
-        prQuickInfoTargetBlock = quickValue(v, "prQuickInfoTargetBlock", prQuickInfoTargetBlock, false);
-        prQuickInfoTargetFluid = quickValue(v, "prQuickInfoTargetFluid", prQuickInfoTargetFluid, false);
-        prQuickInfoTargetEntity = quickValue(v, "prQuickInfoTargetEntity", prQuickInfoTargetEntity, false);
-        prQuickInfoLabels = quickValue(v, "prQuickInfoLabels", prQuickInfoLabels, true);
-        prQuickInfoBackground = bool(v, "prQuickInfoBackground", prQuickInfoBackground);
     }
 
     /** Writes every option to {@code optionspr.txt}, atomically. */
@@ -510,6 +479,7 @@ public final class PryzmaConfig {
         m.put("prSwampColors", str(prSwampColors));
         m.put("prRandomEntities", str(prRandomEntities));
         m.put("prCustomFonts", str(prCustomFonts));
+        m.put("prSystemFont", prSystemFont == null ? "" : prSystemFont);
         m.put("prCustomColors", str(prCustomColors));
         m.put("prCustomItems", str(prCustomItems));
         m.put("prCustomSky", str(prCustomSky));
@@ -526,6 +496,7 @@ public final class PryzmaConfig {
         m.put("prScreenshotSize", str(prScreenshotSize));
         m.put("prCustomEntityModels", str(prCustomEntityModels));
         m.put("prCustomGuis", str(prCustomGuis));
+        m.put("prClearWater", str(prClearWater));
         m.put("prShowGlErrors", str(prShowGlErrors));
         m.put("prFastMath", str(prFastMath));
         m.put("prFastRender", str(prFastRender));
@@ -538,28 +509,11 @@ public final class PryzmaConfig {
         m.put("prFarlandsTextures", str(prFarlandsTextures));
         m.put("prFarlandsFog", str(prFarlandsFog));
         m.put("prFarlandsScaleModFog", str(prFarlandsScaleModFog));
+        m.put("prFarlandsPlantDistance", str(prFarlandsPlantDistance));
         m.put("prChatBackground", str(prChatBackground));
         m.put("prChatShadow", str(prChatShadow));
         m.put("prTelemetry", str(prTelemetry));
         m.put("prHeldItemTooltips", str(prHeldItemTooltips));
-        m.put("prQuickInfo", str(prQuickInfo));
-        m.put("prQuickInfoFps", str(prQuickInfoFps));
-        m.put("prQuickInfoChunks", str(prQuickInfoChunks));
-        m.put("prQuickInfoEntities", str(prQuickInfoEntities));
-        m.put("prQuickInfoParticles", str(prQuickInfoParticles));
-        m.put("prQuickInfoUpdates", str(prQuickInfoUpdates));
-        m.put("prQuickInfoGpu", str(prQuickInfoGpu));
-        m.put("prQuickInfoPos", str(prQuickInfoPos));
-        m.put("prQuickInfoFacing", str(prQuickInfoFacing));
-        m.put("prQuickInfoBiome", str(prQuickInfoBiome));
-        m.put("prQuickInfoLight", str(prQuickInfoLight));
-        m.put("prQuickInfoMemory", str(prQuickInfoMemory));
-        m.put("prQuickInfoNativeMemory", str(prQuickInfoNativeMemory));
-        m.put("prQuickInfoTargetBlock", str(prQuickInfoTargetBlock));
-        m.put("prQuickInfoTargetFluid", str(prQuickInfoTargetFluid));
-        m.put("prQuickInfoTargetEntity", str(prQuickInfoTargetEntity));
-        m.put("prQuickInfoLabels", str(prQuickInfoLabels));
-        m.put("prQuickInfoBackground", str(prQuickInfoBackground));
         return m;
     }
 
@@ -592,6 +546,7 @@ public final class PryzmaConfig {
         prFarlandsTextures = true;
         prFarlandsFog = 2;
         prFarlandsScaleModFog = false;
+        prFarlandsPlantDistance = 0;
         syncFarlandsSettings();
         prDynamicFov = true;
         prDroppedItems = DROPPED_ITEMS_DEFAULT;
@@ -600,6 +555,7 @@ public final class PryzmaConfig {
         prScreenshotSize = 1;
         prCustomEntityModels = true;
         prCustomGuis = true;
+        prClearWater = false;
         prShowGlErrors = true;
         prChatBackground = 0;
         prChatShadow = true;
@@ -625,6 +581,7 @@ public final class PryzmaConfig {
         prSwampColors = true;
         prRandomEntities = true;
         prCustomFonts = true;
+        prSystemFont = "";
         prCustomColors = true;
         prCustomItems = true;
         prCustomSky = true;
@@ -633,24 +590,6 @@ public final class PryzmaConfig {
         prNaturalTextures = false;
         prEmissiveTextures = true;
         setAllAnimations(true);
-        prQuickInfo = false;
-        prQuickInfoFps = VALUE_FULL;
-        prQuickInfoChunks = true;
-        prQuickInfoEntities = true;
-        prQuickInfoParticles = false;
-        prQuickInfoUpdates = true;
-        prQuickInfoGpu = false;
-        prQuickInfoPos = VALUE_COMPACT;
-        prQuickInfoFacing = VALUE_OFF;
-        prQuickInfoBiome = false;
-        prQuickInfoLight = false;
-        prQuickInfoMemory = VALUE_OFF;
-        prQuickInfoNativeMemory = VALUE_OFF;
-        prQuickInfoTargetBlock = VALUE_OFF;
-        prQuickInfoTargetFluid = VALUE_OFF;
-        prQuickInfoTargetEntity = VALUE_OFF;
-        prQuickInfoLabels = VALUE_COMPACT;
-        prQuickInfoBackground = false;
     }
 
     /** Animations screen "All ON" / "All OFF" (the vanilla particles option is set by the caller). */
@@ -673,26 +612,6 @@ public final class PryzmaConfig {
         prDrippingWaterLava = on;
         prAnimatedTerrain = on;
         prAnimatedTextures = on;
-    }
-
-    /** Quick Info screen "All ON" / "All OFF". */
-    public static void setAllQuickInfos(boolean on) {
-        int value = on ? VALUE_FULL : VALUE_OFF;
-        prQuickInfoFps = value;
-        prQuickInfoChunks = on;
-        prQuickInfoEntities = on;
-        prQuickInfoParticles = on;
-        prQuickInfoUpdates = on;
-        prQuickInfoGpu = on;
-        prQuickInfoPos = value;
-        prQuickInfoFacing = value;
-        prQuickInfoBiome = on;
-        prQuickInfoLight = on;
-        prQuickInfoMemory = value;
-        prQuickInfoNativeMemory = value;
-        prQuickInfoTargetBlock = value;
-        prQuickInfoTargetFluid = value;
-        prQuickInfoTargetEntity = value;
     }
 
     // ---------------------------------------------------------------- parsing helpers
@@ -721,6 +640,12 @@ public final class PryzmaConfig {
     }
 
     private static int oneOf(Map<String, String> v, String key, int def, int[] allowed) {
+        return oneOf(v, key, def, allowed, allowed[0]);
+    }
+
+    // Moving Hidden (-1) to index 0 made corrupted config strings silently fall back to "nuke all grass in the world".
+    // Glad the test suite screamed before anyone's survival world turned into a lawnmower accident.
+    private static int oneOf(Map<String, String> v, String key, int def, int[] allowed, int fallback) {
         String s = v.get(key);
         if (s == null) {
             return def;
@@ -731,19 +656,7 @@ public final class PryzmaConfig {
                 return value;
             }
         }
-        return allowed[0];
-    }
-
-    private static int quickValue(Map<String, String> v, String key, int def, boolean labels) {
-        String s = v.get(key);
-        if (s == null) {
-            return def;
-        }
-        int value = parseInt(s, -1);
-        boolean valid = labels
-                ? value == VALUE_COMPACT || value == VALUE_FULL || value == VALUE_DETAILED
-                : value == VALUE_OFF || value == VALUE_COMPACT || value == VALUE_FULL;
-        return valid ? value : labels ? VALUE_COMPACT : VALUE_OFF;
+        return fallback;
     }
 
     static int parseInt(String s, int def) {

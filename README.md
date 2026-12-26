@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_8bit.png" width="260" alt="Pryzma Logo">
+  <img src="https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_8bit.png" width="216" height="216" alt="Pryzma Logo">
   <br>
   <strong>Unified visual engine, native GLSL shader pipeline, distant LOD renderer, and OptiFine/MCPatcher runtime for Minecraft 26.3 (NeoForge).</strong>
 </p>
@@ -33,7 +33,7 @@
 
 ## Overview
 
-**Pryzma** consolidates a native GLSL shader pipeline, **Farlands** distant terrain LODs (up to `1024` chunks), full **OptiFine & MCPatcher** resource-pack parity (`CTM`, `CIT`, `CEM`, Custom Skies, Colormaps, Lightmaps), dynamic lights, and low-level CPU/GPU frame-pacing optimizations into **one self-contained JAR**.
+**Pryzma** consolidates a native GLSL shader pipeline, **Farlands** distant terrain LODs (up to `1024` chunks), full **OptiFine & MCPatcher** resource-pack parity (`CTM`, `CIT`, `CEM`, Custom Skies, Colormaps, Lightmaps), native OS system fonts, dynamic lights, and low-level CPU/GPU frame-pacing optimizations into **one self-contained JAR**.
 
 ### Why a Unified Engine Beats a 15–20 Mod Salad
 
@@ -64,9 +64,10 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 | **Custom Colormaps & Lightmaps** | ❌ Static | ⚠️ Polytone | ✅ Native Colormaps & Lightmaps |
 | **Handheld & Entity Dynamic Lights** | ❌ None | ⚠️ LambDynamicLights | ✅ Included |
 | **Smooth Camera Zoom** | ⚠️ Spyglass item | ⚠️ Zoomify | ✅ Built-in (`C` Key) |
-| **Better Grass & Better Snow** | ❌ None | ⚠️ Separate visual mods | ✅ Native Options |
+| **Better Grass & Better Snow** | ❌ None | ⚠️ Separate visual mods | ✅ Native (Near + Farlands LODs) |
 | **Detail Distance & Fast Paintings** | ❌ Always full | ⚠️ Separate culling mods | ✅ Native Engine Culling |
-| **GPU-Cached F3 HUD & Clean UI** | ❌ Rebuilt per frame | ⚠️ HUD / menu tweaks | ✅ GPU-Cached F3 + Compact UI |
+| **GPU-Cached F3 HUD & Clean UI** | ❌ Rebuilt per frame | ⚠️ HUD / menu tweaks | ✅ GPU-Cached F3 + Searchable UI |
+| **OS System Fonts & Live Preview** | ❌ Fixed bitmap / Unihex | ⚠️ Separate font mods | ✅ Native FreeType Picker (`Font Settings`) |
 | **Total JARs Required** | **0** | **15–20+ JARs** | **1 JAR** |
 
 </details>
@@ -82,11 +83,11 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 
 | Keybind / Menu | Action |
 | :--- | :--- |
-| **`O`** *(or Video Settings → Shaders)* | Open the shaderpack selector & profile options |
-| **`K`** | Toggle active shaders on/off live |
-| **`R`** | Hot-reload the current shaderpack |
-| **`C`** | Hold for smooth 4x optical zoom |
-| **`F3`** | Open GPU-cached debug telemetry overlay |
+| **Options → Video Settings → Shaders...** | Open the shaderpack selector & profile options |
+| **`C`** *(Controls → Key Binds → Pryzma)* | Hold for smooth 4x optical zoom |
+| **`F3 + R`** | Hot-reload the current shaderpack (keeps plain `R` free for recipe mods) |
+| **`Ctrl + F`** / **`/`** *(in Video Settings)* | Search settings across all categories and languages |
+| **Unbound** *(Controls → Key Binds → Pryzma)* | Toggle active shaders live or hold `3D Mesh View` in singleplayer (optional hotkeys) |
 
 ---
 
@@ -96,6 +97,7 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 | :--- | :--- |
 | `shader` | Native GLSL shaderpack loader, preprocessor, shadow passes, PBR textures, profiles & uniforms |
 | `farlands` | Background distant terrain LOD builder and seamless shader-aware LOD integration |
+| `font` | Cross-platform OS system font discovery & native FreeType rendering with unified `Font Settings` preview |
 | `ctm` | Connected Textures resolver (`.properties` matching + 38 built-in rules) & Better Grass / Snow |
 | `item` | Custom Item Textures (`cit`) for sprites, dynamic models, armor layers, elytra & glints |
 | `entity` | Custom Entity Models (`.jem`/`.jpm`), random/biome mob variants & emissive layers |
@@ -152,7 +154,7 @@ Stitches adjacent **glass, bookshelves, sandstone, logs, and custom pack tiles**
 ![Vanilla vs Pryzma Connected Textures](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_cmp_ctm.png)
 
 ### 4. Better Grass & Better Snow
-Wraps grass textures smoothly down stepped terrain edges and propagates visual snow layers beneath fences, flowers, and foliage in snowy biomes.
+Wraps grass textures smoothly down stepped terrain edges and propagates visual snow layers beneath fences, flowers, and foliage across both near chunks and distant Farlands LOD meshes.
 
 > **Why Vanilla Lacks It:** Default `grass_block` faces stay locked to dirt sides regardless of neighbors, and snow layers cannot occupy the same block space as plants or fences.
 
@@ -194,7 +196,7 @@ Hold **`C`** to drop FOV smoothly 4x with camera damping — zero hotbar slot co
 ![Vanilla vs Pryzma Smooth Zoom](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_cmp_zoom.png)
 
 ### 10. GPU Performance Tuning & Cached F3 HUD
-Caches static F3 overlay geometry on the GPU instead of rebuilding thousands of text vertices per frame, batches hanging paintings into minimal draw calls, and culls distant ground decorators beyond `48–128` blocks.
+Caches static F3 overlay geometry on the GPU instead of rebuilding thousands of text vertices per frame, batches hanging paintings into minimal draw calls, and scales small ground flora across both near chunks (`Hidden` / `48–256m` / `All`) and Farlands LODs (`Hidden` / `64–512m` / `All`, defaulting to `All`).
 
 ![Hardware F3 Telemetry Cache on Minecraft 26.3](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_f3_panel.png)
 
@@ -258,13 +260,14 @@ Pryzma is officially distributed exclusively on [GitHub Releases](https://github
 
 <p align="center">
   <img src="./badges/10_available_for_neoforge.png" alt="Available For NeoForge">
-  <img src="./badges/01_shaders_support_included.png" alt="Shaders support included">
   <img src="./badges/02_native_shaders_support.png" alt="Native shaders support">
+  <img src="./badges/11_iris_shaderpacks_supported.png" alt="Iris shaderpacks supported">
   <br>
   <img src="./badges/06_optifine_packs_supported.png" alt="OptiFine packs supported">
   <img src="./badges/07_mcpatcher_format_supported.png" alt="MCPatcher format supported">
   <img src="./badges/05_pryzma_required.png" alt="Pryzma required">
   <br>
+  <img src="./badges/01_shaders_support_included.png" alt="Shaders support included">
   <img src="./badges/03_iris_incompatible.png" alt="Iris incompatible">
   <img src="./badges/04_sodium_embeddium_incompatible.png" alt="Sodium/Embeddium incompatible">
   <br>

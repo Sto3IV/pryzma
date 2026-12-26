@@ -147,7 +147,7 @@ public class DHTerrainTransformer {
 			tree.prependMainFunctionBody(t,
 				"""
 				if (pryzma_LodClip > 0.0) {
-					float pryzma_horiz = length(pryzma_lodRelPos.xz);
+					float pryzma_horiz = max(length(pryzma_lodRelPos.xz), abs(pryzma_lodRelPos.y));
 					float pryzma_inner = max(0.0, pryzma_LodClip - 16.0);
 					if (pryzma_horiz < pryzma_inner) {
 						discard;
@@ -183,7 +183,7 @@ public class DHTerrainTransformer {
 			"pryzma_lodPos = iris_ModelViewMatrixInverse * (pryzma_lodPos / pryzma_lodPos.w);",
 			"""
 			if (pryzma_LodClip > 0.0) {
-				float pryzma_horiz = length(pryzma_lodPos.xz);
+				float pryzma_horiz = max(length(pryzma_lodPos.xz), abs(pryzma_lodPos.y));
 				float pryzma_inner = max(0.0, pryzma_LodClip - 16.0);
 				if (pryzma_horiz < pryzma_inner) {
 					discard;

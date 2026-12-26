@@ -2,6 +2,8 @@ package net.pryzma.shader.mixin;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
+import com.mojang.renderpearl.api.pipeline.PolygonMode;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.backend.api.BackendRenderPipeline;
@@ -25,6 +27,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.ArrayList;
@@ -41,6 +44,45 @@ public abstract class MixinShaderManager_Overrides {
 	private static final Set<RenderPipeline> missingShaders = new HashSet<>();
 	@Unique
 	private static final Map<CompiledRenderPipeline, Map<GlProgram, Map<List<VertexFormat>, FrontendRenderPipeline>>> pryzma$overrides = new IdentityHashMap<>();
+	@Unique
+	private static final Map<RenderPipeline, RenderPipeline> pryzma$toWireframe = new IdentityHashMap<>();
+	@Unique
+	private static final Map<RenderPipeline, RenderPipeline> pryzma$fromWireframe = new IdentityHashMap<>();
+
+	@ModifyVariable(method = "getCompiledPipelineNullable", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+	private static RenderPipeline pryzma$applyWorldWireframe(RenderPipeline renderPipeline) {
+		if (!net.pryzma.shader.debug.PrMeshDebug.isWorldMeshActive() || renderPipeline == null) {
+			return renderPipeline;
+		}
+		if (renderPipeline.getPolygonMode() == PolygonMode.WIREFRAME || renderPipeline.getDepthStencilState() == null) {
+			return renderPipeline;
+		}
+		if (renderPipeline == RenderPipelines.ANIMATE_SPRITE_BLIT || renderPipeline == RenderPipelines.ANIMATE_SPRITE_INTERPOLATE) {
+			return renderPipeline;
+		}
+		PrimitiveTopology topology = renderPipeline.getPrimitiveTopology();
+		if (topology != PrimitiveTopology.TRIANGLES
+			&& topology != PrimitiveTopology.TRIANGLE_STRIP
+			&& topology != PrimitiveTopology.TRIANGLE_FAN
+			&& topology != PrimitiveTopology.QUADS) {
+			return renderPipeline;
+		}
+		String path = renderPipeline.getLocation().getPath();
+		if (path.startsWith("pipeline/")) {
+			path = path.substring("pipeline/".length());
+		}
+		if ("sky_disc".equals(path) || "sunrise_sunset".equals(path) || "stars".equals(path)
+			|| "celestial".equals(path) || "end_sky".equals(path) || "water_mask".equals(path)) {
+			return renderPipeline;
+		}
+		RenderPipeline wf = pryzma$toWireframe.get(renderPipeline);
+		if (wf == null) {
+			wf = renderPipeline.toBuilder().withPolygonMode(PolygonMode.WIREFRAME).build();
+			pryzma$toWireframe.put(renderPipeline, wf);
+			pryzma$fromWireframe.put(wf, renderPipeline);
+		}
+		return wf;
+	}
 
 	@Inject(method = "getCompiledPipelineNullable", at = @At("RETURN"), cancellable = true)
 	private static void pryzma$redirectProgram(RenderPipeline renderPipeline, CallbackInfoReturnable<CompiledRenderPipeline> cir) {
@@ -51,10 +93,13 @@ public abstract class MixinShaderManager_Overrides {
 			return;
 		}
 
+		// Mixin snapshots args before @ModifyVariable when the target method writes to slot 0; re-resolve explicitly.
+		renderPipeline = pryzma$applyWorldWireframe(renderPipeline);
+		RenderPipeline classifyTarget = pryzma$fromWireframe.getOrDefault(renderPipeline, renderPipeline);
 		WorldRenderingPipeline pipeline = PryzmaShaders.getPipelineManager().getPipelineNullable();
 
 		if (pipeline instanceof ShadedWorldRenderingPipeline shadedPipeline && shadedPipeline.shouldOverrideShaders() && !ImmediateState.bypass) {
-			ShaderKey shaderKey = PrPipelines.getPipeline(shadedPipeline, renderPipeline);
+			ShaderKey shaderKey = PrPipelines.getPipeline(shadedPipeline, classifyTarget);
 			GlProgram program = shaderKey == null ? null : shadedPipeline.getShaderMap().getShader(shaderKey);
 
 			var old2 = (FrontendRenderPipeline) cir.getReturnValue();
@@ -78,11 +123,11 @@ public abstract class MixinShaderManager_Overrides {
 					vertexFormats, PrBindings.canonicalUniformIndices(), old2.uniforms(), old2.colorTargetStates(), old2.wantsDepthTexture(), old2.pushConstantSize());
 				pryzma$overrides.get(old2).get(program).put(vertexFormats, replacement);
 				cir.setReturnValue(replacement);
-			} else if (missingShaders.add(renderPipeline)) {
-				if (renderPipeline.getLocation().getNamespace().equals("minecraft")) {
-					PryzmaShaders.logger.fatal("Missing program " + renderPipeline.getLocation() + " in override list. This is likely a Pryzma bug!", new Throwable());
+			} else if (missingShaders.add(classifyTarget)) {
+				if (classifyTarget.getLocation().getNamespace().equals("minecraft")) {
+					PryzmaShaders.logger.fatal("Missing program " + classifyTarget.getLocation() + " in override list. This is likely a Pryzma bug!", new Throwable());
 				} else {
-					PryzmaShaders.logger.error("Missing program " + renderPipeline.getLocation() + " in override list. This is not a critical problem, but it could lead to weird rendering.", new Throwable());
+					PryzmaShaders.logger.error("Missing program " + classifyTarget.getLocation() + " in override list. This is not a critical problem, but it could lead to weird rendering.", new Throwable());
 				}
 			}
 		}

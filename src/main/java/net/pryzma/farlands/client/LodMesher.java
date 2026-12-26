@@ -1,5 +1,6 @@
 package net.pryzma.farlands.client;
 
+import net.pryzma.PryzmaConfig;
 import net.pryzma.farlands.lod.LodTile;
 import net.pryzma.farlands.lod.Span;
 import it.unimi.dsi.fastutil.ints.IntArrays;
@@ -103,6 +104,10 @@ public final class LodMesher {
    private int[] merged = new int[16];
    private int compactMaterials;
    private int compactBase;
+   private int betterGrassMode = 3;
+   private boolean betterSnow;
+   private BlockLooks.@Nullable Look snowLook;
+   private final int[] snowHeights = new int[4356];
 
    public LodMesher(BlockLooks looks, SpriteTable sprites) {
       this(looks, sprites, null, null);
@@ -152,6 +157,12 @@ public final class LodMesher {
       this.slot = slot;
       this.biomes = biomes;
       this.scale = 1 << tile.level;
+      this.betterGrassMode = PryzmaConfig.prBetterGrass;
+      this.betterSnow = PryzmaConfig.prBetterSnow;
+      this.snowLook = this.betterSnow || this.betterGrassMode != 3 ? this.looks.snowLayerLook() : null;
+      if (this.betterSnow && this.snowLook != null) {
+         this.prepareBetterSnow(tile);
+      }
       this.patchCells = this.scale <= 16 ? 16 / this.scale : 4;
       int skirt = Math.max(2, this.scale * 2);
       Arrays.fill(this.solidTops, Long.MIN_VALUE);
@@ -962,6 +973,181 @@ public final class LodMesher {
       return this.format == LodMesher.Format.SHADER;
    }
 
+   /*
+    * Genuinely baffled that nobody in the LOD ecosystem thought to wire Better Grass and Better Snow
+    * into distant terrain meshes before this. Everyone just accepted having lush seamless hills up to
+    * vanilla render distance and an abrupt brown striped cardboard staircase 16 blocks past it, with
+    * bright green holes punched under every flower in a snowfield. Doing it right here in the 66x66
+    * mesher pass costs zero extra draw calls and merges straight into the greedy top/wall runs. - Ranni
+    */
+   private void prepareBetterSnow(LodTile tile) {
+      Arrays.fill(this.snowHeights, Integer.MIN_VALUE);
+      for (int z = -1; z <= 64; z++) {
+         for (int x = -1; x <= 64; x++) {
+            this.snowHeights[LodTile.cell(x, z)] = this.computePlantBetterSnowY(tile, x, z);
+         }
+      }
+   }
+
+   private int computePlantBetterSnowY(LodTile tile, int x, int z) {
+      int from = tile.first(x, z);
+      int count = tile.count(x, z);
+      if (count < 2) {
+         return Integer.MIN_VALUE;
+      }
+      int idx = 0;
+      long span0 = tile.spans[from];
+      BlockLooks.Look look0 = this.looks.look(Span.state(span0));
+      if (look0.plant() && !look0.snowHost()) {
+         idx = 1;
+         if (count < 3) {
+            return Integer.MIN_VALUE;
+         }
+      }
+      long hostSpan = tile.spans[from + idx];
+      BlockLooks.Look hostLook = idx == 0 ? look0 : this.looks.look(Span.state(hostSpan));
+      if (!hostLook.plant() || !hostLook.snowHost()) {
+         return Integer.MIN_VALUE;
+      }
+      int hostBottom = Span.bottom(hostSpan);
+      long supportSpan = tile.spans[from + idx + 1];
+      if (Span.top(supportSpan) != hostBottom) {
+         return Integer.MIN_VALUE;
+      }
+      BlockLooks.Look supportLook = this.looks.look(Span.state(supportSpan));
+      if (!supportLook.snowSupport()) {
+         return Integer.MIN_VALUE;
+      }
+      return this.hasSnowNeighborNear(tile, x, z, hostBottom) ? hostBottom : Integer.MIN_VALUE;
+   }
+
+   private boolean hasSnowNeighborNear(LodTile tile, int x, int z, int targetY) {
+      int yTol = this.scale == 1 ? 0 : this.scale;
+      for (int face = 2; face <= 5; face++) {
+         int nx = Math.max(-1, Math.min(64, x + DX[face]));
+         int nz = Math.max(-1, Math.min(64, z + DZ[face]));
+         if (nx == x && nz == z) {
+            continue;
+         }
+         if (this.columnHasSnowSourceNear(tile, nx, nz, targetY, yTol)) {
+            return true;
+         }
+      }
+      return false;
+   }
+
+   private boolean columnHasSnowSourceNear(LodTile tile, int nx, int nz, int targetY, int yTol) {
+      int nFrom = tile.first(nx, nz);
+      int nCount = tile.count(nx, nz);
+      for (int j = 0; j < nCount; j++) {
+         long nSpan = tile.spans[nFrom + j];
+         int nTop = Span.top(nSpan);
+         if (nTop < targetY - yTol) {
+            break;
+         }
+         int nBottom = Span.bottom(nSpan);
+         BlockLooks.Look nLook = this.looks.look(Span.state(nSpan));
+         if (nLook.snowSource()) {
+            if (yTol == 0 ? (nBottom <= targetY && nTop > targetY) : (nBottom <= targetY + yTol && nTop >= targetY - yTol)) {
+               return true;
+            }
+         }
+      }
+      return false;
+   }
+
+   private boolean hasSnowAboveSpan(LodTile tile, int x, int z, int from, int i, int top) {
+      long above = tile.spans[from + i - 1];
+      if (Span.bottom(above) != top) {
+         return false;
+      }
+      BlockLooks.Look aboveLook = this.looks.look(Span.state(above));
+      if (aboveLook.snowSource()) {
+         return true;
+      }
+      return this.betterSnow && !aboveLook.plant() && aboveLook.snowHost() && this.hasSnowNeighborNear(tile, x, z, top);
+   }
+
+   private static boolean isCompatibleLodTurf(BlockLooks.Look self, BlockLooks.Look other) {
+      if (!other.turf()) {
+         return false;
+      }
+      if (self.dirtPath()) {
+         return other.dirtPath();
+      }
+      return true;
+   }
+
+   private int findNeighborTurfSlopeY(LodTile tile, int nx, int nz, int top, BlockLooks.Look selfLook) {
+      if (nx < -1 || nx > 64 || nz < -1 || nz > 64) {
+         return Integer.MIN_VALUE;
+      }
+      int nFrom = tile.first(nx, nz);
+      int nCount = tile.count(nx, nz);
+      int minSlopeY = top - this.scale;
+      for (int j = 0; j < nCount; j++) {
+         long nSpan = tile.spans[nFrom + j];
+         int nTop = Span.top(nSpan);
+         if (nTop < minSlopeY) {
+            break;
+         }
+         BlockLooks.Look nLook = this.looks.look(Span.state(nSpan));
+         if (nLook.plant()) {
+            continue;
+         }
+         if (nTop <= top && isCompatibleLodTurf(selfLook, nLook)) {
+            boolean buried = false;
+            if (j > 0) {
+               long above = tile.spans[nFrom + j - 1];
+               if (Span.bottom(above) == nTop) {
+                  BlockLooks.Look aboveLook = this.occupant(above);
+                  buried = !aboveLook.plant() && !this.clear(aboveLook) && !aboveLook.snowSource();
+               }
+            }
+            if (!buried) {
+               return nTop;
+            }
+         }
+      }
+      return Integer.MIN_VALUE;
+   }
+
+   private int findNeighborSnowSlopeY(LodTile tile, int nx, int nz, int top) {
+      if (nx < -1 || nx > 64 || nz < -1 || nz > 64) {
+         return Integer.MIN_VALUE;
+      }
+      int minSlopeY = top - this.scale;
+      if (this.betterSnow && this.snowLook != null) {
+         int nSynth = this.snowHeights[LodTile.cell(nx, nz)];
+         if (nSynth >= minSlopeY && nSynth <= top + 1) {
+            return Math.min(top, nSynth);
+         }
+      }
+      int nFrom = tile.first(nx, nz);
+      int nCount = tile.count(nx, nz);
+      for (int j = 0; j < nCount; j++) {
+         long nSpan = tile.spans[nFrom + j];
+         int nTop = Span.top(nSpan);
+         if (nTop < minSlopeY) {
+            break;
+         }
+         int nBottom = Span.bottom(nSpan);
+         BlockLooks.Look nLook = this.looks.look(Span.state(nSpan));
+         if (nLook.snowSource() && nBottom <= top + 1 && nTop >= minSlopeY) {
+            return Math.min(top, nBottom);
+         }
+      }
+      return Integer.MIN_VALUE;
+   }
+
+   private boolean hasFancyTurfSlope(LodTile tile, int nx, int nz, int top, BlockLooks.Look selfLook) {
+      return this.findNeighborTurfSlopeY(tile, nx, nz, top, selfLook) != Integer.MIN_VALUE;
+   }
+
+   private boolean hasFancySnowSlope(LodTile tile, int nx, int nz, int top) {
+      return this.findNeighborSnowSlopeY(tile, nx, nz, top) != Integer.MIN_VALUE;
+   }
+
    private void column(LodTile tile, int x, int z, int skirt) {
       int wx = tile.originX() + x * this.scale + this.scale / 2;
       int wz = tile.originZ() + z * this.scale + this.scale / 2;
@@ -969,6 +1155,15 @@ public final class LodMesher {
       int count = tile.count(x, z);
       boolean solidTopSeen = false;
       boolean fluidTopSeen = false;
+      int synthSnowY = this.betterSnow && this.snowLook != null ? this.snowHeights[LodTile.cell(x, z)] : Integer.MIN_VALUE;
+      boolean surfaceTurfRecorded = false;
+      int surfaceTurfTop = 0;
+      int surfaceTurfBottom = 0;
+      BlockLooks.Look surfaceTurfLook = null;
+      BlockLooks.Look surfaceTurfSideLook = null;
+      boolean surfaceTurfSnowy = false;
+      int surfaceTurfSprite = 0;
+      int surfaceTurfTint = 16777215;
 
       for (int i = 0; i < count; i++) {
          long span = tile.spans[from + i];
@@ -979,12 +1174,40 @@ public final class LodMesher {
          int state = Span.state(span);
          BlockLooks.Look look = this.looks.look(state);
          if (look.plant()) {
-            if (this.scale <= 2 && !this.shader()) {
+            if (this.scale == 1 && !this.shader() && net.pryzma.farlands.FarlandsSettings.plantDistance >= 0) {
                int tint = this.blended(tile, x, z, state, look.topTint(), false, biome, wx, wz);
+               int c0 = this.corner(tile, x, z, -1, -1, bottom);
+               int c1 = this.corner(tile, x, z, -1, 1, bottom);
+               int c2 = this.corner(tile, x, z, 1, 1, bottom);
+               int c3 = this.corner(tile, x, z, 1, -1, bottom);
                if (look.segments() > 0) {
-                  this.flat(x, z, bottom * 16 + look.height(), look.top(), tint, light, look.segments());
+                  int occlusion = c0 | c1 << 2 | c2 << 4 | c3 << 6;
+                  this.flat(x, z, bottom * 16 + look.height(), occlusion, look.top(), tint, light, look.segments());
                } else {
-                  this.cross(x, z, bottom * 16, top * 16, look.top(), tint, light);
+                  int rootNeighbors = c0 + c1 + c2 + c3;
+                  int lowSky = Math.max(4, (light >> 4 & 15) - (rootNeighbors + 1) / 2);
+                  this.cross(x, z, bottom * 16, top * 16, look.top(), tint, lowSky << 4 | light & 15, light);
+               }
+            }
+
+            if (synthSnowY != Integer.MIN_VALUE && bottom == synthSnowY && this.snowLook != null) {
+               BlockLooks.Look sLook = this.snowLook;
+               int snowLow16 = bottom * 16;
+               int snowTop16 = snowLow16 + Math.max(2, Math.min(16, sLook.height()));
+               int cell = z * 64 + x;
+               if (!solidTopSeen) {
+                  solidTopSeen = true;
+                  if (this.scale > 2 || this.shader() || !this.shadedTop(tile, x, z, bottom + 1, snowTop16, sLook.top(), 16777215, light, sLook)) {
+                     this.solidTops[cell] = this.key(snowTop16, sLook.top(), light, sLook, 16777215);
+                  }
+               } else {
+                  this.face(1, x, z, snowTop16, snowTop16, sLook.top(), 16777215, light, sLook, Integer.MIN_VALUE);
+               }
+
+               for (int face = 2; face <= 5; face++) {
+                  int nx = x + DX[face];
+                  int nz = z + DZ[face];
+                  this.side(tile, face, x, z, nx, nz, snowLow16, snowTop16, false, 0, sLook.side(), 16777215, light, sLook);
                }
             }
 
@@ -996,50 +1219,132 @@ public final class LodMesher {
             look = this.looks.look(state);
          }
 
-         boolean surface = look.fluid() && (i == 0 || Span.bottom(tile.spans[from + i - 1]) != top);
-         int top16 = surface ? top * 16 - 2 : (look.height() < 16 && top - bottom == 1 ? bottom * 16 + look.height() : top * 16);
-         boolean isFluid = look.fluid();
-         boolean coveredAbove = false;
-         if (i > 0) {
+         boolean coveredBySynthSnow = synthSnowY != Integer.MIN_VALUE && top == synthSnowY;
+         boolean snowyTurf = look.turf()
+            && (look.snowSource() || coveredBySynthSnow || (i > 0 && this.hasSnowAboveSpan(tile, x, z, from, i, top)));
+         int baseState = snowyTurf && look.snowyStateId() >= 0 ? look.snowyStateId() : state;
+         BlockLooks.Look baseLook = baseState == state ? look : this.looks.look(baseState);
+
+         boolean surface = baseLook.fluid() && (i == 0 || Span.bottom(tile.spans[from + i - 1]) != top);
+         int top16 = surface ? top * 16 - 2 : (baseLook.height() < 16 && top - bottom == 1 ? bottom * 16 + baseLook.height() : top * 16);
+         boolean isFluid = baseLook.fluid();
+         boolean coveredAbove = coveredBySynthSnow;
+         if (!coveredAbove && i > 0) {
             long above = tile.spans[from + i - 1];
             BlockLooks.Look aboveLook = this.occupant(above);
             coveredAbove = Span.bottom(above) == top && !aboveLook.plant() && (isFluid ? aboveLook.fluid() || !this.clear(aboveLook) : !this.clear(aboveLook));
          }
 
          if (!coveredAbove) {
-            int tint = this.blended(tile, x, z, state, look.topTint(), isFluid, biome, wx, wz);
+            int tint = this.blended(tile, x, z, baseState, baseLook.topTint(), isFluid, biome, wx, wz);
             int cell = z * 64 + x;
-            if (this.clear(look) && !fluidTopSeen) {
-               this.fluidTops[cell] = this.key(top16, look.top(), light, look, tint);
+            if (this.clear(baseLook) && !fluidTopSeen) {
+               this.fluidTops[cell] = this.key(top16, baseLook.top(), light, baseLook, tint);
                fluidTopSeen = true;
-            } else if (!this.clear(look) && !solidTopSeen) {
+            } else if (!this.clear(baseLook) && !solidTopSeen) {
                solidTopSeen = true;
-               if (this.scale > 2 || this.shader() || !this.shadedTop(tile, x, z, top, top16, look.top(), tint, light, look)) {
-                  this.solidTops[cell] = this.key(top16, look.top(), light, look, tint);
+               if (this.scale > 2 || this.shader() || !this.shadedTop(tile, x, z, top, top16, baseLook.top(), tint, light, baseLook)) {
+                  this.solidTops[cell] = this.key(top16, baseLook.top(), light, baseLook, tint);
                }
             } else {
-               this.face(1, x, z, top16, top16, look.top(), tint, light, look, Integer.MIN_VALUE);
+               this.face(1, x, z, top16, top16, baseLook.top(), tint, light, baseLook, Integer.MIN_VALUE);
             }
          }
 
-         if (i < count - 1 ? Span.top(tile.spans[from + i + 1]) < bottom : bottom > this.floor && !this.clear(look)) {
-            int tint = this.blended(tile, x, z, state, look.bottomTint(), isFluid, biome, wx, wz);
-            this.face(0, x, z, bottom * 16, bottom * 16, look.bottom(), tint, light, look, Integer.MIN_VALUE);
+         if (i < count - 1 ? Span.top(tile.spans[from + i + 1]) < bottom : bottom > this.floor && !this.clear(baseLook)) {
+            int tint = this.blended(tile, x, z, baseState, baseLook.bottomTint(), isFluid, biome, wx, wz);
+            this.face(0, x, z, bottom * 16, bottom * 16, baseLook.bottom(), tint, light, baseLook, Integer.MIN_VALUE);
          }
 
-         boolean greenSide = this.scale >= 4 && !coveredAbove && !isFluid && look.topTint() >= 0 && (look.sideTint() < 0 || look.layered());
-         int sideSprite = greenSide ? look.top() : look.side();
-         int sideTint = greenSide
-            ? this.blended(tile, x, z, state, look.topTint(), false, biome, wx, wz)
-            : this.blended(tile, x, z, state, look.sideTint(), isFluid, biome, wx, wz);
+         int fallbackSideSprite = baseLook.side();
+         int fallbackSideTint = this.blended(tile, x, z, baseState, baseLook.sideTint(), isFluid, biome, wx, wz);
+         boolean eligibleBetterGrass = !isFluid && this.betterGrassMode != 3 && look.turf() && (!coveredAbove || snowyTurf);
 
-         for (int face = 2; face <= 5; face++) {
-            int nx = x + DX[face];
-            int nz = z + DZ[face];
-            boolean edge = nx < 0 || nz < 0 || nx >= 64 || nz >= 64;
-            this.side(
-               tile, face, x, z, nx, nz, bottom * 16, top16, this.clear(look), edge && !this.clear(look) ? skirt * 16 : 0, sideSprite, sideTint, light, look
-            );
+         if (eligibleBetterGrass) {
+            BlockLooks.Look turfSideLook = snowyTurf && this.snowLook != null ? this.snowLook : look;
+            int turfSideSprite = turfSideLook.top();
+            int turfSideTint = snowyTurf ? 16777215 : this.blended(tile, x, z, state, look.topTint(), false, biome, wx, wz);
+            if (this.scale >= 2 && !surfaceTurfRecorded && top - bottom <= 1) {
+               surfaceTurfRecorded = true;
+               surfaceTurfTop = top;
+               surfaceTurfBottom = bottom;
+               surfaceTurfLook = look;
+               surfaceTurfSideLook = turfSideLook;
+               surfaceTurfSnowy = snowyTurf;
+               surfaceTurfSprite = turfSideSprite;
+               surfaceTurfTint = turfSideTint;
+            }
+            int turfBandLow16 = Math.max(bottom * 16, (top - this.scale) * 16);
+
+            for (int face = 2; face <= 5; face++) {
+               int nx = x + DX[face];
+               int nz = z + DZ[face];
+               boolean edge = nx < 0 || nz < 0 || nx >= 64 || nz >= 64;
+               int skirt16 = edge && !this.clear(baseLook) ? skirt * 16 : 0;
+               boolean project = this.betterGrassMode == 1
+                  || (snowyTurf ? this.hasFancySnowSlope(tile, nx, nz, top) : this.hasFancyTurfSlope(tile, nx, nz, top, look));
+               if (project) {
+                  this.side(tile, face, x, z, nx, nz, turfBandLow16, top16, false, skirt16, turfSideSprite, turfSideTint, light, turfSideLook);
+                  if (turfBandLow16 > bottom * 16) {
+                     this.side(tile, face, x, z, nx, nz, bottom * 16, turfBandLow16, false, skirt16, fallbackSideSprite, fallbackSideTint, light, baseLook);
+                  }
+               } else {
+                  this.side(tile, face, x, z, nx, nz, bottom * 16, top16, false, skirt16, fallbackSideSprite, fallbackSideTint, light, baseLook);
+               }
+            }
+         } else if (this.scale >= 2
+            && surfaceTurfRecorded
+            && top == surfaceTurfBottom
+            && !look.turf()
+            && !isFluid
+            && !baseLook.cutout()
+            && surfaceTurfLook != null
+            && surfaceTurfSideLook != null) {
+            // Coarse mip columns (scale >= 2) step by 2..16 blocks vertically while the grass block itself
+            // is still 1 block thick over dirt. Extend the turf cap down to the actual neighbor slope Y
+            // so distant hills don't turn into tiramisu, while leaving genuine 2+ cell cliffs dirty.
+            surfaceTurfRecorded = false;
+            for (int face = 2; face <= 5; face++) {
+               int nx = x + DX[face];
+               int nz = z + DZ[face];
+               boolean edge = nx < 0 || nz < 0 || nx >= 64 || nz >= 64;
+               int skirt16 = edge && !this.clear(baseLook) ? skirt * 16 : 0;
+               int slopeY = surfaceTurfSnowy
+                  ? this.findNeighborSnowSlopeY(tile, nx, nz, surfaceTurfTop)
+                  : this.findNeighborTurfSlopeY(tile, nx, nz, surfaceTurfTop, surfaceTurfLook);
+               if (slopeY >= surfaceTurfTop - this.scale && slopeY < top) {
+                  int split16 = Math.max(bottom * 16, slopeY * 16);
+                  this.side(tile, face, x, z, nx, nz, split16, top16, false, skirt16, surfaceTurfSprite, surfaceTurfTint, light, surfaceTurfSideLook);
+                  if (split16 > bottom * 16) {
+                     this.side(tile, face, x, z, nx, nz, bottom * 16, split16, false, skirt16, fallbackSideSprite, fallbackSideTint, light, baseLook);
+                  }
+               } else {
+                  this.side(tile, face, x, z, nx, nz, bottom * 16, top16, false, skirt16, fallbackSideSprite, fallbackSideTint, light, baseLook);
+               }
+            }
+         } else {
+            surfaceTurfRecorded = false;
+            for (int face = 2; face <= 5; face++) {
+               int nx = x + DX[face];
+               int nz = z + DZ[face];
+               boolean edge = nx < 0 || nz < 0 || nx >= 64 || nz >= 64;
+               this.side(
+                  tile,
+                  face,
+                  x,
+                  z,
+                  nx,
+                  nz,
+                  bottom * 16,
+                  top16,
+                  this.clear(baseLook),
+                  edge && !this.clear(baseLook) ? skirt * 16 : 0,
+                  fallbackSideSprite,
+                  fallbackSideTint,
+                  light,
+                  baseLook
+               );
+            }
          }
       }
    }
@@ -1064,6 +1369,22 @@ public final class LodMesher {
       int count = tile.count(nx, nz);
       int cur = top16;
       int water = Integer.MIN_VALUE;
+      if (!fluid && this.betterSnow && this.snowLook != null && nx >= -1 && nx <= 64 && nz >= -1 && nz <= 64) {
+         int nSynthY = this.snowHeights[LodTile.cell(nx, nz)];
+         if (nSynthY != Integer.MIN_VALUE) {
+            int sLow = nSynthY * 16;
+            int sTop = sLow + Math.max(2, Math.min(16, this.snowLook.height())) - skirt16;
+            if (sLow < cur && sTop > low16) {
+               if (sTop < cur) {
+                  this.wall(face, x, z, Math.max(sTop, low16), cur, sprite, tint, light, look, water);
+               }
+               cur = Math.min(cur, sLow);
+               if (cur <= low16) {
+                  return;
+               }
+            }
+         }
+      }
 
       for (int i = 0; i < count && cur > low16; i++) {
          long span = tile.spans[from + i];
@@ -1313,20 +1634,20 @@ public final class LodMesher {
       }
    }
 
-   private void flat(int x, int z, int y16, int sprite, int tint, int light, int segments) {
+   private void flat(int x, int z, int y16, int occlusion, int sprite, int tint, int light, int segments) {
       int y = y16 + 32768;
       if (y >= 0 && y <= 65535) {
-         this.quad(this.solid, x, z, 1, 1, 1, light, light, y, tint, sprite, 4 | segments << 4);
+         this.quad(this.solid, x, z, 1, 1, 1, light, light, y | (occlusion & 0xFF) << 16, tint, sprite, 4 | segments << 4);
       }
    }
 
-   private void cross(int x, int z, int lo16, int hi16, int sprite, int tint, int light) {
+   private void cross(int x, int z, int lo16, int hi16, int sprite, int tint, int lowLight, int light) {
       int y0 = lo16 + 32768;
       int y1 = hi16 + 32768;
       if (y0 >= 0 && y1 <= 65535) {
          int y = y0 & 65535 | (y1 & 65535) << 16;
-         this.quad(this.solid, x, z, 1, 1, 6, light, light, y, tint, sprite, 4);
-         this.quad(this.solid, x, z, 1, 1, 7, light, light, y, tint, sprite, 4);
+         this.quad(this.solid, x, z, 1, 1, 6, lowLight, light, y, tint, sprite, 4);
+         this.quad(this.solid, x, z, 1, 1, 7, lowLight, light, y, tint, sprite, 4);
       }
    }
 

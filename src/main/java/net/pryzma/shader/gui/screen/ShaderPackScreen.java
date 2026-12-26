@@ -199,8 +199,8 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 			Minecraft.getInstance().gui.setScreen(new ConfirmScreen((option) -> {
 				PryzmaShaders.setDebug(option);
 				Minecraft.getInstance().gui.setScreen(this);
-			}, Component.literal("Shader debug mode toggle"),
-				Component.literal("Debug mode helps investigate problems and shows shader errors. Would you like to enable it?"),
+			}, Component.literal("Shader Compiler Diagnostics"),
+				Component.literal("Enable verbose compiler logs and shader source dumps for pack troubleshooting?"),
 				Component.literal("Yes"),
 				Component.literal("No")));
 		}
@@ -213,8 +213,8 @@ public class ShaderPackScreen extends Screen implements HudHideable {
 					throw new RuntimeException(e);
 				}
 				Minecraft.getInstance().gui.setScreen(this);
-			}, Component.literal("Unknown shader toggle"),
-				Component.literal("This allows unknown shaders to load in."),
+			}, Component.literal("Experimental Shader Pack Loading"),
+				Component.literal("Allow loading shader packs with unrecognized format metadata?"),
 				Component.literal("Enable"),
 				Component.literal("Disable")));
 		}

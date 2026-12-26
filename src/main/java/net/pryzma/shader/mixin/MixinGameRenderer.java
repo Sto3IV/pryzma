@@ -42,6 +42,18 @@ public class MixinGameRenderer {
 		PryzmaShaders.logger.info("OS: " + System.getProperty("os.name") + " (" + System.getProperty("os.version") + ")");
 	}
 
+	@Inject(method = "renderItemInHand", at = @At("HEAD"))
+	private void pryzma$beginVanillaHandScope(CallbackInfo ci) {
+		if (!PryzmaShaders.isPackInUseQuick()) {
+			net.pryzma.shader.debug.PrMeshDebug.setRenderingVanillaHand(true);
+		}
+	}
+
+	@Inject(method = "renderItemInHand", at = @At("RETURN"))
+	private void pryzma$endVanillaHandScope(CallbackInfo ci) {
+		net.pryzma.shader.debug.PrMeshDebug.setRenderingVanillaHand(false);
+	}
+
 	@Redirect(method = "renderItemInHand", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;submitHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;Lnet/minecraft/client/renderer/state/level/FirstPersonHandsAndItemsRenderState;)V"))
 	private void pryzma$disableVanillaHandRendering(FirstPersonHandsAndItemsRenderer instance, float frameInterp, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state) {
 		if (PryzmaShaders.isPackInUseQuick()) {

@@ -9,9 +9,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.mojang.blaze3d.platform.NativeImage;
 
-import net.pryzma.gui.PrQuickInfoStats;
+import net.pryzma.perf.PrDebugTracker;
 
-/** Native image memory held right now, the "+images" part of Quick Info's native line. */
+/** Native image memory held right now, the "+images" part of the F3 native memory line. */
 @Mixin(NativeImage.class)
 abstract class NativeImageMixin {
     @Shadow
@@ -24,14 +24,14 @@ abstract class NativeImageMixin {
             "<init>(Lcom/mojang/blaze3d/platform/NativeImage$Format;IIZJ)V"}, at = @At("TAIL"))
     private void prTrackAlloc(CallbackInfo ci) {
         if (this.pixels != 0L) {
-            PrQuickInfoStats.IMAGE_BYTES.addAndGet(this.size);
+            PrDebugTracker.IMAGE_BYTES.addAndGet(this.size);
         }
     }
 
     @Inject(method = "close", at = @At("HEAD"))
     private void prTrackFree(CallbackInfo ci) {
         if (this.pixels != 0L) {
-            PrQuickInfoStats.IMAGE_BYTES.addAndGet(-this.size);
+            PrDebugTracker.IMAGE_BYTES.addAndGet(-this.size);
         }
     }
 }

@@ -1,28 +1,19 @@
 package net.pryzma.gui;
 
-import java.util.Optional;
-
-import com.mojang.blaze3d.platform.Monitor;
-import com.mojang.blaze3d.platform.VideoMode;
-import com.mojang.blaze3d.platform.Window;
-
 import net.minecraft.client.CloudStatus;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.GraphicsPreset;
-import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
-import net.minecraft.client.TextureFilteringMethod;
-import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.client.PrioritizeChunkUpdates;
-import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ParticleStatus;
 import net.pryzma.PryzmaConfig;
 
-/** The six Pryzma 1.x settings pages, each with its own grid and bottom row. */
+/** The Pryzma 1.x settings pages, each with its own grid and bottom row. */
 final class PrSettingsScreen extends PrScreen {
     enum Page {
         DETAILS("pr.options.detailsTitle"),
@@ -30,7 +21,6 @@ final class PrSettingsScreen extends PrScreen {
         ANIMATIONS("pr.options.animationsTitle"),
         PERFORMANCE("pr.options.performanceTitle"),
         OTHER("pr.options.otherTitle"),
-        QUICK_INFO("pr.options.quickInfoTitle"),
         FARLANDS("pr.options.farlandsTitle"),
         ITEMS("pr.options.itemsTitle");
 
@@ -41,6 +31,9 @@ final class PrSettingsScreen extends PrScreen {
         }
     }
 
+    private static final int RESTART_REQUIRED_COLOR = 0xFFDF5050;
+    private static final Component RESTART_REQUIRED = Component.translatable("options.restartRequired");
+
     private final Page page;
 
     PrSettingsScreen(Page page, Screen parent) {
@@ -49,51 +42,54 @@ final class PrSettingsScreen extends PrScreen {
     }
 
     @Override
-    protected void init() {
+    protected String screenTitleKey() {
+        return page.title;
+    }
+
+    @Override
+    protected void initContent() {
         Options o = minecraft.options;
+        int centeredDoneW = Math.min(200, gridTotalWidth());
+        int centeredDoneX = width / 2 - centeredDoneW / 2;
         switch (page) {
             case DETAILS -> {
                 grid(PrOptions.CLOUDS, PrOptions.CLOUD_HEIGHT,
                         PrOptions.TREES, PrOptions.RAIN,
-                        PrOptions.SKY, PrOptions.STARS,
-                        PrOptions.SUN_MOON, PrOptions.SHOW_CAPES,
+                        split(PrOptions.SKY, PrOptions.STARS), PrOptions.SHOW_CAPES,
                         PrOptions.FOG_FANCY, PrOptions.FOG_START,
-                        vanilla("options.viewBobbing", o.bobView()), PrOptions.HELD_ITEM_TOOLTIPS,
-                        PrOptions.VIGNETTE, PrOptions.SWAMP_COLORS,
-                        PrOptions.DETAIL_DISTANCE, PrOptions.ALTERNATE_BLOCKS,
+                        PrOptions.SUN_MOON, PrOptions.HELD_ITEM_TOOLTIPS,
+                        vanilla("options.viewBobbing", o.bobView()), PrOptions.SWAMP_COLORS,
+                        PrOptions.VIGNETTE, PrOptions.ALTERNATE_BLOCKS,
+                        PrOptions.DETAIL_DISTANCE, PrOptions.NATURAL_TEXTURES,
                         vanilla("options.entityDistanceScaling", o.entityDistanceScaling()),
                         vanilla("options.biomeBlendRadius", o.biomeBlendRadius()));
-                int left = width / 2 - 155;
-                PrButton farlandsBtn = new PrButton(215, left, bottomY(), 150,
-                        Component.translatable("pr.options.farlandsOptions"),
-                        b -> minecraft.gui.setScreen(new PrSettingsScreen(Page.FARLANDS, this)));
-                farlandsBtn.setTooltipKey("pr.options.farlandsOptions");
-                addRenderableWidget(farlandsBtn);
-                done(width / 2 + 5, 150);
+                done(centeredDoneX, centeredDoneW);
                 onOptionsChanged();
             }
             case FARLANDS -> {
                 grid(PrOptions.FARLANDS_DISTANCE, PrOptions.FARLANDS_QUALITY,
                         PrOptions.FARLANDS_THREADS, PrOptions.FARLANDS_GENERATE,
                         PrOptions.FARLANDS_VEGETATION, PrOptions.FARLANDS_TEXTURES,
-                        PrOptions.FARLANDS_FOG, PrOptions.FARLANDS_SCALE_MOD_FOG);
-                done(width / 2 - 100, 200);
+                        PrOptions.FARLANDS_FOG, PrOptions.FARLANDS_SCALE_MOD_FOG,
+                        PrOptions.FARLANDS_PLANT_DISTANCE, null);
+                done(centeredDoneX, centeredDoneW);
                 onOptionsChanged();
             }
             case QUALITY -> {
+                net.pryzma.render.PrTextureFilter.captureAtlasState(minecraft);
                 grid(split(PrOptions.MIPMAP_LEVELS, PrOptions.MIPMAP_TYPE),
                         vanilla("options.textureFiltering", o.textureFiltering()),
                         PrOptions.AF_LEVEL, PrOptions.DYNAMIC_FOV,
-                        PrOptions.EMISSIVE_TEXTURES, PrOptions.RANDOM_ENTITIES,
+                        PrOptions.CLEAR_WATER, PrOptions.RANDOM_ENTITIES,
                         PrOptions.BETTER_GRASS, PrOptions.BETTER_SNOW,
-                        PrOptions.CUSTOM_FONTS, PrOptions.CUSTOM_COLORS,
-                        PrOptions.CONNECTED_TEXTURES, PrOptions.NATURAL_TEXTURES,
+                        vanilla("options.improvedTransparency", o.improvedTransparency()),
+                        PrOptions.CUSTOM_COLORS,
+                        PrOptions.CONNECTED_TEXTURES, PrOptions.EMISSIVE_TEXTURES,
                         PrOptions.CUSTOM_SKY, PrOptions.CUSTOM_ITEMS,
                         PrOptions.CUSTOM_ENTITY_MODELS, PrOptions.CUSTOM_GUIS,
                         vanilla("options.screenEffectScale", o.screenEffectScale()),
                         vanilla("options.fovEffectScale", o.fovEffectScale()));
-                addOption(vanilla("options.improvedTransparency", o.improvedTransparency()), width / 2 - 155, bottomY(), 150);
-                done(width / 2 + 5, 150);
+                done(centeredDoneX, centeredDoneW);
                 onOptionsChanged();
             }
             case ANIMATIONS -> {
@@ -119,7 +115,7 @@ final class PrSettingsScreen extends PrScreen {
                         PrOptions.FAST_PAINTINGS, PrOptions.ENTITY_CULLING,
                         PrOptions.INFINITE_CLOUDS, PrOptions.WEATHER_RADIUS,
                         vanilla("options.chunkFade", o.chunkSectionFadeInTime()), null);
-                done(width / 2 - 100, 200);
+                done(centeredDoneX, centeredDoneW);
             }
             case OTHER -> {
                 grid(PrOptions.LAGOMETER, PrOptions.PROFILER,
@@ -128,193 +124,56 @@ final class PrSettingsScreen extends PrScreen {
                         PrOptions.WINDOW_MODE, PrOptions.AUTOSAVE_TICKS,
                         PrOptions.SCREENSHOT_SIZE, PrOptions.SHOW_GL_ERRORS,
                         PrOptions.FEEDBACK_BUTTONS, PrOptions.REMOVE_REALMS,
-                        PrOptions.TELEMETRY_ATTRIBUTION, vanilla("options.fullscreen.resolution", fullscreenResolution()),
+                        PrOptions.TELEMETRY_ATTRIBUTION, vanilla("options.fullscreen.resolution", PrOptionCatalog.fullscreenResolution(minecraft)),
                         vanilla("options.autosaveIndicator", o.showAutosaveIndicator()),
                         vanilla("options.graphicsApi", o.preferredGraphicsBackend()));
-                PrButton resetBtn = new PrButton(210, width / 2 - 155, bottomY(), 150,
+                PrButton resetBtn = new PrButton(210, gridLeft(), bottomY(), colWidth(),
                         Component.translatable("pr.options.other.reset"), b -> confirmReset());
                 resetBtn.setTooltipKey("pr.options.other.reset");
-                addRenderableWidget(resetBtn);
+                addContentWidget(resetBtn);
                 onOptionsChanged();
-                addRenderableWidget(new PrButton(200, width / 2 + 5, bottomY(), 150, CommonComponents.GUI_DONE, b -> {
+                addContentWidget(new PrButton(200, gridRight(), bottomY(), colWidth(), CommonComponents.GUI_DONE, b -> {
                     minecraft.getWindow().changeFullscreenVideoMode();
                     onClose();
                 }));
-            }
-            case QUICK_INFO -> {
-                grid(PrOptions.QUICK_INFO, PrOptions.QUICK_INFO_FPS,
-                        PrOptions.QUICK_INFO_CHUNKS, PrOptions.QUICK_INFO_ENTITIES,
-                        PrOptions.QUICK_INFO_PARTICLES, PrOptions.QUICK_INFO_UPDATES,
-                        PrOptions.QUICK_INFO_GPU, PrOptions.QUICK_INFO_POS,
-                        PrOptions.QUICK_INFO_BIOME, PrOptions.QUICK_INFO_FACING,
-                        PrOptions.QUICK_INFO_LIGHT, PrOptions.QUICK_INFO_MEMORY,
-                        PrOptions.QUICK_INFO_NATIVE_MEMORY, PrOptions.QUICK_INFO_TARGET_BLOCK,
-                        PrOptions.QUICK_INFO_TARGET_FLUID, PrOptions.QUICK_INFO_TARGET_ENTITY,
-                        PrOptions.QUICK_INFO_LABELS, PrOptions.QUICK_INFO_BACKGROUND);
-                allOnOff(PryzmaConfig::setAllQuickInfos);
-                onOptionsChanged();
             }
             case ITEMS -> {
                 // Celian: Entity Shadows belongs here with dropped items and glint sliders, not in video root.
                 // Ranni: Swapped. Now both menus look intentional rather than accidental.
                 grid(PrOptions.DROPPED_ITEMS, vanilla("options.entityShadows", o.entityShadows()),
                         vanilla("options.glintSpeed", o.glintSpeed()), vanilla("options.glintStrength", o.glintStrength()));
-                done(width / 2 - 100, 200);
+                done(centeredDoneX, centeredDoneW);
                 onOptionsChanged();
             }
         }
     }
 
     private void done(int x, int w) {
-        addRenderableWidget(new PrButton(200, x, bottomY(), w, CommonComponents.GUI_DONE, b -> onClose()));
+        addContentWidget(new PrButton(200, x, bottomY(), w, CommonComponents.GUI_DONE, b -> onClose()));
     }
 
-    /** "All ON" (210), "All OFF" (211) and a half-width Done, the 1.x Animations / Quick Info row. */
+    /** "All ON" (210), "All OFF" (211) and a half-width Done, the Animations bottom row. */
     private void allOnOff(java.util.function.Consumer<Boolean> apply) {
-        int left = width / 2 - 155;
-        addRenderableWidget(new PrButton(210, left, bottomY(), 70, Component.translatable("pr.options.animation.allOn"), b -> {
+        int left = gridLeft();
+        int cw = colWidth();
+        int innerGap = cw < 130 ? 4 : 10;
+        int halfW = (cw - innerGap) / 2;
+        int secondW = cw - halfW - innerGap;
+        addContentWidget(new PrButton(210, left, bottomY(), halfW, Component.translatable("pr.options.animation.allOn"), b -> {
             apply.accept(true);
             rebuildWidgets();
         }));
-        addRenderableWidget(new PrButton(211, left + 80, bottomY(), 70, Component.translatable("pr.options.animation.allOff"), b -> {
+        addContentWidget(new PrButton(211, left + halfW + innerGap, bottomY(), secondW, Component.translatable("pr.options.animation.allOff"), b -> {
             apply.accept(false);
             rebuildWidgets();
         }));
-        done(width / 2 + 5, 150);
+        done(gridRight(), cw);
     }
 
-    /** Quick Info, Quality and Details: dependent options only respond when their master option allows it. */
+    /** Quality, Other, Farlands and Details: dependent options only respond when their master option allows it. */
     @Override
     void onOptionsChanged() {
-        if (page == Page.QUALITY) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc != null && mc.options != null) {
-                boolean isAniso = mc.options.textureFiltering().get() == TextureFilteringMethod.ANISOTROPIC;
-                boolean hasMipmaps = mc.options.mipmapLevels().get() > 0;
-                boolean active = isAniso && hasMipmaps;
-                if (isAniso && PryzmaConfig.prAfLevel <= 1) {
-                    int bit = mc.options.maxAnisotropyBit().get();
-                    PryzmaConfig.prAfLevel = bit > 0 ? (1 << bit) : 4;
-                    mc.options.maxAnisotropyBit().set(Integer.numberOfTrailingZeros(PryzmaConfig.prAfLevel));
-                }
-                for (AbstractWidget w : widgets()) {
-                    if (w instanceof PrOptionSlider s && s.option() == PrOptions.AF_LEVEL) {
-                        s.active = active;
-                        if (!active) {
-                            s.setMessage(Component.translatable("pr.options.AF_LEVEL")
-                                    .append(": ")
-                                    .append(CommonComponents.OPTION_OFF));
-                        } else {
-                            s.refresh();
-                        }
-                    } else if (w instanceof PrOptionButton b && b.option() == PrOptions.MIPMAP_TYPE) {
-                        b.active = hasMipmaps;
-                        if (!hasMipmaps) {
-                            b.setMessage(Component.translatable("pr.options.MIPMAP_TYPE")
-                                    .append(": ")
-                                    .append(CommonComponents.OPTION_OFF));
-                        } else {
-                            b.refresh();
-                        }
-                    }
-                }
-            }
-            return;
-        }
-        if (page == Page.OTHER) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc != null && mc.options != null) {
-                boolean isFullscreen = mc.options.fullscreen().get();
-                boolean isExclusive = mc.options.exclusiveFullscreen().get();
-                boolean isExclusiveFullscreen = isFullscreen && isExclusive;
-                for (AbstractWidget w : widgets()) {
-                    if ("options.fullscreen.resolution".equals(vanillaKeys.get(w))) {
-                        w.active = isExclusiveFullscreen;
-                    }
-                }
-            }
-            return;
-        }
-        if (page == Page.DETAILS) {
-            net.pryzma.farlands.DistantHorizonsBridge.pollAndSyncState();
-            boolean cloudsOff = PrOptions.isCloudsOff();
-            boolean dhActive = net.pryzma.farlands.DistantHorizonsBridge.isDhActive();
-            for (AbstractWidget w : widgets()) {
-                if (w instanceof PrOptionSlider s && s.option() == PrOptions.CLOUD_HEIGHT) {
-                    s.active = !cloudsOff;
-                    if (cloudsOff) {
-                        s.setMessage(Component.translatable("pr.options.CLOUD_HEIGHT")
-                                .append(": ")
-                                .append(CommonComponents.OPTION_OFF));
-                    } else {
-                        s.refresh();
-                    }
-                } else if (w instanceof PrOptionButton b && b.option() == PrOptions.FOG_FANCY) {
-                    b.active = !dhActive;
-                    if (dhActive) {
-                        b.setMessage(Component.translatable("pr.options.FOG_FANCY")
-                                .append(": ")
-                                .append(CommonComponents.OPTION_OFF));
-                    } else {
-                        b.refresh();
-                    }
-                } else if (w instanceof PrOptionButton b && b.option() == PrOptions.FOG_START) {
-                    b.active = !dhActive;
-                    b.refresh();
-                } else if (w instanceof PrButton pb && pb.id == 215) {
-                    // Keep Farlands entry clickable even while DH is active so enabling Farlands disables DH in one step.
-                    pb.active = true;
-                    if (dhActive) {
-                        pb.setMessage(Component.translatable("pr.options.farlands")
-                                .append(": ")
-                                .append(Component.translatable("pr.options.farlands.dh_active")));
-                        pb.setTooltipKey("pr.options.farlands.locked_dh");
-                    } else {
-                        pb.setMessage(Component.translatable("pr.options.farlandsOptions"));
-                        pb.setTooltipKey("pr.options.farlandsOptions");
-                    }
-                }
-            }
-            return;
-        }
-        if (page == Page.FARLANDS) {
-            net.pryzma.farlands.DistantHorizonsBridge.pollAndSyncState();
-            boolean dhActive = net.pryzma.farlands.DistantHorizonsBridge.isDhActive();
-            for (AbstractWidget w : widgets()) {
-                if (w instanceof PrOptionSlider s && s.option() == PrOptions.FARLANDS_DISTANCE) {
-                    // Keep distance slider active: sliding above OFF disables Distant Horizons and activates Farlands.
-                    s.active = true;
-                    if (dhActive) {
-                        s.setMessage(Component.translatable("pr.options.FARLANDS_DISTANCE")
-                                .append(": ")
-                                .append(Component.translatable("pr.options.farlands.dh_active")));
-                    } else {
-                        s.refresh();
-                    }
-                } else if (w instanceof PrOptionSlider s && s.option() == PrOptions.FARLANDS_THREADS) {
-                    s.active = !dhActive;
-                    if (dhActive) {
-                        s.setMessage(Component.translatable("pr.options.FARLANDS_THREADS")
-                                .append(": ")
-                                .append(Component.translatable("pr.options.farlands.dh_active")));
-                    } else {
-                        s.refresh();
-                    }
-                } else if (w instanceof PrOptionButton b) {
-                    b.active = !dhActive;
-                    b.refresh();
-                }
-            }
-            return;
-        }
-        if (page != Page.QUICK_INFO) {
-            return;
-        }
-        for (AbstractWidget w : widgets()) {
-            if (w instanceof PrOptionButton b && b.option() != PrOptions.QUICK_INFO) {
-                b.active = PryzmaConfig.prQuickInfo;
-            }
-        }
+        PrOptionCatalog.refreshDependentStates(minecraft, widgets(), vanillaKeys);
     }
 
     private void confirmReset() {
@@ -354,29 +213,19 @@ final class PrSettingsScreen extends PrScreen {
         minecraft.delayTextureReload();
     }
 
-    /** Vanilla's fullscreen resolution slider, a regular grid cell of Other (1.x spanned both columns). */
-    private OptionInstance<Integer> fullscreenResolution() {
-        Window window = minecraft.getWindow();
-        Monitor monitor = window.findBestMonitor();
-        int current = monitor == null ? -1
-                : window.getPreferredFullscreenVideoMode().map(monitor::indexOfMode).orElse(-1);
-        return new OptionInstance<>("options.fullscreen.resolution", OptionInstance.noTooltip(),
-                (caption, value) -> {
-                    if (monitor == null) {
-                        return Component.translatable("options.fullscreen.unavailable");
-                    }
-                    return value == -1
-                            ? Options.genericValueLabel(caption, Component.translatable("options.fullscreen.current"))
-                            : Options.genericValueLabel(caption, Component.literal(monitor.mode(value).toString()));
-                },
-                new OptionInstance.IntRange(-1, monitor != null ? monitor.videoModes().size() - 1 : -1),
-                current,
-                value -> {
-                    if (monitor != null) {
-                        Optional<VideoMode> mode = value == -1 ? Optional.empty() : Optional.of(monitor.mode(value));
-                        window.setPreferredFullscreenVideoMode(mode);
-                    }
-                });
+    @Override
+    protected void extractFooter(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        if (page == Page.OTHER && minecraft.options.isRestartRequiredToApplyVideoSettings()) {
+            g.centeredText(font, RESTART_REQUIRED, width / 2, bottomY() - 14, RESTART_REQUIRED_COLOR);
+        }
+    }
+
+    @Override
+    public void removed() {
+        super.removed();
+        if (!(parent instanceof PrScreen)) {
+            net.pryzma.render.PrTextureFilter.applyPendingAtlasReloadIfNeeded(minecraft);
+        }
     }
 
     @Override

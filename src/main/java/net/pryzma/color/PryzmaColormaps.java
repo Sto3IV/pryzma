@@ -40,6 +40,9 @@ import net.pryzma.core.res.PrResources;
  * exactly when vanilla invalidates the biome tint caches.
  */
 public final class PryzmaColormaps {
+    // 0xFFFFFFFF is -1 in signed 32-bit int, so using -1 as "no tint" turns pure white pack entries invisible.
+    // Alpha 0 (0x00000000) stays cleanly disjoint from every opaque 0xFFRRGGBB colour.
+    public static final int NO_COLOR = PrColormap.NO_COLOR;
     private static final String COLORMAP = "optifine/colormap/";
 
     private static volatile Data data = Data.EMPTY;
@@ -64,7 +67,7 @@ public final class PryzmaColormaps {
             int particleWater, int particlePortal, int lilyPad, int textXpBar, int textBoss, int textSign,
             Vec3 fogNether, Vec3 fogEnd, Vec3 skyEnd, int xpOrbTime) {
         static final Data EMPTY = new Data(null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, Map.of(), -1, -1, -1, -1, -1, -1, null, null, null, -1);
+                null, null, null, null, null, Map.of(), NO_COLOR, NO_COLOR, NO_COLOR, NO_COLOR, NO_COLOR, NO_COLOR, null, null, null, -1);
 
         boolean isEmpty() {
             return this == EMPTY;
@@ -104,12 +107,12 @@ public final class PryzmaColormaps {
         PrColormap lavaDrop = first(res, fmt, warn, "lavadrop.png");
         PrColormap mycelium = first(res, fmt, warn, "myceliumparticle.png", "myceliumparticlecolor.png");
 
-        int particleWater = -1;
-        int particlePortal = -1;
-        int lilyPad = -1;
-        int textXpBar = -1;
-        int textBoss = -1;
-        int textSign = -1;
+        int particleWater = NO_COLOR;
+        int particlePortal = NO_COLOR;
+        int lilyPad = NO_COLOR;
+        int textXpBar = NO_COLOR;
+        int textBoss = NO_COLOR;
+        int textSign = NO_COLOR;
         int xpOrbTime = -1;
         Vec3 fogNether = null;
         Vec3 fogEnd = null;
@@ -117,16 +120,16 @@ public final class PryzmaColormaps {
         List<PrColormap> palettes = new ArrayList<>();
         if (colorProps.isPresent()) {
             PrProperties p = colorProps.get();
-            particleWater = p.getColor("particle.water", p.getColor("drop.water", -1));
-            particlePortal = p.getColor("particle.portal", -1);
-            lilyPad = p.getColor("lilypad", -1);
-            textXpBar = p.getColor("text.xpbar", -1);
-            textBoss = p.getColor("text.boss", -1);
-            textSign = p.getColor("text.sign", -1);
+            particleWater = p.getColor("particle.water", p.getColor("drop.water", NO_COLOR));
+            particlePortal = p.getColor("particle.portal", NO_COLOR);
+            lilyPad = p.getColor("lilypad", NO_COLOR);
+            textXpBar = p.getColor("text.xpbar", NO_COLOR);
+            textBoss = p.getColor("text.boss", NO_COLOR);
+            textSign = p.getColor("text.sign", NO_COLOR);
             xpOrbTime = p.getInt("xporb.time", -1);
-            fogNether = vec(p.getColor("fog.nether", -1));
-            fogEnd = vec(p.getColor("fog.end", -1));
-            skyEnd = vec(p.getColor("sky.end", -1));
+            fogNether = vec(p.getColor("fog.nether", NO_COLOR));
+            fogEnd = vec(p.getColor("fog.end", NO_COLOR));
+            skyEnd = vec(p.getColor("sky.end", NO_COLOR));
             for (Map.Entry<String, String> e : p.withPrefix("palette.block.").entrySet()) {
                 Identifier image = PrPaths.resolveLocation(e.getKey(), p.location());
                 if (image == null) {
@@ -205,12 +208,13 @@ public final class PryzmaColormaps {
     // ------------------------------------------------------------------ block colours
 
     /**
-     * Custom colour for a block quad, or -1 to keep vanilla's. Covers block palettes, pine and
-     * birch leaves, lily pads and stems. Called from chunk-build threads.
+     * Custom colour for a block quad as opaque 32-bit ARGB ({@code 0xFFRRGGBB}), or {@link #NO_COLOR}
+     * to keep vanilla's. Covers block palettes, pine and birch leaves, lily pads and stems. Called from
+     * chunk-build threads.
      */
     public static int blockColor(BlockState state, BlockAndTintGetter level, BlockPos pos) {
         if (!active() || level == null || pos == null) {
-            return -1;
+            return NO_COLOR;
         }
         Data d = data;
         Block block = state.getBlock();
@@ -224,79 +228,96 @@ public final class PryzmaColormaps {
             }
             for (PrColormap cm : candidates) {
                 if (cm.blocks().matches(colorState) || cm.blocks().matches(state)) {
-                    return cached(cm, colorPos);
+                    int c = cached(cm, colorPos);
+                    return c != NO_COLOR ? (0xFF000000 | (c & 0xFFFFFF)) : NO_COLOR;
                 }
             }
         }
         if (block == Blocks.LILY_PAD) {
-            return d.lilyPad;
+            return d.lilyPad != NO_COLOR ? (0xFF000000 | (d.lilyPad & 0xFFFFFF)) : NO_COLOR;
         }
         if (block == Blocks.SPRUCE_LEAVES && d.pine != null) {
-            return cached(d.pine, pos);
+            int c = cached(d.pine, pos);
+            return c != NO_COLOR ? (0xFF000000 | (c & 0xFFFFFF)) : NO_COLOR;
         }
         if (block == Blocks.BIRCH_LEAVES && d.birch != null) {
-            return cached(d.birch, pos);
+            int c = cached(d.birch, pos);
+            return c != NO_COLOR ? (0xFF000000 | (c & 0xFFFFFF)) : NO_COLOR;
         }
         if (block instanceof StemBlock) {
             PrColormap stem = block == Blocks.PUMPKIN_STEM && d.stemPumpkin != null ? d.stemPumpkin
                     : block == Blocks.MELON_STEM && d.stemMelon != null ? d.stemMelon : d.stem;
             if (stem != null) {
-                return stem.byIndex(state.getValue(StemBlock.AGE));
+                int c = stem.byIndex(state.getValue(StemBlock.AGE));
+                return c != NO_COLOR ? (0xFF000000 | (c & 0xFFFFFF)) : NO_COLOR;
             }
         }
-        return -1;
+        return NO_COLOR;
     }
 
-    /** Custom water tint, or -1. */
+    /** Custom water tint as opaque 32-bit ARGB ({@code 0xFFRRGGBB}), or {@link #NO_COLOR}. */
     public static int waterColor(BlockAndTintGetter level, BlockPos pos) {
         if (!active() || data.water == null || level == null || pos == null) {
-            return -1;
+            return NO_COLOR;
         }
-        return cached(data.water, pos);
+        int c = cached(data.water, pos);
+        return c != NO_COLOR ? (0xFF000000 | (c & 0xFFFFFF)) : NO_COLOR;
     }
 
     /**
-     * Grass colour for {@code Biome.getGrassColor}, or -1 for vanilla: the swamp grass colormap in
-     * swamps, plains grass while "Swamp Colors" is off.
+     * Grass colour for {@code Biome.getGrassColor} as opaque 32-bit ARGB, or {@link #NO_COLOR} for
+     * vanilla: the swamp grass colormap in swamps, plains grass while "Swamp Colors" is off.
      */
     public static int grass(Biome biome, double x, double z) {
         if (!PrBiomes.isSwamp(biome)) {
-            return -1;
+            return NO_COLOR;
         }
         if (!PryzmaConfig.prSwampColors) {
             Biome plains = PrBiomes.plains();
-            return plains != null ? plains.getGrassColor(x, z) : -1;
+            return plains != null ? (0xFF000000 | (plains.getGrassColor(x, z) & 0xFFFFFF)) : NO_COLOR;
         }
         PrColormap cm = data.swampGrass;
-        return cm != null && active() && biome == PrBiomes.swamp() ? cm.colorAt(biome, (int) x, 64, (int) z) : -1;
+        if (cm == null || !active() || biome != PrBiomes.swamp()) {
+            return NO_COLOR;
+        }
+        int c = cm.colorAt(biome, (int) x, 64, (int) z);
+        return c != NO_COLOR ? (0xFF000000 | (c & 0xFFFFFF)) : NO_COLOR;
     }
 
-    /** Foliage colour for {@code Biome.getFoliageColor}, or -1 for vanilla; see {@link #grass}. */
+    /** Foliage colour for {@code Biome.getFoliageColor} as opaque 32-bit ARGB, or {@link #NO_COLOR}; see {@link #grass}. */
     public static int foliage(Biome biome) {
         if (!PrBiomes.isSwamp(biome)) {
-            return -1;
+            return NO_COLOR;
         }
         if (!PryzmaConfig.prSwampColors) {
             Biome plains = PrBiomes.plains();
-            return plains != null ? plains.getFoliageColor() : -1;
+            return plains != null ? (0xFF000000 | (plains.getFoliageColor() & 0xFFFFFF)) : NO_COLOR;
         }
         PrColormap cm = data.swampFoliage;
-        return cm != null && active() && biome == PrBiomes.swamp() ? cm.colorAt(biome, 0, 64, 0) : -1;
+        if (cm == null || !active() || biome != PrBiomes.swamp()) {
+            return NO_COLOR;
+        }
+        int c = cm.colorAt(biome, 0, 64, 0);
+        return c != NO_COLOR ? (0xFF000000 | (c & 0xFFFFFF)) : NO_COLOR;
     }
 
-    /** Water colour for {@code Biome.getWaterColor}: plains water in swamps while "Swamp Colors" is off. */
+    /** Water colour for {@code Biome.getWaterColor} as opaque 32-bit ARGB: plains water in swamps while "Swamp Colors" is off. */
     public static int biomeWater(Biome biome) {
         if (PryzmaConfig.prSwampColors || !PrBiomes.isSwamp(biome)) {
-            return -1;
+            return NO_COLOR;
         }
         Biome plains = PrBiomes.plains();
-        return plains != null ? plains.getWaterColor() : -1;
+        return plains != null ? (0xFF000000 | (plains.getWaterColor() & 0xFFFFFF)) : NO_COLOR;
     }
 
-    /** Redstone wire colour by power level; -1 keeps vanilla. */
+    /** Redstone wire colour by power level as opaque 32-bit ARGB; {@link #NO_COLOR} keeps vanilla. */
     public static int redstone(int power) {
         PrColormap cm = data.redstone;
-        return cm != null && active() ? cm.byIndex(power) : -1;
+        if (cm == null || !active()) {
+            return NO_COLOR;
+        }
+        int c = cm.byIndex(power);
+        return c != NO_COLOR ? (0xFF000000 | (c & 0xFFFFFF)) : NO_COLOR;
     }
 
     private static int cached(PrColormap cm, BlockPos pos) {
@@ -305,7 +326,7 @@ public final class PryzmaColormaps {
         }
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) {
-            return -1;
+            return NO_COLOR;
         }
         if (cacheLevel != level) {
             synchronized (CACHES) {
@@ -414,8 +435,8 @@ public final class PryzmaColormaps {
         return level.dimension() == Level.END;
     }
 
-    private static Vec3 vec(int rgb) {
-        return rgb < 0 ? null : new Vec3((rgb >> 16 & 0xFF) / 255.0, (rgb >> 8 & 0xFF) / 255.0, (rgb & 0xFF) / 255.0);
+    private static Vec3 vec(int argb) {
+        return argb == NO_COLOR ? null : new Vec3((argb >> 16 & 0xFF) / 255.0, (argb >> 8 & 0xFF) / 255.0, (argb & 0xFF) / 255.0);
     }
 
     private static Identifier mc(String path) {

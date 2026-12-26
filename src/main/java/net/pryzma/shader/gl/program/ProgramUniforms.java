@@ -212,6 +212,8 @@ public class ProgramUniforms {
 			updateStage(perTick);
 			updateStage(perFrame);
 			lastTick = getCurrentTick();
+			// First-frame perFrame uniforms would run twice without this, clobbering Previous matrices on pass 2.
+			lastFrame = SystemTimeUniforms.COUNTER.getAsInt();
 
 			once = null;
 			return;

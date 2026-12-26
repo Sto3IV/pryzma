@@ -14,27 +14,29 @@ import net.pryzma.color.PryzmaColormaps;
  */
 @Mixin(Biome.class)
 public abstract class BiomeMixin {
+    // Switching NO_COLOR from -1 to 0 while leaving the old `!= -1` guard here turned every
+    // non-swamp hillside in 26.3 pitch-black on first boot. Never compare colour sentinels by raw literal.
     @Inject(method = "getGrassColor", at = @At("HEAD"), cancellable = true)
     private void prGrassColor(double x, double z, CallbackInfoReturnable<Integer> cir) {
-        int color = PryzmaColormaps.grass((Biome) (Object) this, x, z);
-        if (color != -1) {
-            cir.setReturnValue(color);
+        int argb = PryzmaColormaps.grass((Biome) (Object) this, x, z);
+        if (argb != PryzmaColormaps.NO_COLOR) {
+            cir.setReturnValue(argb);
         }
     }
 
     @Inject(method = "getFoliageColor", at = @At("HEAD"), cancellable = true)
     private void prFoliageColor(CallbackInfoReturnable<Integer> cir) {
-        int color = PryzmaColormaps.foliage((Biome) (Object) this);
-        if (color != -1) {
-            cir.setReturnValue(color);
+        int argb = PryzmaColormaps.foliage((Biome) (Object) this);
+        if (argb != PryzmaColormaps.NO_COLOR) {
+            cir.setReturnValue(argb);
         }
     }
 
     @Inject(method = "getWaterColor", at = @At("HEAD"), cancellable = true)
     private void prWaterColor(CallbackInfoReturnable<Integer> cir) {
-        int color = PryzmaColormaps.biomeWater((Biome) (Object) this);
-        if (color != -1) {
-            cir.setReturnValue(color);
+        int argb = PryzmaColormaps.biomeWater((Biome) (Object) this);
+        if (argb != PryzmaColormaps.NO_COLOR) {
+            cir.setReturnValue(argb);
         }
     }
 }

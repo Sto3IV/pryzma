@@ -110,6 +110,7 @@ public class ShadowRenderer {
 	private final boolean shouldRenderTranslucent;
 	private final boolean shouldRenderEntities;
 	private final boolean shouldRenderPlayer;
+	private final boolean playerShadowExplicitlyDisabled;
 	private final boolean shouldRenderBlockEntities;
 	private final float sunPathRotation;
 	private final boolean endFlashShadows;
@@ -149,6 +150,7 @@ public class ShadowRenderer {
 		this.shouldRenderTranslucent = shadowDirectives.shouldRenderTranslucent();
 		this.shouldRenderEntities = shadowDirectives.shouldRenderEntities();
 		this.shouldRenderPlayer = shadowDirectives.shouldRenderPlayer();
+		this.playerShadowExplicitlyDisabled = shadowDirectives.isPlayerShadowExplicitlyDisabled();
 		this.shouldRenderBlockEntities = shadowDirectives.shouldRenderBlockEntities();
 		this.shouldRenderLightBlockEntities = shadowDirectives.shouldRenderLightBlockEntities();
 
@@ -748,6 +750,10 @@ public class ShadowRenderer {
 		// Ranni: Borrowing LevelRenderer's storage after prepareFrame() left orphan shadow entities behind. Isolate and drain our own buffer like adults.
 		SubmitNodeStorage storage = this.shadowSubmitStorage;
 		EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+		this.reusableCameraRenderState.initialized = true;
+		this.reusableCameraRenderState.pos = new net.minecraft.world.phys.Vec3(cameraX, cameraY, cameraZ);
+		this.reusableCameraRenderState.blockPos = BlockPos.containing(cameraX, cameraY, cameraZ);
+		this.reusableCameraRenderState.orientation.set(playerCamera.rotation());
 
 		if (shouldRenderEntities) {
 			renderedShadowEntities = renderEntities(levelRenderer, dispatcher, storage, modelView, tickDelta, entityShadowFrustum, cameraX, cameraY, cameraZ);
@@ -884,8 +890,20 @@ public class ShadowRenderer {
 		List<Entity> renderedEntities = this.shadowEntityPool;
 		renderedEntities.clear();
 
+		Minecraft mc = Minecraft.getInstance();
+		Entity localPlayer = mc.player;
+		Entity camEntity = mc.getCameraEntity();
+
 		for (Entity entity : getLevel().entitiesForRendering()) {
-			if (!dispatcher.shouldRender(entity, frustum, cameraX, cameraY, cameraZ, tickDelta) || entity.isSpectator()) {
+			if (entity.isSpectator()) {
+				continue;
+			}
+			if (entity == localPlayer && playerShadowExplicitlyDisabled) {
+				continue;
+			}
+			// Don't let the camera's own frustum cull the body casting a shadow right under your boots.
+			boolean isSelf = (entity == localPlayer || entity == camEntity);
+			if (!isSelf && !dispatcher.shouldRender(entity, frustum, cameraX, cameraY, cameraZ, tickDelta)) {
 				continue;
 			}
 
@@ -911,7 +929,8 @@ public class ShadowRenderer {
 			Entity entity = renderedEntities.get(i);
 			float realTickDelta = Minecraft.getInstance().level.tickRateManager().isEntityFrozen(entity) ? tickDelta : CapturedRenderingState.INSTANCE.getRealTickDelta();
 			var state = dispatcher.extractEntity(entity, realTickDelta);
-			dispatcher.submit(state, cameraRenderState, entity.getX(), entity.getY(), entity.getZ(), modelView, storage);
+			// submit() wants camera-relative coords; feeding raw world XYZ yeeted every mob shadow three biomes over.
+			dispatcher.submit(state, cameraRenderState, state.x - cameraX, state.y - cameraY, state.z - cameraZ, modelView, storage);
 		}
 
 		int entityCount = renderedEntities.size();
@@ -926,7 +945,7 @@ public class ShadowRenderer {
 
 		Entity player = Minecraft.getInstance().player;
 
-		if (!dispatcher.shouldRender(player, frustum, cameraX, cameraY, cameraZ, tickDelta) || player.isSpectator()) {
+		if (player == null || player.isSpectator()) {
 			Profiler.get().pop();
 			return 0;
 		}
@@ -941,7 +960,7 @@ public class ShadowRenderer {
 				Entity passenger = player.getPassengers().get(i);
 				float realTickDelta = Minecraft.getInstance().level.tickRateManager().isEntityFrozen(passenger) ? tickDelta : CapturedRenderingState.INSTANCE.getRealTickDelta();
 				var state = dispatcher.extractEntity(passenger, realTickDelta);
-				dispatcher.submit(state, cameraRenderState, passenger.getX(), passenger.getY(), passenger.getZ(), modelView, storage);
+				dispatcher.submit(state, cameraRenderState, state.x - cameraX, state.y - cameraY, state.z - cameraZ, modelView, storage);
 				shadowEntities++;
 			}
 		}
@@ -950,13 +969,13 @@ public class ShadowRenderer {
 			Entity vehicle = player.getVehicle();
 			float realTickDelta = Minecraft.getInstance().level.tickRateManager().isEntityFrozen(vehicle) ? tickDelta : CapturedRenderingState.INSTANCE.getRealTickDelta();
 			var state = dispatcher.extractEntity(vehicle, realTickDelta);
-			dispatcher.submit(state, cameraRenderState, vehicle.getX(), vehicle.getY(), vehicle.getZ(), modelView, storage);
+			dispatcher.submit(state, cameraRenderState, state.x - cameraX, state.y - cameraY, state.z - cameraZ, modelView, storage);
 			shadowEntities++;
 		}
 
 		float realTickDelta = Minecraft.getInstance().level.tickRateManager().isEntityFrozen(player) ? tickDelta : CapturedRenderingState.INSTANCE.getRealTickDelta();
 		var state = dispatcher.extractEntity(player, realTickDelta);
-		dispatcher.submit(state, cameraRenderState, player.getX(), player.getY(), player.getZ(), modelView, storage);
+		dispatcher.submit(state, cameraRenderState, state.x - cameraX, state.y - cameraY, state.z - cameraZ, modelView, storage);
 		shadowEntities++;
 
 		Profiler.get().pop();

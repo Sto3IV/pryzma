@@ -13,9 +13,9 @@ import net.pryzma.color.PryzmaColormaps;
 public abstract class RedStoneWireBlockMixin {
     @Inject(method = "getColorForPower", at = @At("HEAD"), cancellable = true)
     private static void prRedstoneColor(int power, CallbackInfoReturnable<Integer> cir) {
-        int color = PryzmaColormaps.redstone(power);
-        if (color != -1) {
-            cir.setReturnValue(color);
+        int argb = PryzmaColormaps.redstone(power);
+        if (argb != PryzmaColormaps.NO_COLOR) {
+            cir.setReturnValue(argb);
         }
     }
 }

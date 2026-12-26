@@ -43,6 +43,31 @@ public enum DepthBufferFormat {
 		return Objects.requireNonNullElse(format, DepthBufferFormat.DEPTH);
 	}
 
+	public static DepthBufferFormat resolveFromGlTexture(int textureId) {
+		int internalFormat = net.pryzma.shader.pbr.TextureInfoCache.INSTANCE.getInfo(textureId).getInternalFormat();
+		if (internalFormat <= 0 && textureId > 0) {
+			internalFormat = net.pryzma.shader.gl.ShaderRenderSystem.getTexLevelParameteri(
+				textureId,
+				org.lwjgl.opengl.GL11C.GL_TEXTURE_2D,
+				0,
+				org.lwjgl.opengl.GL11C.GL_TEXTURE_INTERNAL_FORMAT
+			);
+		}
+		DepthBufferFormat format = fromGlEnum(internalFormat);
+		// RenderPearl allocates 32-bit float depth; falling back to unsized DEPTH broke glCopyImageSubData.
+		return Objects.requireNonNullElse(format, DepthBufferFormat.DEPTH32F);
+	}
+
+	public static DepthBufferFormat fromGpuTexture(com.mojang.renderpearl.api.textures.GpuTexture gpuTexture, int glTextureId) {
+		if (gpuTexture != null) {
+			DepthBufferFormat format = fromGlEnum(com.mojang.renderpearl.backend.opengl.GlConst.toGlInternalId(gpuTexture.getFormat()));
+			if (format != null) {
+				return format;
+			}
+		}
+		return resolveFromGlTexture(glTextureId);
+	}
+
 	public int getGlInternalFormat() {
 		return switch (this) {
 			case DEPTH -> GL30C.GL_DEPTH_COMPONENT;

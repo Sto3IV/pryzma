@@ -117,6 +117,8 @@ public final class LodRenderer {
    private final List<LodRenderer.Mesh> waterDraws = new ArrayList<>();
    private boolean waterLayer;
    private boolean vanillaWater;
+   private int appliedBetterGrass = net.pryzma.PryzmaConfig.prBetterGrass;
+   private boolean appliedBetterSnow = net.pryzma.PryzmaConfig.prBetterSnow;
    private final AtomicBoolean vanillaWaterFlag = new AtomicBoolean();
    private @Nullable CompiledRenderPipeline plainTranslucent;
    private boolean pipelineProbed;
@@ -185,6 +187,7 @@ public final class LodRenderer {
    private long lastHash;
    private int stableFrames;
    private Vec3 lastCamera = Vec3.ZERO;
+   private boolean appliedHidePlants;
    private static final int COVERED = 2;
    private static final int PARTIAL = 1;
    private static final int EMPTY = 0;
@@ -351,6 +354,16 @@ public final class LodRenderer {
             this.vanillaWaterFlag.set(vanilla);
             this.clearMeshes();
             this.vanillaWater = vanilla;
+         }
+
+         int bgMode = net.pryzma.PryzmaConfig.prBetterGrass;
+         boolean bsMode = net.pryzma.PryzmaConfig.prBetterSnow;
+         boolean hidePlants = FarlandsSettings.plantDistance < 0;
+         if (bgMode != this.appliedBetterGrass || bsMode != this.appliedBetterSnow || hidePlants != this.appliedHidePlants) {
+            this.clearMeshes();
+            this.appliedBetterGrass = bgMode;
+            this.appliedBetterSnow = bsMode;
+            this.appliedHidePlants = hidePlants;
          }
 
          this.camera = camera;
@@ -707,8 +720,24 @@ public final class LodRenderer {
       if (this.shaderMode) {
          double fx = Math.max(Math.abs(x0 - camera.x), Math.abs(x0 + size - camera.x));
          double fz = Math.max(Math.abs(z0 - camera.z), Math.abs(z0 + size - camera.z));
-         if (Math.sqrt(fx * fx + fz * fz) < vanillaChunks * 16.0 * 0.35) {
-            return 2;
+         double innerLimit = vanillaChunks * 16.0 * 0.35;
+         if (Math.sqrt(fx * fx + fz * fz) < innerLimit) {
+            // Climbing to Y=1000 finally doesn't punch a giant void hole straight beneath our feet — vanilla drops sections past |dy| > RD, so keep the LOD tile alive until vertical reach actually covers it.
+            long packed = this.bounds.getOrDefault(LodTile.key(level, tx, tz), Long.MIN_VALUE);
+            if (packed != Long.MIN_VALUE) {
+               int reach = Math.max(1, vanillaChunks - 1);
+               int cameraSection = this.cameraBlockY >> 4;
+               int minYBound = (int)(packed >> 32);
+               int maxYBound = (int)packed;
+               int low = minYBound >> 4;
+               int high = maxYBound >> 4;
+               if (Math.abs(low - cameraSection) <= reach && Math.abs(high - cameraSection) <= reach) {
+                  double dy = Math.max(0.0, Math.max(minYBound - camera.y, camera.y - maxYBound));
+                  if (dy < innerLimit) {
+                     return 2;
+                  }
+               }
+            }
          }
       } else if (this.coveredByVanilla(level, tx, tz, size, camera, vanillaChunks)) {
          return 2;
@@ -1313,10 +1342,12 @@ public final class LodRenderer {
       MappedView view2 = this.infoRing.currentBuffer().map(false, true);
 
       try {
+         int plantCutoff = FarlandsSettings.plantDistance < 0 ? 0 : (FarlandsSettings.plantDistance == 0 ? 32767 : FarlandsSettings.plantDistance);
+         int packedEnvAndPlants = (SkyFog.environmentSetByOthers() ? 1 : 0) | (plantCutoff << 1);
          Std140Builder.intoBuffer(view2.data())
             .putMat4f(view)
             .putVec4(mips - 1, FarlandsSettings.textures ? 1.0F : 0.0F, vanillaChunks, this.coverage == null ? 0.0F : this.coverage.minSection())
-            .putIVec4(this.cameraBlockX, this.cameraBlockY, this.cameraBlockZ, SkyFog.environmentSetByOthers() ? 1 : 0)
+            .putIVec4(this.cameraBlockX, this.cameraBlockY, this.cameraBlockZ, packedEnvAndPlants)
             .putVec4(
                (float)(camera.x - this.cameraBlockX), (float)(camera.y - this.cameraBlockY), (float)(camera.z - this.cameraBlockZ), SkyFog.legacy ? 1.0F : 0.0F
             );

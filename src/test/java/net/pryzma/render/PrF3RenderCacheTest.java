@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
-/** The frame decisions of the F3 text cache; the GL side needs a client and is covered by the self-test. */
+/** Frame-replay state machine tests for the F3 debug overlay text cache. */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class PrF3RenderCacheTest {
     private static final long MS = 1_000_000L;

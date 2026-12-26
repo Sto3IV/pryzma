@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class MixinMinecraft_Keybinds {
 	@Inject(method = "tick()V", at = @At("RETURN"))
 	private void pryzma$onTick(CallbackInfo ci) {
-		Profiler.get().push("iris_keybinds");
+		Profiler.get().push("pryzma_keybinds");
 
 		PryzmaShaders.handleKeybinds((Minecraft) (Object) this);
 

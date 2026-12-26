@@ -241,8 +241,7 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 
 		RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
 		int depthTextureId = ((GlTexture) main.getDepthTexture()).glId();
-		int internalFormat = TextureInfoCache.INSTANCE.getInfo(depthTextureId).getInternalFormat();
-		DepthBufferFormat depthBufferFormat = DepthBufferFormat.fromGlEnumOrDefault(internalFormat);
+		DepthBufferFormat depthBufferFormat = DepthBufferFormat.fromGpuTexture(main.getDepthTexture(), depthTextureId);
 
 		if (!pack.getBufferObjects().isEmpty()) {
 			if (ShaderRenderSystem.supportsSSBO()) {
@@ -304,6 +303,13 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 
 		customTextureManager = new CustomTextureManager(programSet.getPackDirectives(), programSet.getPack().getCustomTextureDataMap(), programSet.getPack().getExtendedCustomTextureDataMap(), programSet.getPack().getCustomNoiseTexture());
 		whitePixel = new NativeImageBackedSingleColorTexture(255, 255, 255, 255);
+		PBRTextureHolder defaultPbr = PBRTextureManager.INSTANCE.getHolder(0);
+		if (defaultPbr.normalTexture() != null && defaultPbr.normalTexture().getTexture() instanceof GlTexture defaultNormTex) {
+			currentNormalTexture = defaultNormTex.glId();
+		}
+		if (defaultPbr.specularTexture() != null && defaultPbr.specularTexture().getTexture() instanceof GlTexture defaultSpecTex) {
+			currentSpecularTexture = defaultSpecTex.glId();
+		}
 
 		GlStateManager._activeTexture(GL20C.GL_TEXTURE0);
 
@@ -761,6 +767,7 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 	}
 
 	private boolean shouldRemovePhase = false;
+	private boolean lastMeshViewActive = false;
 
 	@Override
 	public WorldRenderingPhase getPhase() {
@@ -810,15 +817,19 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 		}
 		this.phase = phase;
 		net.pryzma.shader.layer.GbufferPrograms.runPhaseChangeNotifier();
-		if (!net.pryzma.shader.shadows.ShadowRenderingState.areShadowsCurrentlyBeingRendered()) {
-			net.pryzma.farlands.client.FarlandsClient client = net.pryzma.farlands.client.FarlandsClient.peek();
-			if (client != null && !client.isGbufferFallbackMode()) {
-				if (phase == WorldRenderingPhase.TERRAIN_SOLID) {
-					client.irisPhase(1);
-				} else if (phase == WorldRenderingPhase.TERRAIN_TRANSLUCENT) {
-					client.irisPhase(2);
-				}
-			}
+	}
+
+	@Override
+	public boolean hasDistantSolidWork() {
+		net.pryzma.farlands.client.FarlandsClient client = net.pryzma.farlands.client.FarlandsClient.peek();
+		return client != null && client.hasShaderDistantWork() && !client.isGbufferFallbackMode();
+	}
+
+	@Override
+	public void renderDistantSolid() {
+		net.pryzma.farlands.client.FarlandsClient client = net.pryzma.farlands.client.FarlandsClient.peek();
+		if (client != null && client.hasShaderDistantWork() && !client.isGbufferFallbackMode()) {
+			client.irisPhase(1);
 		}
 	}
 
@@ -934,8 +945,7 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 		RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
 
 		int depthTextureId = ((GlTexture) main.getDepthTexture()).glId();
-		int internalFormat = TextureInfoCache.INSTANCE.getInfo(depthTextureId).getInternalFormat();
-		DepthBufferFormat depthBufferFormat = DepthBufferFormat.fromGlEnumOrDefault(internalFormat);
+		DepthBufferFormat depthBufferFormat = DepthBufferFormat.fromGpuTexture(main.getDepthTexture(), depthTextureId);
 
 		boolean changed = renderTargets.resizeIfNeeded(((Blaze3dRenderTargetExt) main).pryzma$getDepthBufferVersion(), depthTextureId, main.width,
 			main.height, depthBufferFormat, packDirectives);
@@ -968,7 +978,11 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 
 		final ImmutableList<ClearPass> passes;
 
-		if (renderTargets.isFullClearRequired()) {
+		boolean meshNow = net.pryzma.shader.debug.PrMeshDebug.isMeshViewRequested();
+		boolean meshToggled = meshNow != this.lastMeshViewActive;
+		this.lastMeshViewActive = meshNow;
+
+		if (renderTargets.isFullClearRequired() || meshToggled) {
 			renderTargets.onFullClear();
 			passes = clearPassesFull;
 		} else {
@@ -1083,6 +1097,11 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 
 		deferredRenderer.renderAll();
 
+		net.pryzma.farlands.client.FarlandsClient farlands = net.pryzma.farlands.client.FarlandsClient.peek();
+		if (farlands != null && farlands.hasShaderDistantWork() && !farlands.isGbufferFallbackMode()) {
+			farlands.irisPhase(2);
+		}
+
 		ShaderRenderSystem.enableBlend();
 
 		// note: we are careful not to touch the lightmap texture unit or overlay color texture unit here,
@@ -1115,8 +1134,8 @@ public class ShadedWorldRenderingPipeline implements WorldRenderingPipeline, Sha
 
 	@Override
 	public boolean shouldDisableVanillaEntityShadows() {
-		// OptiFine seems to disable vanilla shadows when the shaderpack uses shadow mapping?
-		return shadowRenderer != null;
+		// Keep vanilla blob shadows off whenever a real shadow map is active; letting non-jittered discs draw over TAA-jittered grass on medium profiles turns mob feet into a strobe light.
+		return shadowRenderer != null && ShaderVideoSettings.getOverriddenShadowDistance(ShaderVideoSettings.shadowDistance) > 0;
 	}
 
 	@Override

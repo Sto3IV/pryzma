@@ -47,7 +47,7 @@ public final class LodTile {
                lo = Math.min(lo, low);
                int ground = from;
 
-               while (ground + 1 < to && !Block.stateById(Span.state(spans[ground])).getFluidState().isEmpty()) {
+               while (ground + 1 < to && isFluidSpan(spans[ground])) {
                   ground++;
                }
 
@@ -113,5 +113,13 @@ public final class LodTile {
 
    public static int keyZ(long key) {
       return (int)(key << 35 >> 35);
+   }
+
+   private static boolean isFluidSpan(long span) {
+      try {
+         return !Block.stateById(Span.state(span)).getFluidState().isEmpty();
+      } catch (Throwable ignored) {
+         return false;
+      }
    }
 }

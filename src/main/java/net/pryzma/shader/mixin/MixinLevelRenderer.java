@@ -36,12 +36,10 @@ import net.pryzma.shader.shadows.frustum.fallback.NonCullingFrustum;
 import net.pryzma.shader.uniforms.CapturedRenderingState;
 import net.pryzma.shader.uniforms.ShaderTimeUniforms;
 import net.pryzma.shader.vertices.ImmediateState;
-import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL33C;
-import org.lwjgl.opengl.GL43C;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -90,10 +88,16 @@ public class MixinLevelRenderer {
 	private GpuSampler pryzma$terrainSampler;
 
 	@Unique
-	private GpuSampler pryzma$lastVanillaChunkSampler;
+	private int pryzma$lastMinFilter = -1;
 
 	@Unique
-	private int pryzma$lastMinFilter = -1;
+	private FilterMode pryzma$lastMagMode;
+
+	@Unique
+	private int pryzma$lastAniso = -1;
+
+	@Unique
+	private boolean pryzma$lastHasMips;
 
 	@Unique
 	private NonCullingFrustum overrideFrustum;
@@ -108,6 +112,7 @@ public class MixinLevelRenderer {
 			ci.cancel();
 		}
 	}
+
 	@Inject(method = "render", at = @At("HEAD"), cancellable = true)
 	private void pryzma$setupPipeline(GraphicsResourceAllocator allocator, boolean tick,
 									CameraRenderState cameraRenderState, GpuBufferSlice bufferSlice,
@@ -136,10 +141,8 @@ public class MixinLevelRenderer {
 			this.overrideFrustum = null;
 		}
 
-		ShaderRenderSystem.backupAndDisableCullingState(pipeline.shouldDisableOcclusionCulling());
-
-		if (PryzmaShaders.shouldActivateWireframe() && Minecraft.getInstance().isLocalServer()) {
-			ShaderRenderSystem.setPolygonMode(GL43C.GL_LINE);
+		if (PryzmaShaders.isShadersBackendSupported()) {
+			ShaderRenderSystem.backupAndDisableCullingState(pipeline.shouldDisableOcclusionCulling());
 		}
 
 		pipeline.beginLevelRendering();
@@ -158,9 +161,9 @@ public class MixinLevelRenderer {
 	private void pryzma$beginTerrainSolidLayer(ChunkSectionsToRender instance, ChunkSectionLayerGroup group, RenderPass renderPass, GpuSampler sampler, GpuTextureView atlas, boolean renderWireframeTerrain, Operation<Void> original) {
 		if (pipeline != null) {
 			pipeline.setPhase(group == ChunkSectionLayerGroup.TRANSLUCENT ? WorldRenderingPhase.TERRAIN_TRANSLUCENT : WorldRenderingPhase.TERRAIN_SOLID);
-			sampler = pryzma$getTerrainSampler(sampler);
 		}
-		original.call(instance, group, renderPass, sampler, atlas, renderWireframeTerrain);
+		sampler = pryzma$getTerrainSampler(sampler);
+		original.call(instance, group, renderPass, sampler, atlas, renderWireframeTerrain || net.pryzma.shader.debug.PrMeshDebug.isWorldMeshActive());
 		if (pipeline != null) {
 			pipeline.setPhase(WorldRenderingPhase.NONE);
 		}
@@ -170,38 +173,51 @@ public class MixinLevelRenderer {
 	private void pryzma$beginTerrainTranslucentLayer(ChunkSectionsToRender instance, ChunkSectionLayerGroup group, RenderPass renderPass, GpuSampler sampler, GpuTextureView atlas, boolean renderWireframeTerrain, Operation<Void> original) {
 		if (pipeline != null) {
 			pipeline.setPhase(group == ChunkSectionLayerGroup.TRANSLUCENT ? WorldRenderingPhase.TERRAIN_TRANSLUCENT : WorldRenderingPhase.TERRAIN_SOLID);
-			sampler = pryzma$getTerrainSampler(sampler);
 		}
-		original.call(instance, group, renderPass, sampler, atlas, renderWireframeTerrain);
+		sampler = pryzma$getTerrainSampler(sampler);
+		original.call(instance, group, renderPass, sampler, atlas, renderWireframeTerrain || net.pryzma.shader.debug.PrMeshDebug.isWorldMeshActive());
 		if (pipeline != null) {
 			pipeline.setPhase(WorldRenderingPhase.NONE);
 		}
 	}
 
-	// Celian: Why does grass look smeared through Vaseline only when shaders are on?
-	// Ranni: Vanilla's chunkLayerSampler forces FilterMode.LINEAR. Swapping in a crisp NEAREST-mag sampler before RenderPearl touches GL.
+	// Vanilla terrain.fsh needs LINEAR mag for sampleRGSS while shaderpacks smear into Vaseline without NEAREST.
 	@Unique
 	private GpuSampler pryzma$getTerrainSampler(GpuSampler vanillaSampler) {
-		int wantedMinFilter = PrTextureFilter.minFilter();
-		if (pryzma$terrainSampler == null || pryzma$lastVanillaChunkSampler != vanillaSampler || pryzma$lastMinFilter != wantedMinFilter) {
+		Minecraft mc = Minecraft.getInstance();
+		net.minecraft.client.Options opts = mc != null ? mc.options : null;
+		boolean hasMips = opts != null && opts.mipmapLevels().get() > 0;
+		boolean shadersActive = PryzmaShaders.isPackInUseQuick();
+		FilterMode magMode = shadersActive ? FilterMode.NEAREST : FilterMode.LINEAR;
+		int wantedAniso = PrTextureFilter.effectiveAnisotropy(opts);
+		int wantedGlMinFilter = hasMips ? PrTextureFilter.minFilter() : GL11C.GL_NEAREST;
+
+		if (pryzma$terrainSampler == null
+			|| pryzma$lastMinFilter != wantedGlMinFilter
+			|| pryzma$lastMagMode != magMode
+			|| pryzma$lastAniso != wantedAniso
+			|| pryzma$lastHasMips != hasMips) {
 			if (pryzma$terrainSampler != null) {
 				pryzma$terrainSampler.close();
 			}
-			int maxAniso = vanillaSampler instanceof GlSampler glSampler ? glSampler.getMaxAnisotropy() : 1;
-			FilterMode minMode = PryzmaConfig.prMipmapType >= 2 ? FilterMode.LINEAR : FilterMode.NEAREST;
+			boolean withinMipLinear = hasMips && PryzmaConfig.prMipmapType >= 2;
+			FilterMode minMode = withinMipLinear ? FilterMode.LINEAR : FilterMode.NEAREST;
+
 			pryzma$terrainSampler = RenderSystem.getDevice().createSampler(
 				AddressMode.CLAMP_TO_EDGE,
 				AddressMode.CLAMP_TO_EDGE,
 				minMode,
-				FilterMode.NEAREST,
-				maxAniso,
-				OptionalDouble.empty()
+				magMode,
+				wantedAniso,
+				hasMips ? OptionalDouble.empty() : OptionalDouble.of(0.0)
 			);
 			if (pryzma$terrainSampler instanceof GlSampler glSampler) {
-				GL33C.glSamplerParameteri(glSampler.getId(), GL11C.GL_TEXTURE_MIN_FILTER, wantedMinFilter);
+				GL33C.glSamplerParameteri(glSampler.getId(), GL11C.GL_TEXTURE_MIN_FILTER, wantedGlMinFilter);
 			}
-			pryzma$lastVanillaChunkSampler = vanillaSampler;
-			pryzma$lastMinFilter = wantedMinFilter;
+			pryzma$lastMinFilter = wantedGlMinFilter;
+			pryzma$lastMagMode = magMode;
+			pryzma$lastAniso = wantedAniso;
+			pryzma$lastHasMips = hasMips;
 		}
 		return pryzma$terrainSampler;
 	}
@@ -211,13 +227,32 @@ public class MixinLevelRenderer {
 		if (pryzma$terrainSampler != null) {
 			pryzma$terrainSampler.close();
 			pryzma$terrainSampler = null;
-			pryzma$lastVanillaChunkSampler = null;
+			pryzma$lastMinFilter = -1;
+			pryzma$lastMagMode = null;
+			pryzma$lastAniso = -1;
 		}
+	}
+
+	@WrapOperation(method = "lambda$addMainPass$0", require = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;executeSolid(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;)V"))
+	private void pryzma$beforeExecuteSolid(LevelRenderer instance, ChunkSectionsToRender chunkSectionsToRender, FeatureRenderDispatcher.PreparedFrame preparedFrame, RenderPass renderPass, Operation<Void> original, @Local(ordinal = 0) LocalRef<RenderPass> pass) {
+		if (pipeline != null && pipeline.hasDistantSolidWork()) {
+			RenderTarget main = this.targets.main.get();
+			renderPass.close();
+			net.minecraft.util.profiling.Profiler.get().popPush("pryzma_distant_solid");
+			pipeline.renderDistantSolid();
+			RenderPass newPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+				() -> "main_solid_terrain", main.getColorTextureView(), java.util.Optional.empty(), main.getDepthTextureView(), java.util.OptionalDouble.empty());
+			RenderSystem.bindDefaultUniforms(newPass);
+			pass.set(newPass);
+			original.call(instance, chunkSectionsToRender, preparedFrame, newPass);
+			return;
+		}
+		original.call(instance, chunkSectionsToRender, preparedFrame, renderPass);
 	}
 
 	@WrapOperation(method = "lambda$addMainPass$0", require = 1, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;executeClassicTransparency(Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/renderpearl/api/commands/RenderPass;)V"))
 	private void pryzma$beginTranslucents(LevelRenderer instance, ChunkSectionsToRender chunkSectionsToRender, FeatureRenderDispatcher.PreparedFrame preparedFrame, RenderPass renderPass, Operation<Void> original, @Local(ordinal = 0) LocalRef<RenderPass> pass) {
-		if (pipeline == null) {
+		if (pipeline == null || pipeline instanceof net.pryzma.shader.pipeline.VanillaRenderingPipeline) {
 			original.call(instance, chunkSectionsToRender, preparedFrame, renderPass);
 			return;
 		}
@@ -248,8 +283,13 @@ public class MixinLevelRenderer {
 		original.call(instance, chunkSectionsToRender, preparedFrame, newPass);
 
 		if (gbufferFallback) {
+			newPass.close();
 			net.minecraft.util.profiling.Profiler.get().popPush("pryzma_distant_water_fallback");
 			farlands.irisPhase(2);
+			RenderPass postWaterPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+				() -> "main_post_translucent", main.getColorTextureView(), java.util.Optional.empty(), main.getDepthTextureView(), java.util.OptionalDouble.empty());
+			RenderSystem.bindDefaultUniforms(postWaterPass);
+			pass.set(postWaterPass);
 		}
 	}
 
@@ -267,10 +307,9 @@ public class MixinLevelRenderer {
 		this.currentCameraRenderState = null;
 		ImmediateState.isRenderingLevel = false;
 
-		ShaderRenderSystem.restoreCullingState();
-
-		if (PryzmaShaders.shouldActivateWireframe() && Minecraft.getInstance().isLocalServer()) {
-			ShaderRenderSystem.setPolygonMode(GL43C.GL_FILL);
+		if (PryzmaShaders.isShadersBackendSupported()) {
+			ShaderRenderSystem.restoreCullingState();
+			ShaderRenderSystem.setPolygonMode(GL33C.GL_FILL);
 		}
 	}
 }

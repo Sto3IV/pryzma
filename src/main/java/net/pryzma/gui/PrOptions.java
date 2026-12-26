@@ -31,8 +31,6 @@ import net.pryzma.util.AmdGpuDetector;
  * change needs in the 2.0 engine.
  */
 public final class PrOptions {
-    private static final int[] QUICK_OFF_COMPACT_FULL = {PryzmaConfig.VALUE_OFF, PryzmaConfig.VALUE_COMPACT, PryzmaConfig.VALUE_FULL};
-    private static final int[] QUICK_COMPACT_FULL_DETAILED = {PryzmaConfig.VALUE_COMPACT, PryzmaConfig.VALUE_FULL, PryzmaConfig.VALUE_DETAILED};
     private static final String[] KEYS_DYNAMIC_LIGHTS = {"options.off", "options.graphics.fast", "options.graphics.fancy"};
     private static final int[] AF_VALUES = {1, 2, 4, 8, 16};
     private static final int AUTOSAVE_STEP = 900;
@@ -92,6 +90,42 @@ public final class PrOptions {
     public static final PrOption.Cycle DYNAMIC_LIGHTS = cycle("pr.options.DYNAMIC_LIGHTS",
             () -> I18n.get(KEYS_DYNAMIC_LIGHTS[Math.max(0, indexOf(PryzmaConfig.prDynamicLights, PryzmaConfig.DYNAMIC_LIGHTS_VALUES))]),
             dir -> PryzmaConfig.prDynamicLights = nextValue(PryzmaConfig.prDynamicLights, PryzmaConfig.DYNAMIC_LIGHTS_VALUES));
+
+    /**
+     * Compact-label slider backed directly by vanilla's Render Distance {@link OptionInstance}.
+     * Keeps full {@code options.renderDistance} tooltip &amp; search semantics while fitting 150 px buttons cleanly.
+     */
+    public static PrOption.Slider renderDistanceSlider(Minecraft mc) {
+        return vanillaChunkSlider("options.renderDistance", "pr.options.renderShort",
+                mc.options.renderDistance(), 2, 32);
+    }
+
+    /**
+     * Compact-label slider backed directly by vanilla's Simulation Distance {@link OptionInstance}.
+     * Keeps full {@code options.simulationDistance} tooltip &amp; search semantics while fitting 150 px buttons cleanly.
+     */
+    public static PrOption.Slider simulationDistanceSlider(Minecraft mc) {
+        return vanillaChunkSlider("options.simulationDistance", "pr.options.simulationShort",
+                mc.options.simulationDistance(), 5, 32);
+    }
+
+    private static PrOption.Slider vanillaChunkSlider(String tooltipKey, String shortCaptionKey,
+            net.minecraft.client.OptionInstance<Integer> backing, int fallbackMin, int fallbackMax) {
+        int min = fallbackMin;
+        int max = fallbackMax;
+        if (backing.values() instanceof net.minecraft.client.OptionInstance.IntRangeBase range) {
+            min = range.minInclusive();
+            max = range.maxInclusive();
+        }
+        final int lo = min;
+        final int span = Math.max(1, max - min);
+        return new PrOption.Slider(tooltipKey, span, true,
+                () -> backing.get(),
+                v -> backing.set(Math.clamp((int) Math.round(v), lo, lo + span)),
+                p -> (double) (lo + Math.round(p * span)),
+                v -> Math.clamp((v - lo) / span, 0.0, 1.0),
+                v -> Component.literal(I18n.get(shortCaptionKey) + ": " + I18n.get("options.chunks", (int) Math.round(v))));
+    }
 
     /**
      * Max Framerate as Pryzma 1.x showed it: the lowest position is VSync. Positions follow
@@ -224,7 +258,7 @@ public final class PrOptions {
     public static final PrOption.Cycle FOG_START = cycle("pr.options.FOG_START",
             () -> Float.toString(PryzmaConfig.prFogStart),
             dir -> {
-                if (net.pryzma.farlands.DistantHorizonsBridge.isDhActive()) {
+                if (net.pryzma.farlands.DistantHorizonsBridge.isDhActive() || PryzmaConfig.isFogOff()) {
                     return;
                 }
                 PryzmaConfig.prFogStart += 0.2F;
@@ -280,6 +314,7 @@ public final class PrOptions {
                     return;
                 }
                 PryzmaConfig.prMipmapType = PryzmaConfig.prMipmapType + dir & 3;
+                net.pryzma.render.PrTextureFilter.resetTerrainSampler();
             });
     public static final PrOption.Slider AF_LEVEL = steppedSlider("pr.options.AF_LEVEL", AF_VALUES,
             () -> {
@@ -304,14 +339,16 @@ public final class PrOptions {
         if (mc != null && mc.options != null) {
             if (PryzmaConfig.prAfLevel > 1) {
                 mc.options.textureFiltering().set(TextureFilteringMethod.ANISOTROPIC);
-                int bit = Integer.numberOfTrailingZeros(PryzmaConfig.prAfLevel);
-                mc.options.maxAnisotropyBit().set(bit);
+                // Vanilla maxAnisotropyBit validates IntRange(1, 3) (2x..8x); 16x (bit 4) is kept in
+                // PryzmaConfig.prAfLevel and fed directly to Stitcher + terrain samplers by PrTextureFilter.
+                int vanillaBit = Math.clamp(Integer.numberOfTrailingZeros(PryzmaConfig.prAfLevel), 1, 3);
+                mc.options.maxAnisotropyBit().set(vanillaBit);
             } else {
                 if (mc.options.textureFiltering().get() == TextureFilteringMethod.ANISOTROPIC) {
                     mc.options.textureFiltering().set(TextureFilteringMethod.NONE);
                 }
-                mc.options.maxAnisotropyBit().set(0);
             }
+            net.pryzma.render.PrTextureFilter.resetTerrainSampler();
         }
     }
     public static final PrOption.Cycle EMISSIVE_TEXTURES = bool("pr.options.EMISSIVE_TEXTURES",
@@ -384,7 +421,15 @@ public final class PrOptions {
                 reloadTextures();
             });
     public static final PrOption.Cycle CUSTOM_GUIS = bool("pr.options.CUSTOM_GUIS",
-            () -> PryzmaConfig.prCustomGuis, v -> PryzmaConfig.prCustomGuis = v);
+            () -> PryzmaConfig.prCustomGuis, v -> {
+                PryzmaConfig.prCustomGuis = v;
+                reloadTextures();
+            });
+    public static final PrOption.Cycle CLEAR_WATER = bool("pr.options.CLEAR_WATER",
+            () -> PryzmaConfig.prClearWater, v -> {
+                PryzmaConfig.prClearWater = v;
+                allChanged();
+            });
 
     // ------------------------------------------------------------------ animations
 
@@ -480,26 +525,23 @@ public final class PrOptions {
                 PryzmaConfig.prInfiniteClouds = v;
                 net.pryzma.render.PrCloudRenderer.markDirty();
             });
-    public static final PrOption.Slider WEATHER_RADIUS = new PrOption.Slider("options.weatherRadius", 32, false,
-            () -> options().weatherRadius().get(),
+    public static final PrOption.Slider WEATHER_RADIUS = new PrOption.Slider("options.weatherRadius", 7, false,
+            () -> Math.clamp(options().weatherRadius().get(), 3, 10),
             v -> {
-                options().weatherRadius().set((int) v);
+                options().weatherRadius().set(Math.clamp((int) Math.round(v), 3, 10));
                 options().save();
             },
-            p -> (double) Math.round(p * 32),
-            v -> v / 32.0,
+            p -> (double) (3 + Math.round(p * 7)),
+            v -> (Math.clamp(v, 3.0, 10.0) - 3.0) / 7.0,
             v -> {
-                int blocks = (int) v;
+                int blocks = Math.clamp((int) Math.round(v), 3, 10);
                 Component caption = Component.translatable("options.weatherRadius");
-                if (blocks == 0) {
-                    return CommonComponents.optionStatus(caption, false);
-                }
                 boolean ru = Minecraft.getInstance().options.languageCode.startsWith("ru");
                 String unit = ru ? (blocks == 1 ? " блок" : (blocks >= 2 && blocks <= 4 ? " блока" : " блоков"))
                         : (blocks == 1 ? " Block" : " Blocks");
                 return Options.genericValueLabel(caption, Component.literal(blocks + unit));
             });
-    /** Crossing 0 changes how sections are meshed, so they are rebuilt; other steps only move the draw cut. */
+    /** Crossing 0 ("All") changes how sections are meshed, so they are rebuilt; Hidden (-1) and 48m..256m share the split mesh. */
     public static final PrOption.Slider DETAIL_DISTANCE = steppedSlider("pr.options.DETAIL_DISTANCE",
             PryzmaConfig.DETAIL_DISTANCE_VALUES,
             () -> PryzmaConfig.prDetailDistance,
@@ -510,7 +552,7 @@ public final class PrOptions {
                     allChanged();
                 }
             },
-            v -> v == 0 ? off() : v + "m");
+            PrOptions::distanceValueText);
     /** Farlands LOD radius: Off, 16..1024 chunks. */
     public static final PrOption.Slider FARLANDS_DISTANCE = steppedSlider("pr.options.FARLANDS_DISTANCE",
             PryzmaConfig.FARLANDS_DISTANCE_VALUES,
@@ -607,6 +649,18 @@ public final class PrOptions {
                 PryzmaConfig.syncFarlandsSettings();
             });
 
+    /** Farlands small-plant LOD distance: Hidden (-1), 64m..512m, All (0). */
+    // Balancing 45 languages so neither end of this slider touches the 8px thumb handle took half my remaining sanity,
+    // but watching every single locale clear 134px with zero marquee scroll was weirdly worth it.
+    public static final PrOption.Slider FARLANDS_PLANT_DISTANCE = steppedSlider("pr.options.FARLANDS_PLANT_DISTANCE",
+            PryzmaConfig.FARLANDS_PLANT_DISTANCE_VALUES,
+            () -> PryzmaConfig.prFarlandsPlantDistance,
+            v -> {
+                PryzmaConfig.prFarlandsPlantDistance = v;
+                PryzmaConfig.syncFarlandsSettings();
+            },
+            PrOptions::distanceValueText);
+
     // ------------------------------------------------------------------ other
 
     public static final PrOption.Cycle LAGOMETER = bool("pr.options.LAGOMETER", () -> PryzmaConfig.prLagometer, v -> {
@@ -657,15 +711,13 @@ public final class PrOptions {
                 }
                 boolean fs = mc.options.fullscreen().get();
                 boolean ex = mc.options.exclusiveFullscreen().get();
-                // 0: Fullscreen (Exclusive), 1: Borderless, 2: Bordered
-                int current = !fs ? 2 : (ex ? 0 : 1);
+                // 0: Bordered, 1: Borderless, 2: Fullscreen (Exclusive)
+                int current = !fs ? 0 : (ex ? 2 : 1);
                 int next = Math.floorMod(current + dir, 3);
                 switch (next) {
-                    case 0 -> { // Fullscreen
-                        mc.options.fullscreen().set(true);
-                        mc.options.exclusiveFullscreen().set(true);
-                        mc.getWindow().setExclusiveFullscreen(true);
-                        mc.getWindow().setFullscreen(true);
+                    case 0 -> { // Bordered
+                        mc.options.fullscreen().set(false);
+                        mc.getWindow().setFullscreen(false);
                         mc.getWindow().updateFullscreenIfChanged();
                     }
                     case 1 -> { // Borderless
@@ -675,9 +727,11 @@ public final class PrOptions {
                         mc.getWindow().setFullscreen(true);
                         mc.getWindow().updateFullscreenIfChanged();
                     }
-                    case 2 -> { // Bordered
-                        mc.options.fullscreen().set(false);
-                        mc.getWindow().setFullscreen(false);
+                    case 2 -> { // Fullscreen (Exclusive)
+                        mc.options.fullscreen().set(true);
+                        mc.options.exclusiveFullscreen().set(true);
+                        mc.getWindow().setExclusiveFullscreen(true);
+                        mc.getWindow().setFullscreen(true);
                         mc.getWindow().updateFullscreenIfChanged();
                     }
                 }
@@ -700,8 +754,12 @@ public final class PrOptions {
                         : t <= 16 * AUTOSAVE_STEP ? "pr.options.save.12min" : "pr.options.save.24min");
             },
             dir -> {
-                int t = Math.max(PryzmaConfig.prAutoSaveTicks / AUTOSAVE_STEP * AUTOSAVE_STEP, AUTOSAVE_STEP) * 2;
-                PryzmaConfig.prAutoSaveTicks = t > 32 * AUTOSAVE_STEP ? AUTOSAVE_STEP : t;
+                int t = PryzmaConfig.prAutoSaveTicks;
+                PryzmaConfig.prAutoSaveTicks = t <= AUTOSAVE_STEP ? 2 * AUTOSAVE_STEP
+                        : t <= 2 * AUTOSAVE_STEP ? 4 * AUTOSAVE_STEP
+                        : t <= 4 * AUTOSAVE_STEP ? 8 * AUTOSAVE_STEP
+                        : t <= 8 * AUTOSAVE_STEP ? 16 * AUTOSAVE_STEP
+                        : t <= 16 * AUTOSAVE_STEP ? 32 * AUTOSAVE_STEP : AUTOSAVE_STEP;
             });
     public static final PrOption.Cycle SCREENSHOT_SIZE = cycle("pr.options.SCREENSHOT_SIZE",
             () -> PryzmaConfig.prScreenshotSize <= 1 ? byDefault() : PryzmaConfig.prScreenshotSize + "x",
@@ -718,44 +776,6 @@ public final class PrOptions {
     public static final PrOption.Cycle TELEMETRY_ATTRIBUTION = bool("pr.options.TELEMETRY_ATTRIBUTION",
             () -> PryzmaConfig.prTelemetryAttribution, v -> PryzmaConfig.prTelemetryAttribution = v);
 
-    // ------------------------------------------------------------------ quick info
-
-    public static final PrOption.Cycle QUICK_INFO = bool("pr.options.QUICK_INFO", () -> PryzmaConfig.prQuickInfo, v -> PryzmaConfig.prQuickInfo = v);
-    public static final PrOption.Cycle QUICK_INFO_FPS = quick("pr.options.QUICK_INFO_FPS", QUICK_OFF_COMPACT_FULL,
-            () -> PryzmaConfig.prQuickInfoFps, v -> PryzmaConfig.prQuickInfoFps = v);
-    public static final PrOption.Cycle QUICK_INFO_CHUNKS = bool("pr.options.QUICK_INFO_CHUNKS",
-            () -> PryzmaConfig.prQuickInfoChunks, v -> PryzmaConfig.prQuickInfoChunks = v);
-    public static final PrOption.Cycle QUICK_INFO_ENTITIES = bool("pr.options.QUICK_INFO_ENTITIES",
-            () -> PryzmaConfig.prQuickInfoEntities, v -> PryzmaConfig.prQuickInfoEntities = v);
-    public static final PrOption.Cycle QUICK_INFO_PARTICLES = bool("pr.options.QUICK_INFO_PARTICLES",
-            () -> PryzmaConfig.prQuickInfoParticles, v -> PryzmaConfig.prQuickInfoParticles = v);
-    public static final PrOption.Cycle QUICK_INFO_UPDATES = bool("pr.options.QUICK_INFO_UPDATES",
-            () -> PryzmaConfig.prQuickInfoUpdates, v -> PryzmaConfig.prQuickInfoUpdates = v);
-    public static final PrOption.Cycle QUICK_INFO_GPU = bool("pr.options.QUICK_INFO_GPU",
-            () -> PryzmaConfig.prQuickInfoGpu, v -> PryzmaConfig.prQuickInfoGpu = v);
-    public static final PrOption.Cycle QUICK_INFO_POS = quick("pr.options.QUICK_INFO_POS", QUICK_OFF_COMPACT_FULL,
-            () -> PryzmaConfig.prQuickInfoPos, v -> PryzmaConfig.prQuickInfoPos = v);
-    public static final PrOption.Cycle QUICK_INFO_BIOME = bool("pr.options.QUICK_INFO_BIOME",
-            () -> PryzmaConfig.prQuickInfoBiome, v -> PryzmaConfig.prQuickInfoBiome = v);
-    public static final PrOption.Cycle QUICK_INFO_FACING = quick("pr.options.QUICK_INFO_FACING", QUICK_OFF_COMPACT_FULL,
-            () -> PryzmaConfig.prQuickInfoFacing, v -> PryzmaConfig.prQuickInfoFacing = v);
-    public static final PrOption.Cycle QUICK_INFO_LIGHT = bool("pr.options.QUICK_INFO_LIGHT",
-            () -> PryzmaConfig.prQuickInfoLight, v -> PryzmaConfig.prQuickInfoLight = v);
-    public static final PrOption.Cycle QUICK_INFO_MEMORY = quick("pr.options.QUICK_INFO_MEMORY", QUICK_OFF_COMPACT_FULL,
-            () -> PryzmaConfig.prQuickInfoMemory, v -> PryzmaConfig.prQuickInfoMemory = v);
-    public static final PrOption.Cycle QUICK_INFO_NATIVE_MEMORY = quick("pr.options.QUICK_INFO_NATIVE_MEMORY", QUICK_OFF_COMPACT_FULL,
-            () -> PryzmaConfig.prQuickInfoNativeMemory, v -> PryzmaConfig.prQuickInfoNativeMemory = v);
-    public static final PrOption.Cycle QUICK_INFO_TARGET_BLOCK = quick("pr.options.QUICK_INFO_TARGET_BLOCK", QUICK_OFF_COMPACT_FULL,
-            () -> PryzmaConfig.prQuickInfoTargetBlock, v -> PryzmaConfig.prQuickInfoTargetBlock = v);
-    public static final PrOption.Cycle QUICK_INFO_TARGET_FLUID = quick("pr.options.QUICK_INFO_TARGET_FLUID", QUICK_OFF_COMPACT_FULL,
-            () -> PryzmaConfig.prQuickInfoTargetFluid, v -> PryzmaConfig.prQuickInfoTargetFluid = v);
-    public static final PrOption.Cycle QUICK_INFO_TARGET_ENTITY = quick("pr.options.QUICK_INFO_TARGET_ENTITY", QUICK_OFF_COMPACT_FULL,
-            () -> PryzmaConfig.prQuickInfoTargetEntity, v -> PryzmaConfig.prQuickInfoTargetEntity = v);
-    public static final PrOption.Cycle QUICK_INFO_LABELS = quick("pr.options.QUICK_INFO_LABELS", QUICK_COMPACT_FULL_DETAILED,
-            () -> PryzmaConfig.prQuickInfoLabels, v -> PryzmaConfig.prQuickInfoLabels = v);
-    public static final PrOption.Cycle QUICK_INFO_BACKGROUND = bool("pr.options.QUICK_INFO_BACKGROUND",
-            () -> PryzmaConfig.prQuickInfoBackground, v -> PryzmaConfig.prQuickInfoBackground = v);
-
     // ------------------------------------------------------------------ builders
 
     private static PrOption.Cycle cycle(String key, Supplier<String> value, IntConsumer step) {
@@ -764,25 +784,6 @@ public final class PrOptions {
 
     private static PrOption.Cycle bool(String key, BooleanSupplier get, Consumer<Boolean> set) {
         return new PrOption.Cycle(key, () -> get.getAsBoolean() ? on() : off(), dir -> set.accept(!get.getAsBoolean()));
-    }
-
-    /** Quick Info value lists: the one kind of 1.x option that steps backwards with Shift. */
-    private static PrOption.Cycle quick(String key, int[] values, IntSupplier get, IntConsumer set) {
-        return new PrOption.Cycle(key,
-                () -> switch (get.getAsInt()) {
-                    case PryzmaConfig.VALUE_OFF -> off();
-                    case PryzmaConfig.VALUE_COMPACT -> I18n.get("pr.general.compact");
-                    case PryzmaConfig.VALUE_FULL -> I18n.get("pr.general.full");
-                    case PryzmaConfig.VALUE_DETAILED -> I18n.get("pr.general.detailed");
-                    default -> "???";
-                },
-                dir -> {
-                    int next = indexOf(get.getAsInt(), values) + dir;
-                    if (next < 0 || next >= values.length) {
-                        next = dir > 0 ? 0 : values.length - 1;
-                    }
-                    set.accept(values[next]);
-                });
     }
 
     /** 0..1 slider with the 1.x percentage label ("Off" at zero). */
@@ -798,7 +799,13 @@ public final class PrOptions {
         int last = values.length - 1;
         return new PrOption.Slider(key, last, true, () -> get.getAsInt(), v -> set.accept((int) v),
                 p -> (double) values[(int) Math.round(p * last)],
-                v -> Math.max(0, indexOf((int) v, values)) / (double) last,
+                v -> {
+                    int idx = indexOf((int) v, values);
+                    if (idx < 0) {
+                        idx = Math.max(0, indexOf(0, values));
+                    }
+                    return idx / (double) last;
+                },
                 v -> Component.literal(I18n.get(key) + ": " + text.apply((int) v)));
     }
 
@@ -854,6 +861,16 @@ public final class PrOptions {
             }
         }
         return -1;
+    }
+
+    static String distanceValueText(int v) {
+        if (v < 0) {
+            return I18n.get("pr.options.distance.hidden");
+        }
+        if (v == 0) {
+            return I18n.get("pr.options.distance.all");
+        }
+        return I18n.get("pr.options.distance.meters", Integer.toString(v));
     }
 
     static String on() {

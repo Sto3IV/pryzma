@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 
 /**
@@ -12,16 +11,18 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
  * times and the smooth camera is on; releasing it restores the player's own smooth camera.
  */
 public final class PrZoom {
-    public static final KeyMapping KEY = new KeyMapping("pr.key.zoom", InputConstants.KEY_C, KeyMapping.Category.MISC);
+    public static final KeyMapping KEY = new KeyMapping(
+            PrKeyMappings.KEY_ZOOM,
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_C,
+            PrKeyMappings.CATEGORY,
+            0
+    );
 
     private static boolean zooming;
     private static boolean savedSmoothCamera;
 
     private PrZoom() {
-    }
-
-    public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
-        event.register(KEY);
     }
 
     public static void onComputeFov(ViewportEvent.ComputeFov event) {

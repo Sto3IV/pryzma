@@ -9,16 +9,29 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.pryzma.PryzmaConfig;
+import net.pryzma.shader.PryzmaShaders;
 
 /**
  * Shared frame of the Pryzma settings screens: the 1.x two-column grid, right-click routing,
- * option tooltips and saving on close.
+ * option tooltips, saving on close, and global cross-language settings search.
  */
-abstract class PrScreen extends Screen {
+public abstract class PrScreen extends Screen {
+    private static final int SEARCH_VISIBLE_ROWS = 9;
+    private static final int SEARCH_VISIBLE_SLOTS = SEARCH_VISIBLE_ROWS * 2;
+    private static final int SEARCH_COUNT_COLOR = 0xFF8AA2B5;
+    private static final int SEARCH_EMPTY_COLOR = 0xFFA0B0C0;
+    private static final int SCROLL_TRACK_COLOR = 0x55000000;
+    private static final int SCROLL_THUMB_COLOR = 0xCC9ABBD1;
+
     /** A vanilla option placed in the grid, with the key its 1.x tooltip lines hang off. */
     record Vanilla(String key, OptionInstance<?> option) {
     }
@@ -27,9 +40,26 @@ abstract class PrScreen extends Screen {
     record Wide(Object option) {
     }
 
+    record Split(Object left, Object right) {
+    }
+
+    /** A sub-screen / action button placed directly inside the grid or a Split cell. */
+    record Action(int id, String key, Runnable onPress) {
+    }
+
     protected final Screen parent;
     private final PrTooltips tooltips = new PrTooltips(this);
     final Map<AbstractWidget, String> vanillaKeys = new IdentityHashMap<>();
+    private final Map<AbstractWidget, String> searchBreadcrumbs = new IdentityHashMap<>();
+    private final List<AbstractWidget> contentWidgets = new ArrayList<>();
+
+    private boolean searchActive;
+    private String searchQuery = "";
+    private int searchScrollRow;
+    private List<PrOptionCatalog.Entry> searchResults = List.of();
+    private PrSearchIconButton searchToggleBtn;
+    private PrSearchIconButton searchCloseBtn;
+    private EditBox searchBox;
 
     PrScreen(Component title, Screen parent) {
         super(title);
@@ -40,9 +70,6 @@ abstract class PrScreen extends Screen {
         return new Vanilla(key, option);
     }
 
-    record Split(Object left, Object right) {
-    }
-
     static Wide wide(Object option) {
         return new Wide(option);
     }
@@ -51,37 +78,275 @@ abstract class PrScreen extends Screen {
         return new Split(left, right);
     }
 
-    /** Grid cell {@code i}: two columns 160 apart, rows 21 apart, as every 1.x settings page. */
+    static Action action(int id, String key, Runnable onPress) {
+        return new Action(id, key, onPress);
+    }
+
+    /** Subclasses populate their normal page widgets here. */
+    protected abstract void initContent();
+
+    /** Translation key of this screen's title, used for search relevance boost. */
+    protected abstract String screenTitleKey();
+
+    /** Navigates to a child screen while letting subclasses track child transitions. */
+    void openChildScreen(Screen child) {
+        minecraft.gui.setScreen(child);
+    }
+
+    @Override
+    protected void init() {
+        contentWidgets.clear();
+        vanillaKeys.clear();
+        searchBreadcrumbs.clear();
+
+        int headerY = searchHeaderY();
+        int leftEdge = gridLeft();
+        int totalW = gridTotalWidth();
+        int rightBtnX = leftEdge + totalW - 20;
+
+        searchToggleBtn = new PrSearchIconButton(
+                rightBtnX, headerY, true, "pr.options.search",
+                Component.translatable("pr.options.search"),
+                b -> openSearch());
+        addRenderableWidget(searchToggleBtn);
+
+        searchBox = new EditBox(font, leftEdge, headerY, Math.max(80, totalW - 24), 20, Component.translatable("pr.options.search"));
+        searchBox.setMaxLength(80);
+        searchBox.setHint(Component.translatable("pr.options.search.hint"));
+        searchBox.setValue(searchQuery);
+        searchBox.setResponder(this::onSearchQueryChanged);
+        addRenderableWidget(searchBox);
+
+        searchCloseBtn = new PrSearchIconButton(
+                rightBtnX, headerY, false, "pr.options.search.clear",
+                Component.translatable("pr.options.search.clear"),
+                b -> closeSearch());
+        addRenderableWidget(searchCloseBtn);
+
+        syncSearchHeaderVisibility();
+        rebuildContentWidgets();
+
+        if (searchActive) {
+            setFocused(searchBox);
+            searchBox.setFocused(true);
+        }
+    }
+
+    private int searchHeaderY() {
+        return height < 252 ? 3 : 7;
+    }
+
+    private int titleY() {
+        return height < 252 ? 10 : 15;
+    }
+
+    private int gridTopY() {
+        // Keep Done comfortably off the window floor on 720p/480p (height == 240) instead of leaving a 1 px gap.
+        int classicTop = height / 6 - 12;
+        return Math.max(24, Math.min(classicTop, height - 218));
+    }
+
+    private void syncSearchHeaderVisibility() {
+        if (searchToggleBtn != null) {
+            searchToggleBtn.visible = !searchActive;
+            searchToggleBtn.active = !searchActive;
+        }
+        if (searchBox != null) {
+            searchBox.setVisible(searchActive);
+            searchBox.active = searchActive;
+        }
+        if (searchCloseBtn != null) {
+            searchCloseBtn.visible = searchActive;
+            searchCloseBtn.active = searchActive;
+        }
+    }
+
+    /** Opens search mode without recreating the EditBox (safe for CJK/IME). */
+    public void openSearch() {
+        if (searchActive) {
+            if (searchBox != null) {
+                setFocused(searchBox);
+                searchBox.setFocused(true);
+            }
+            return;
+        }
+        searchActive = true;
+        searchScrollRow = 0;
+        syncSearchHeaderVisibility();
+        if (searchBox != null) {
+            setFocused(searchBox);
+            searchBox.setFocused(true);
+        }
+        if (!searchQuery.isBlank()) {
+            searchResults = PrSearchIndex.search(searchQuery, screenTitleKey());
+            rebuildContentWidgets();
+        }
+    }
+
+    /** Closes search mode and restores the screen's normal grid. */
+    public void closeSearch() {
+        if (!searchActive) {
+            return;
+        }
+        searchActive = false;
+        boolean hadQuery = !searchQuery.isBlank();
+        searchQuery = "";
+        searchScrollRow = 0;
+        searchResults = List.of();
+        if (searchBox != null) {
+            searchBox.setFocused(false);
+            searchBox.setResponder(s -> {});
+            searchBox.setValue("");
+            searchBox.setResponder(this::onSearchQueryChanged);
+        }
+        syncSearchHeaderVisibility();
+        setFocused(null);
+        if (hadQuery) {
+            rebuildContentWidgets();
+        }
+    }
+
+    private void onSearchQueryChanged(String value) {
+        String next = value == null ? "" : value;
+        boolean wasBlank = searchQuery.isBlank();
+        boolean nowBlank = next.isBlank();
+        searchQuery = next;
+        searchScrollRow = 0;
+        if (nowBlank) {
+            searchResults = List.of();
+            if (!wasBlank) {
+                rebuildContentWidgets();
+            }
+        } else {
+            searchResults = PrSearchIndex.search(searchQuery, screenTitleKey());
+            rebuildContentWidgets();
+        }
+        // Keep focus solidly anchored in the search EditBox across live result updates (IME-safe)
+        if (searchActive && searchBox != null) {
+            setFocused(searchBox);
+            searchBox.setFocused(true);
+        }
+    }
+
+    private boolean isShowingSearchResults() {
+        return searchActive && !searchQuery.isBlank();
+    }
+
+    private void rebuildContentWidgets() {
+        for (AbstractWidget w : contentWidgets) {
+            removeWidget(w);
+            vanillaKeys.remove(w);
+            searchBreadcrumbs.remove(w);
+        }
+        contentWidgets.clear();
+        if (isShowingSearchResults()) {
+            populateSearchResults();
+        } else {
+            initContent();
+        }
+    }
+
+    private void populateSearchResults() {
+        int totalRows = (searchResults.size() + 1) / 2;
+        int maxScroll = Math.max(0, totalRows - SEARCH_VISIBLE_ROWS);
+        searchScrollRow = Math.max(0, Math.min(searchScrollRow, maxScroll));
+
+        int startIdx = searchScrollRow * 2;
+        int endIdx = Math.min(searchResults.size(), startIdx + SEARCH_VISIBLE_SLOTS);
+        int cw = colWidth();
+        for (int i = startIdx; i < endIdx; i++) {
+            int slot = i - startIdx;
+            PrOptionCatalog.Entry entry = searchResults.get(i);
+            AbstractWidget widget = createSearchResultWidget(entry, cellX(slot), cellY(slot), cw);
+            if (widget != null) {
+                searchBreadcrumbs.put(widget, entry.localizedBreadcrumb());
+            }
+        }
+        int doneW = Math.min(200, gridTotalWidth());
+        addContentWidget(new PrButton(200, width / 2 - doneW / 2, bottomY(), doneW, CommonComponents.GUI_DONE, b -> onClose()));
+        PrOptionCatalog.refreshDependentStates(minecraft, contentWidgets, vanillaKeys);
+    }
+
+    private AbstractWidget createSearchResultWidget(PrOptionCatalog.Entry entry, int x, int y, int w) {
+        if (entry.isCategoryNav()) {
+            int id = "pr.options.farlandsOptions".equals(entry.key()) ? 215 : 230;
+            PrButton btn = new PrButton(id, x, y, w, Component.translatable(entry.key()), b -> entry.navAction().accept(this));
+            btn.setTooltipKey(entry.key());
+            if ("pr.options.shaders".equals(entry.key()) && !PryzmaShaders.isShadersBackendSupported()) {
+                btn.active = false;
+            }
+            return addContentWidget(btn);
+        }
+        Object opt = entry.optionFactory().apply(minecraft);
+        return addOption(opt, x, y, w);
+    }
+
+    /** Adds a content widget tracked separately from the persistent search header. */
+    protected <T extends AbstractWidget> T addContentWidget(T widget) {
+        contentWidgets.add(widget);
+        return addRenderableWidget(widget);
+    }
+
+    /** Horizontal gap between the two option columns (stays 10 px on all standard widths). */
+    int gridGap() {
+        return width < 322 ? 6 : 10;
+    }
+
+    /** Column width: exact 150 px on width >= 322, scaling cleanly on narrow/portrait windows so widgets never clip off-screen. */
+    int colWidth() {
+        int available = Math.min(310, Math.max(160, width - 12));
+        return Math.max(76, (available - gridGap()) / 2);
+    }
+
+    /** Combined width of both columns and their gap (310 px on width >= 322). */
+    int gridTotalWidth() {
+        return colWidth() * 2 + gridGap();
+    }
+
+    int gridLeft() {
+        return (width - gridTotalWidth()) / 2;
+    }
+
+    int gridRight() {
+        return gridLeft() + colWidth() + gridGap();
+    }
+
+    /** Grid cell {@code i}: two columns, rows 21 apart, matching the classic two-column settings page. */
     int cellX(int i) {
-        return width / 2 - 155 + i % 2 * 160;
+        return i % 2 == 0 ? gridLeft() : gridRight();
     }
 
     int cellY(int i) {
-        return height / 6 + 21 * (i / 2) - 12;
+        return gridTopY() + 21 * (i / 2);
     }
 
     /** The y of the Done row. */
     int bottomY() {
-        return height / 6 + 168 + 11;
+        int classicGap = height < 252 ? 22 : 23;
+        return Math.min(gridTopY() + 168 + classicGap, Math.max(24, height - 26));
     }
 
     /** Places {@code entries} in the grid; {@code null} leaves its cell empty. */
     List<AbstractWidget> grid(Object... entries) {
+        int cw = colWidth();
+        int totalW = gridTotalWidth();
         List<AbstractWidget> added = new ArrayList<>(entries.length);
         for (int i = 0; i < entries.length; i++) {
             if (entries[i] == null) {
                 added.add(null);
             } else if (entries[i] instanceof Wide w) {
-                added.add(addOption(w.option(), cellX(i), cellY(i), 310));
+                added.add(addOption(w.option(), cellX(i), cellY(i), totalW));
             } else if (entries[i] instanceof Split s) {
                 int cx = cellX(i);
                 int cy = cellY(i);
-                AbstractWidget w1 = addOption(s.left(), cx, cy, 74);
-                AbstractWidget w2 = addOption(s.right(), cx + 76, cy, 74);
-                added.add(w1);
-                added.add(w2);
+                int w1 = (cw - 2) / 2;
+                int w2 = cw - w1 - 2;
+                AbstractWidget wt1 = addOption(s.left(), cx, cy, w1);
+                AbstractWidget wt2 = addOption(s.right(), cx + w1 + 2, cy, w2);
+                added.add(wt1);
+                added.add(wt2);
             } else {
-                added.add(addOption(entries[i], cellX(i), cellY(i), 150));
+                added.add(addOption(entries[i], cellX(i), cellY(i), cw));
             }
         }
         return added;
@@ -97,9 +362,14 @@ abstract class PrScreen extends Screen {
                 vanillaKeys.put(made, v.key());
                 yield made;
             }
+            case Action a -> {
+                PrButton btn = new PrButton(a.id(), x, y, w, Component.translatable(a.key()), b -> a.onPress().run());
+                btn.setTooltipKey(a.key());
+                yield btn;
+            }
             default -> throw new IllegalArgumentException("Not an option: " + entry);
         };
-        return addRenderableWidget(widget);
+        return addContentWidget(widget);
     }
 
     /** Redraws every option label; one option may change what another shows. */
@@ -109,7 +379,11 @@ abstract class PrScreen extends Screen {
                 control.refresh();
             }
         }
-        onOptionsChanged();
+        if (isShowingSearchResults()) {
+            PrOptionCatalog.refreshDependentStates(minecraft, contentWidgets, vanillaKeys);
+        } else {
+            onOptionsChanged();
+        }
     }
 
     void onOptionsChanged() {
@@ -118,6 +392,76 @@ abstract class PrScreen extends Screen {
     /** Right-click on a widget; true when handled. Only the main screen's GUI Scale uses it. */
     boolean onRightClick(AbstractWidget widget) {
         return false;
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        int key = event.key();
+        boolean ctrl = event.hasControlDownWithQuirk();
+        if (!searchActive) {
+            if ((key == InputConstants.KEY_F && ctrl) || key == InputConstants.KEY_SLASH) {
+                openSearch();
+                return true;
+            }
+            return super.keyPressed(event);
+        }
+        if (event.isEscape()) {
+            closeSearch();
+            return true;
+        }
+        if (key == InputConstants.KEY_F && ctrl) {
+            if (searchBox != null) {
+                setFocused(searchBox);
+                searchBox.setFocused(true);
+            }
+            return true;
+        }
+        if (searchBox != null && searchBox.isFocused() && searchBox.keyPressed(event)) {
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        if (!searchActive) {
+            if (event.codepoint() == '/') {
+                openSearch();
+                return true;
+            }
+            return super.charTyped(event);
+        }
+        if (searchBox != null) {
+            if (!searchBox.isFocused()) {
+                setFocused(searchBox);
+                searchBox.setFocused(true);
+            }
+            if (searchBox.charTyped(event)) {
+                return true;
+            }
+        }
+        return super.charTyped(event);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (isShowingSearchResults()) {
+            int totalRows = (searchResults.size() + 1) / 2;
+            int maxScroll = Math.max(0, totalRows - SEARCH_VISIBLE_ROWS);
+            if (maxScroll > 0 && scrollY != 0) {
+                int next = Math.max(0, Math.min(maxScroll, searchScrollRow + (scrollY < 0 ? 1 : -1)));
+                if (next != searchScrollRow) {
+                    searchScrollRow = next;
+                    rebuildContentWidgets();
+                    if (searchBox != null) {
+                        setFocused(searchBox);
+                        searchBox.setFocused(true);
+                    }
+                }
+                return true;
+            }
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override
@@ -149,15 +493,84 @@ abstract class PrScreen extends Screen {
     @Override
     protected void clearWidgets() {
         vanillaKeys.clear();
+        searchBreadcrumbs.clear();
+        contentWidgets.clear();
         super.clearWidgets();
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(g, mouseX, mouseY, partialTick);
-        g.centeredText(font, title, width / 2, 15, 0xFFFFFFFF);
+        if (!searchActive) {
+            g.centeredText(font, title, width / 2, titleY(), 0xFFFFFFFF);
+        } else if (isShowingSearchResults()) {
+            // Render match counter inside right side of EditBox when it won't overlap typed text
+            if (searchBox != null) {
+                int count = searchResults.size();
+                String countText = count == 1
+                        ? I18n.get("pr.options.search.matchOne")
+                        : I18n.get("pr.options.search.matches", count);
+                int countW = font.width(countText);
+                int textW = font.width(searchQuery) + 14;
+                if (textW + countW + 10 < searchBox.getWidth()) {
+                    g.text(font, countText,
+                            searchBox.getX() + searchBox.getWidth() - countW - 6,
+                            searchBox.getY() + 6, SEARCH_COUNT_COLOR, false);
+                }
+            }
+            if (searchResults.isEmpty()) {
+                g.centeredText(font, Component.translatable("pr.options.search.noResults"),
+                        width / 2, height / 2 - 4, SEARCH_EMPTY_COLOR);
+            } else {
+                renderSearchScrollbar(g);
+            }
+        }
+        extractFooter(g, mouseX, mouseY, partialTick);
         tooltips.render(g, mouseX, mouseY, widgets(),
-                w -> w instanceof PrOptionControl c ? c.tooltipKey() : vanillaKeys.get(w));
+                w -> w instanceof PrOptionControl c ? c.tooltipKey() : vanillaKeys.get(w),
+                isShowingSearchResults() ? searchBreadcrumbs::get : null);
+    }
+
+    /** Hook for subclass footers/warnings so tooltips always composite on top of them. */
+    protected void extractFooter(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    }
+
+    private void renderSearchScrollbar(GuiGraphicsExtractor g) {
+        int totalRows = (searchResults.size() + 1) / 2;
+        if (totalRows <= SEARCH_VISIBLE_ROWS) {
+            return;
+        }
+        int trackX = Math.min(width - 4, gridLeft() + gridTotalWidth() + 3);
+        int trackTop = cellY(0);
+        int trackBottom = cellY((SEARCH_VISIBLE_ROWS - 1) * 2) + 20;
+        int trackH = trackBottom - trackTop;
+        g.fill(trackX, trackTop, trackX + 3, trackBottom, SCROLL_TRACK_COLOR);
+        int thumbH = Math.max(18, trackH * SEARCH_VISIBLE_ROWS / totalRows);
+        int maxScroll = totalRows - SEARCH_VISIBLE_ROWS;
+        int thumbY = trackTop + (trackH - thumbH) * searchScrollRow / maxScroll;
+        g.fill(trackX, thumbY, trackX + 3, thumbY + thumbH, SCROLL_THUMB_COLOR);
+    }
+
+    /** Search bar state accessors for screen navigation and external mod integration. */
+    public boolean isSearchActive() {
+        return searchActive;
+    }
+
+    public int getSearchMatchCount() {
+        return searchResults.size();
+    }
+
+    public String getSearchQuery() {
+        return searchQuery;
+    }
+
+    public void setSearchQueryDirect(String query) {
+        if (!searchActive) {
+            openSearch();
+        }
+        if (searchBox != null) {
+            searchBox.setValue(query == null ? "" : query);
+        }
     }
 
     @Override

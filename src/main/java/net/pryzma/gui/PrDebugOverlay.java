@@ -74,8 +74,8 @@ public final class PrDebugOverlay {
     /** DebugScreenOverlay.getSystemInformation, the right column. */
     public static void right(List<String> lines) {
         insertMemory(lines,
-                "Native: " + mb(PrQuickInfoStats.directBytes()) + "/" + mb(Runtime.getRuntime().maxMemory()) + "+"
-                        + mb(PrQuickInfoStats.IMAGE_BYTES.get()) + "MB",
+                "Native: " + mb(PrDebugTracker.getDirectMemoryBytes()) + "/" + mb(Runtime.getRuntime().maxMemory()) + "+"
+                        + mb(PrDebugTracker.IMAGE_BYTES.get()) + "MB",
                 "GPU: " + mb(PrDebugTracker.getGpuBufferBytes()) + "+" + mb(PrDebugTracker.getGpuTextureBytes()) + "MB");
     }
 

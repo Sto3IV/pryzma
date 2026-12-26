@@ -525,7 +525,7 @@ public final class FarlandsClient {
          hash = mix(hash, String.valueOf(biomes.getKey(biome)).hashCode());
       }
 
-      return "g10:" + Long.toHexString(hash);
+      return "g11:" + Long.toHexString(hash);
    }
 
    private static long mix(long hash, int value) {
@@ -580,7 +580,7 @@ public final class FarlandsClient {
          if (generator instanceof NoiseBasedChunkGenerator noise) {
             Vegetation vegetation = null;
             if (FarlandsSettings.vegetation) {
-               vegetation = Vegetation.create(world, generator, ((NoiseGeneratorSettings)noise.generatorSettings().value()).defaultBlock());
+               vegetation = Vegetation.create(world, generator, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
             }
 
             return new NoiseTerrain(world, noise, ids, vegetation);

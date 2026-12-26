@@ -19,7 +19,7 @@ public interface DepthCopyStrategy {
 		//
 		// Perhaps calling GL43.isAvailable would be a different option, but we only need one
 		// function, so we just check for that function.
-		if (GL.getCapabilities().glCopyImageSubData != MemoryUtil.NULL) {
+		if (ShaderRenderSystem.supportsCopyImage() || GL.getCapabilities().glCopyImageSubData != MemoryUtil.NULL) {
 			return new Gl43CopyImage();
 		}
 
@@ -57,6 +57,8 @@ public interface DepthCopyStrategy {
 		public void copy(GlFramebuffer sourceFb, int sourceTexture, GlFramebuffer destFb, int destTexture, int width, int height) {
 			sourceFb.bindAsReadBuffer();
 
+			int previousActive = GL11C.glGetInteger(org.lwjgl.opengl.GL13C.GL_ACTIVE_TEXTURE);
+			GlStateManager._activeTexture(org.lwjgl.opengl.GL13C.GL_TEXTURE0);
 			int previousTexture = GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D);
 
 			ShaderRenderSystem.copyTexSubImage2D(
@@ -75,6 +77,7 @@ public interface DepthCopyStrategy {
 				height);
 
 			GlStateManager._bindTexture(previousTexture);
+			GlStateManager._activeTexture(previousActive);
 		}
 	}
 
@@ -112,23 +115,7 @@ public interface DepthCopyStrategy {
 
 		@Override
 		public void copy(GlFramebuffer sourceFb, int sourceTexture, GlFramebuffer destFb, int destTexture, int width, int height) {
-			GL43C.glCopyImageSubData(
-				sourceTexture,
-				GL43C.GL_TEXTURE_2D,
-				0,
-				0,
-				0,
-				0,
-				destTexture,
-				GL43C.GL_TEXTURE_2D,
-				0,
-				0,
-				0,
-				0,
-				width,
-				height,
-				1
-			);
+			ShaderRenderSystem.copyImageSubData2D(sourceTexture, destTexture, width, height);
 		}
 	}
 }

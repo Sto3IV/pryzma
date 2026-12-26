@@ -79,7 +79,7 @@ public final class PrSmoothWorld {
         return !(mob instanceof Animal animal && animal.isInLove());
     }
 
-    /** AI steps skipped and run by paced mobs since start; read by the development self-test. */
+    /** Cumulative AI steps skipped and executed by paced distant mobs since world load. */
     public static long skippedSteps() {
         return skipped;
     }

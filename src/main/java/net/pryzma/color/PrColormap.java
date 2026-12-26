@@ -27,6 +27,9 @@ import net.pryzma.core.res.PrResources;
  * Instances are immutable and shared across render and chunk-build threads.
  */
 public final class PrColormap {
+    /** Sentinel for "no colour specified"; alpha byte 0 never collides with opaque 0xFFRRGGBB. */
+    public static final int NO_COLOR = 0;
+
     public enum Format {
         VANILLA, GRID, FIXED;
 
@@ -58,14 +61,14 @@ public final class PrColormap {
         this.yVariance = yVariance;
         this.yOffset = yOffset;
         this.blocks = blocks;
-        this.color = color >= 0 ? color : defaultColor(format, image, yOffset);
+        this.color = color != NO_COLOR ? (0xFF000000 | (color & 0xFFFFFF)) : defaultColor(format, image, yOffset);
     }
 
     private static int defaultColor(Format format, PrImage image, int yOffset) {
         return switch (format) {
-            case FIXED -> 0xFFFFFF;
-            case VANILLA -> image.getClamped(127, 127) & 0xFFFFFF;
-            case GRID -> image.getClamped(1, 64 - yOffset) & 0xFFFFFF;
+            case FIXED -> 0xFFFFFFFF;
+            case VANILLA -> 0xFF000000 | (image.getClamped(127, 127) & 0xFFFFFF);
+            case GRID -> 0xFF000000 | (image.getClamped(1, 64 - yOffset) & 0xFFFFFF);
         };
     }
 
@@ -84,7 +87,7 @@ public final class PrColormap {
             return fromProperties(res, props.get(), defaultFormat, false, warn);
         }
         return res.image(png).map(img -> new PrColormap(png.toString(), defaultFormat == Format.FIXED ? Format.VANILLA : defaultFormat,
-                img, -1, 0, 0, PrBlockMatcher.empty()));
+                img, NO_COLOR, 0, 0, PrBlockMatcher.empty()));
     }
 
     /**
@@ -110,10 +113,14 @@ public final class PrColormap {
                 return Optional.empty();
             }
         }
-        int color = p.getColor("color", -1);
+        int color = p.getColor("color", NO_COLOR);
         int yVariance = p.getInt("yVariance", 0);
         int yOffset = p.getIntSigned("yOffset", 0);
         if (format == Format.FIXED) {
+            if (color == NO_COLOR) {
+                warn.accept("Fixed colormap without color in " + p);
+                color = 0xFFFFFFFF;
+            }
             return Optional.of(new PrColormap(p.toString(), format, null, color, 0, 0, blocks));
         }
         String source = p.get("source");
@@ -160,13 +167,13 @@ public final class PrColormap {
         return image == null ? 1 : image.height();
     }
 
-    /** Pixel by linear index (1-D strips such as redstone.png, stem.png, xporb.png). */
+    /** Pixel by linear index as opaque 32-bit ARGB (1-D strips such as redstone.png, stem.png, xporb.png). */
     public int byIndex(int index) {
         if (image == null) {
             return color;
         }
         int[] px = image.argb();
-        return px[Math.clamp(index, 0, px.length - 1)] & 0xFFFFFF;
+        return 0xFF000000 | (px[Math.clamp(index, 0, px.length - 1)] & 0xFFFFFF);
     }
 
     public int length() {
@@ -187,7 +194,7 @@ public final class PrColormap {
         double rainfall = Math.clamp(PrBiomes.downfall(biome), 0.0F, 1.0F) * temperature;
         int cx = (int) ((1.0 - temperature) * (image.width() - 1));
         int cy = (int) ((1.0 - rainfall) * (image.height() - 1));
-        return image.getClamped(cx, cy) & 0xFFFFFF;
+        return 0xFF000000 | (image.getClamped(cx, cy) & 0xFFFFFF);
     }
 
     private int grid(Biome biome, int x, int y, int z) {
@@ -198,7 +205,7 @@ public final class PrColormap {
             int range = yVariance * 2 + 1;
             cy += (PrHash.intHash(seed) & 0xFF) % range - yVariance;
         }
-        return image.getClamped(PrBiomes.gridId(biome), cy) & 0xFFFFFF;
+        return 0xFF000000 | (image.getClamped(PrBiomes.gridId(biome), cy) & 0xFFFFFF);
     }
 
     /** Average over a square of columns at {@code pos}'s height, using smooth neighbourhood averaging. */
@@ -226,7 +233,7 @@ public final class PrColormap {
             }
         }
         int n = (radius * 2 + 1) * (radius * 2 + 1);
-        return (r / n) << 16 | (g / n) << 8 | (b / n);
+        return n == 0 ? color : (0xFF000000 | ((r / n) << 16) | ((g / n) << 8) | (b / n));
     }
 
     @Override

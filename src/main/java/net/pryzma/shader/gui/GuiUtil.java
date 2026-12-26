@@ -96,8 +96,8 @@ public final class GuiUtil {
 	 * @param height The height of the panel
 	 */
 	public static void drawPanel(GuiGraphicsExtractor guiGraphics, int x, int y, int width, int height) {
-		int borderColor = 0xDEDEDEDE;
-		int innerColor = 0xDE000000;
+		int borderColor = 0x884A5B6E;
+		int innerColor = 0xF7080B10;
 
 		// Top border section
 		guiGraphics.fill(x, y, x + width, y + 1, borderColor);

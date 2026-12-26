@@ -103,6 +103,31 @@ file="META-INF/accesstransformer.cfg"
     ordering="NONE"
     side="CLIENT"
 
+# Standalone OptiFine cape loaders duplicate Pryzma's built-in OptiFine Capes support and hook the same player skin path.
+[[dependencies.${mod_id}]]
+    modId="optifinecapes"
+    type="incompatible"
+    reason="Pryzma already includes built-in OptiFine Capes support (Details -> OptiFine Capes & Skin Customization -> OptiFine Cape...).\nRemove Show My OptiFine Cape / Optifine Capes to avoid conflicting PlayerSkin hooks."
+    versionRange="[0,)"
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
+    modId="capes"
+    type="incompatible"
+    reason="Pryzma already includes built-in OptiFine Capes support and hooks the same PlayerSkin cape pipeline as Capes.\nRemove Capes to avoid duplicate cape loading and mixin conflicts."
+    versionRange="[0,)"
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
+    modId="cape-provider"
+    type="incompatible"
+    reason="Pryzma already includes built-in OptiFine Capes support and hooks the same PlayerSkin cape pipeline as Cape Provider.\nRemove Cape Provider to avoid duplicate cape loading and mixin conflicts."
+    versionRange="[0,)"
+    ordering="NONE"
+    side="CLIENT"
+
 [[dependencies.${mod_id}]]
     modId="distanthorizons"
     type="optional"

@@ -7,16 +7,16 @@ import org.spongepowered.asm.mixin.injection.At;
 
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.world.entity.player.PlayerSkin;
-import net.pryzma.PryzmaConfig;
+import net.pryzma.player.CapeUtils;
 
-/** Show Capes off: players render without capes, and elytras fall back to the default texture. */
+/**
+ * Delegates cape resolution to {@link CapeUtils}: when OptiFine Capes is ON, OptiFine capes take
+ * priority over vanilla capes; when OFF, vanilla Mojang capes remain untouched.
+ */
 @Mixin(AbstractClientPlayer.class)
 abstract class AbstractClientPlayerMixin {
     @ModifyReturnValue(method = "getSkin", at = @At("RETURN"))
     private PlayerSkin prShowCapes(PlayerSkin skin) {
-        if (PryzmaConfig.prShowCapes || skin.cape() == null && skin.elytra() == null) {
-            return skin;
-        }
-        return new PlayerSkin(skin.body(), null, null, skin.model(), skin.secure());
+        return CapeUtils.patchPlayerSkin(((AbstractClientPlayer) (Object) this).getGameProfile(), skin);
     }
 }

@@ -19,29 +19,40 @@ import net.pryzma.Pryzma;
 import net.pryzma.shader.gui.screen.ShaderPackScreen;
 
 /**
- * The Pryzma video settings screen, laid out exactly as in Pryzma 1.x: eleven options in the
- * two-column grid with Quick Info in the twelfth cell, the six page buttons below it and Done.
+ * The Pryzma video settings screen in the classic two-column layout: eleven options in the
+ * upper grid with Farlands in the twelfth cell, the six page buttons below it, and Done.
  */
 public final class PrVideoSettingsScreen extends PrScreen {
     private static final int VERSION_COLOR = 0xFFA0A0A0;
+    private static final int RESTART_REQUIRED_COLOR = 0xFFDF5050;
+    private static final Component RESTART_REQUIRED = Component.translatable("options.restartRequired");
 
-    private int mipmapsApplied;
     private AbstractWidget guiScale;
     /** Set while leaving for a page or the shader screen, which come back here. */
     private boolean toChild;
 
     public PrVideoSettingsScreen(Screen parent) {
         super(Component.translatable("options.videoTitle"), parent);
-        this.mipmapsApplied = Minecraft.getInstance().options.mipmapLevels().get();
+        net.pryzma.render.PrTextureFilter.captureAtlasState(Minecraft.getInstance());
+    }
+
+    /** Opens the Quality settings sub-screen directly for cross-menu navigation links. */
+    public static Screen qualityScreen(Screen parent) {
+        return new PrSettingsScreen(PrSettingsScreen.Page.QUALITY, parent);
     }
 
     @Override
-    protected void init() {
+    protected String screenTitleKey() {
+        return "options.videoTitle";
+    }
+
+    @Override
+    protected void initContent() {
         toChild = false;
         Options o = minecraft.options;
         List<AbstractWidget> cells = grid(
-                PrOptions.GRAPHICS, vanilla("options.renderDistance", o.renderDistance()),
-                vanilla("options.ao", o.ambientOcclusion()), vanilla("options.simulationDistance", o.simulationDistance()),
+                PrOptions.GRAPHICS, PrOptions.renderDistanceSlider(minecraft),
+                vanilla("options.ao", o.ambientOcclusion()), PrOptions.simulationDistanceSlider(minecraft),
                 PrOptions.AO_LEVEL, PrOptions.FRAMERATE_LIMIT,
                 vanilla("options.guiScale", o.guiScale()), null,
                 // Celian: Menu Background Blur has zero business hiding in the Items tab. Put it here next to Brightness.
@@ -50,40 +61,87 @@ public final class PrVideoSettingsScreen extends PrScreen {
                 PrOptions.DYNAMIC_LIGHTS, null);
         guiScale = cells.get(6);
 
-        PrButton itemsBtn = new PrButton(225, cellX(7), cellY(7), 150, Component.translatable("pr.options.items"),
+        int cw = colWidth();
+        PrButton itemsBtn = new PrButton(225, cellX(7), cellY(7), cw, Component.translatable("pr.options.items"),
                 b -> open(PrSettingsScreen.Page.ITEMS));
         itemsBtn.setTooltipKey("pr.options.items");
-        addRenderableWidget(itemsBtn);
-        addRenderableWidget(new PrButton(220, cellX(11), cellY(11), 150, Component.translatable("pr.options.quickInfo"),
-                b -> open(PrSettingsScreen.Page.QUICK_INFO)));
+        addContentWidget(itemsBtn);
+        PrButton farlandsBtn = new PrButton(215, cellX(11), cellY(11), cw,
+                Component.translatable("pr.options.farlandsOptions"),
+                b -> open(PrSettingsScreen.Page.FARLANDS));
+        farlandsBtn.setTooltipKey("pr.options.farlandsOptions");
+        addContentWidget(farlandsBtn);
         int y = cellY(12);
-        int left = width / 2 - 155;
-        int right = left + 160;
-        addRenderableWidget(new PrButton(231, left, y, 150, Component.translatable("pr.options.shaders"), b -> openShaders()));
-        addRenderableWidget(new PrButton(202, right, y, 150, Component.translatable("pr.options.quality"),
+        int left = gridLeft();
+        int right = gridRight();
+        PrButton shadersBtn = new PrButton(231, left, y, cw, Component.translatable("pr.options.shaders"), b -> openShaders());
+        if (!net.pryzma.shader.PryzmaShaders.isShadersBackendSupported()) {
+            shadersBtn.active = false;
+            shadersBtn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+                Component.literal("Shaders require OpenGL on Minecraft 26.3. Switch Graphics API to OpenGL in Other... and restart.")));
+        }
+        addContentWidget(shadersBtn);
+        addContentWidget(new PrButton(202, right, y, cw, Component.translatable("pr.options.quality"),
                 b -> open(PrSettingsScreen.Page.QUALITY)));
         y += 21;
-        addRenderableWidget(new PrButton(201, left, y, 150, Component.translatable("pr.options.details"),
+        addContentWidget(new PrButton(201, left, y, cw, Component.translatable("pr.options.details"),
                 b -> open(PrSettingsScreen.Page.DETAILS)));
-        addRenderableWidget(new PrButton(212, right, y, 150, Component.translatable("pr.options.performance"),
+        addContentWidget(new PrButton(212, right, y, cw, Component.translatable("pr.options.performance"),
                 b -> open(PrSettingsScreen.Page.PERFORMANCE)));
         y += 21;
-        addRenderableWidget(new PrButton(211, left, y, 150, Component.translatable("pr.options.animations"),
+        addContentWidget(new PrButton(211, left, y, cw, Component.translatable("pr.options.animations"),
                 b -> open(PrSettingsScreen.Page.ANIMATIONS)));
-        addRenderableWidget(new PrButton(222, right, y, 150, Component.translatable("pr.options.other"),
+        addContentWidget(new PrButton(222, right, y, cw, Component.translatable("pr.options.other"),
                 b -> open(PrSettingsScreen.Page.OTHER)));
-        addRenderableWidget(new PrButton(200, width / 2 - 100, bottomY(), 200, CommonComponents.GUI_DONE, b -> onClose()));
+        int doneW = computeDoneButtonWidth();
+        addContentWidget(new PrButton(200, width / 2 - doneW / 2, bottomY(), doneW, CommonComponents.GUI_DONE, b -> onClose()));
+        onOptionsChanged();
+    }
+
+    private String versionLabel() {
+        return "Pryzma " + ModList.get().getModContainerById(Pryzma.MODID)
+                .map(c -> c.getModInfo().getVersion().toString()).orElse("2.3.0");
+    }
+
+    private String minecraftLabel() {
+        return "Minecraft " + SharedConstants.getCurrentVersion().name();
+    }
+
+    private boolean doneSharesFooterBand() {
+        return bottomY() + 20 >= height - 12;
+    }
+
+    private int computeDoneButtonWidth() {
+        int maxW = Math.min(200, gridTotalWidth());
+        if (!doneSharesFooterBand()) {
+            return maxW;
+        }
+        int sideMax = Math.max(font.width(versionLabel()), font.width(minecraftLabel())) + 8;
+        int safeCenterW = width - sideMax * 2;
+        if (safeCenterW >= maxW) {
+            return maxW;
+        }
+        return safeCenterW >= 88 ? safeCenterW : Math.min(maxW, Math.max(88, width - 20));
+    }
+
+    @Override
+    void onOptionsChanged() {
+        PrOptionCatalog.refreshDependentStates(minecraft, widgets(), vanillaKeys);
+    }
+
+    @Override
+    void openChildScreen(Screen child) {
+        toChild = true;
+        super.openChildScreen(child);
     }
 
     private void open(PrSettingsScreen.Page page) {
-        toChild = true;
-        minecraft.gui.setScreen(new PrSettingsScreen(page, this));
+        openChildScreen(new PrSettingsScreen(page, this));
     }
 
     /** The shader pack screen of the Pryzma Shaders; it returns here. */
     private void openShaders() {
-        toChild = true;
-        minecraft.gui.setScreen(new ShaderPackScreen(this));
+        openChildScreen(new ShaderPackScreen(this));
     }
 
     /** 1.x: right-click lowers GUI Scale, wrapping from Auto to the largest scale that fits. */
@@ -112,24 +170,38 @@ public final class PrVideoSettingsScreen extends PrScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
-        String version = "Pryzma " + ModList.get().getModContainerById(Pryzma.MODID)
-                .map(c -> c.getModInfo().getVersion().toString()).orElse("2.3.0");
-        g.text(font, version, 2, height - 10, VERSION_COLOR);
-        String mc = "Minecraft " + SharedConstants.getCurrentVersion().name();
-        g.text(font, mc, width - font.width(mc) - 2, height - 10, VERSION_COLOR);
+    protected void extractFooter(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        String version = versionLabel();
+        String mc = minecraftLabel();
+        int leftW = font.width(version);
+        int rightW = font.width(mc);
+        boolean footerFits;
+        if (doneSharesFooterBand()) {
+            int doneHalf = computeDoneButtonWidth() / 2;
+            footerFits = (2 + leftW + 4 <= width / 2 - doneHalf)
+                    && (width - rightW - 2 >= width / 2 + doneHalf + 4);
+        } else {
+            footerFits = (2 + leftW + 8 <= width - rightW - 2);
+        }
+        if (footerFits) {
+            g.text(font, version, 2, height - 10, VERSION_COLOR);
+            g.text(font, mc, width - rightW - 2, height - 10, VERSION_COLOR);
+        }
+        if (minecraft.options.isRestartRequiredToApplyVideoSettings()) {
+            int msgW = font.width(RESTART_REQUIRED);
+            int leftBound = footerFits ? (2 + leftW + 8) : 4;
+            int rightBound = footerFits ? (width - rightW - 10) : (width - 4);
+            int msgY = (width / 2 - msgW / 2 > leftBound && width / 2 + msgW / 2 < rightBound) ? height - 10 : height - 20;
+            g.centeredText(font, RESTART_REQUIRED, width / 2, msgY, RESTART_REQUIRED_COLOR);
+        }
     }
 
     /** Vanilla applies a new mipmap level when its video settings close; so does this screen. */
     @Override
     public void removed() {
         super.removed();
-        int mipmaps = minecraft.options.mipmapLevels().get();
-        if (mipmaps != mipmapsApplied && !toChild) {
-            mipmapsApplied = mipmaps;
-            minecraft.updateMaxMipLevel(mipmaps);
-            minecraft.delayTextureReload();
+        if (!toChild) {
+            net.pryzma.render.PrTextureFilter.applyPendingAtlasReloadIfNeeded(minecraft);
         }
     }
 }
