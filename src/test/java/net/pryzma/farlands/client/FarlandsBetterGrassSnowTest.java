@@ -356,9 +356,11 @@ class FarlandsBetterGrassSnowTest {
         assertEquals(7, Span.block(shaded));
 
         LodMesher mesher = new LodMesher(looks, new SpriteTable());
+        int savedPlantDistance = net.pryzma.farlands.FarlandsSettings.plantDistance;
         try {
             PryzmaConfig.prBetterGrass = 3;
             PryzmaConfig.prBetterSnow = false;
+            net.pryzma.farlands.FarlandsSettings.plantDistance = 0;
 
             TileBuilder tb0 = new TileBuilder();
             // Neighbor wall at (9, 10) rises to y = 67, occluding ground corners at y = 66
@@ -439,6 +441,7 @@ class FarlandsBetterGrassSnowTest {
                 mesh1.free();
             }
         } finally {
+            net.pryzma.farlands.FarlandsSettings.plantDistance = savedPlantDistance;
             mesher.free();
         }
     }

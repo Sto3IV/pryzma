@@ -19,6 +19,12 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 repositories {
     mavenCentral()
+    maven {
+        url = 'https://maven.twelveiterations.com/repository/maven-public/'
+        content {
+            includeGroup 'net.blay09.mods'
+        }
+    }
 }
 
 neoForge {
@@ -78,6 +84,9 @@ def shaderLibraries = [
 
 dependencies {
     compileOnly('org.lwjgl:lwjgl-tinyfd:3.4.3') {
+        transitive = false
+    }
+    compileOnly('net.blay09.mods:defaultoptions-common:26.4.0.1') {
         transitive = false
     }
     shaderLibraries.each { lib ->

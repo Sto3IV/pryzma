@@ -103,6 +103,15 @@ public abstract sealed class PrOption permits PrOption.Cycle, PrOption.Slider {
             return fromPosition.apply(Math.max(0.0, Math.min(1.0, p)));
         }
 
+        /** Snaps a raw 0..1 mouse position onto the exact handle position of its resolved step. */
+        double snapPosition(double position) {
+            double clamped = Math.clamp(position, 0.0, 1.0);
+            if (steps <= 0) {
+                return clamped;
+            }
+            return Math.clamp(toPosition.apply(valueAt(clamped)), 0.0, 1.0);
+        }
+
         void set(double value) {
             set.accept(value);
         }

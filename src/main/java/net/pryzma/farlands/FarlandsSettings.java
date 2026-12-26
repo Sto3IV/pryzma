@@ -13,7 +13,7 @@ public final class FarlandsSettings {
    public static volatile boolean fog = true;
    public static volatile int fogMode = 2;
    public static volatile boolean scaleModFog;
-   public static volatile int plantDistance = 0;
+   public static volatile int plantDistance = -1;
    public static volatile String serverSeed = "";
    private static volatile int version;
 
@@ -40,8 +40,24 @@ public final class FarlandsSettings {
       return Math.clamp(target, 1, max);
    }
 
+   // Letting players drag manual LOD threads to (cores - 1) on top of Maximum chunk workers spawned
+   // 45+ background threads on a 24-thread CPU and thrashed L3 cache right under the render thread.
+   // Half the logical threads (= physical core count on SMT CPUs, capped at 12) is the sane ceiling.
    public static int maxThreads() {
-      return Math.max(1, Runtime.getRuntime().availableProcessors() - 1);
+      return maxThreadsForCores(Runtime.getRuntime().availableProcessors());
+   }
+
+   public static int maxThreadsForCores(int cores) {
+      if (cores <= 4) {
+         return 1;
+      }
+      return Math.clamp(cores / 2, 1, 12);
+   }
+
+   /** Total concurrent background worker budget across near-chunk meshing and Farlands LOD tasks. */
+   public static int sharedCpuBudget() {
+      int cores = Runtime.getRuntime().availableProcessors();
+      return Math.max(2, cores > 4 ? cores - 2 : Math.max(1, cores / 2));
    }
 
    public static void limitLod(int limit) {

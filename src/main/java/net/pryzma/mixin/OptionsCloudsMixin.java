@@ -4,6 +4,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.minecraft.client.CloudStatus;
@@ -22,6 +23,13 @@ abstract class OptionsCloudsMixin {
 
     @Shadow
     public abstract OptionInstance<CloudStatus> cloudStatus();
+
+    // FML constructs @Mod("pryzma") ~330 ms before GameConfig.<init> reaches EARLY_INIT, so our first
+    // load() already wrote fresh defaults before any modpack config restorer woke up. Re-check the disk stamp here.
+    @Inject(method = "load()V", at = @At("HEAD"), require = 1)
+    private void prReloadRestoredDefaults(CallbackInfo ci) {
+        PryzmaConfig.reloadIfRestored();
+    }
 
     @Inject(method = "getCloudStatus", at = @At("HEAD"), cancellable = true)
     private void prCloudsType(CallbackInfoReturnable<CloudStatus> cir) {

@@ -320,10 +320,25 @@ public abstract class PrScreen extends Screen {
         return gridTopY() + 21 * (i / 2);
     }
 
-    /** The y of the Done row. */
-    int bottomY() {
+    /** Raised Y coordinate of the Done button row: sits cleanly under the 9-row grid and above the in-game HUD hotbar. */
+    public static int doneButtonY(int height) {
+        int classicTop = height / 6 - 12;
+        int top = Math.max(24, Math.min(classicTop, height - 218));
         int classicGap = height < 252 ? 22 : 23;
-        return Math.min(gridTopY() + 168 + classicGap, Math.max(24, height - 26));
+        return top + 168 + classicGap;
+    }
+
+    /** Combined two-column grid width (310 px on width >= 322, scaling cleanly on narrow windows). */
+    public static int gridTotalWidthFor(int width) {
+        int gap = width < 322 ? 6 : 10;
+        int available = Math.min(310, Math.max(160, width - 12));
+        int cw = Math.max(76, (available - gap) / 2);
+        return cw * 2 + gap;
+    }
+
+    /** The y of the Done row, shared with OptionsScreen so Done stays above the HUD hotbar and never jumps. */
+    int bottomY() {
+        return doneButtonY(height);
     }
 
     /** Places {@code entries} in the grid; {@code null} leaves its cell empty. */
@@ -525,10 +540,22 @@ public abstract class PrScreen extends Screen {
                 renderSearchScrollbar(g);
             }
         }
-        extractFooter(g);
-        tooltips.render(g, g.mouseX(), g.mouseY(), widgets(),
+        tooltips.prepare(g.mouseX(), g.mouseY(), widgets(),
                 w -> w instanceof PrOptionControl c ? c.tooltipKey() : vanillaKeys.get(w),
-                isShowingSearchResults() ? searchBreadcrumbs::get : null);
+                isShowingSearchResults() ? searchBreadcrumbs::get : null,
+                tooltipBottomClearance());
+        extractFooter(g);
+        tooltips.drawPrepared(g);
+    }
+
+    /** Minimum bottom margin (in GUI px) reserved for subclass footer labels below bottom-anchored tooltips. */
+    protected int tooltipBottomClearance() {
+        return 6;
+    }
+
+    /** True when the active tooltip card for this frame overlaps the given vertical band. */
+    protected boolean isTooltipOverlappingY(int top, int bottom) {
+        return tooltips.overlapsY(top, bottom);
     }
 
     /** Hook for subclass footers/warnings so tooltips always composite on top of them. */

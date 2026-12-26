@@ -17,14 +17,10 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
-import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
-import net.pryzma.command.PrCommands;
-import net.pryzma.world.PrPregenTask;
 import net.pryzma.core.PrReloadListener;
 import net.pryzma.core.expr.PrExprEnv;
 import net.pryzma.entity.PrEntityInfos;
@@ -96,8 +92,8 @@ public final class PryzmaClient {
         });
         FarlandsEvents.registerClient(modBus, gameBus);
         FarlandsEvents.registerCommon(modBus, gameBus);
-        gameBus.addListener(RegisterCommandsEvent.class, PrCommands::onRegisterCommands);
-        gameBus.addListener(ServerStoppingEvent.class, event -> PrPregenTask.stopAll());
+        // Standalone /pryzma pregen retired: Farlands synthesizes distant LODs directly from NoiseTerrain,
+        // and NeoForge already ships its own built-in /neoforge generate command for full server chunk pregeneration.
     }
 
     /** Replaces vanilla Video Settings and Font Settings with unified Pryzma screens returning to the same parent. */

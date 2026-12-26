@@ -128,6 +128,23 @@ file="META-INF/accesstransformer.cfg"
     ordering="NONE"
     side="CLIENT"
 
+# Standalone zoom mods duplicate Pryzma's built-in smooth camera zoom and hook the same FOV / camera damping path.
+[[dependencies.${mod_id}]]
+    modId="justzoom"
+    type="incompatible"
+    reason="Pryzma already includes built-in smooth camera zoom (C).\nRemove Just Zoom; duplicate zoom causes unexpected behavior."
+    versionRange="[0,)"
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
+    modId="zoomify"
+    type="incompatible"
+    reason="Pryzma already includes built-in smooth camera zoom (C).\nRemove Zoomify; duplicate zoom causes unexpected behavior."
+    versionRange="[0,)"
+    ordering="NONE"
+    side="CLIENT"
+
 [[dependencies.${mod_id}]]
     modId="distanthorizons"
     type="optional"

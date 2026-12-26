@@ -93,7 +93,7 @@ public final class PrVideoSettingsScreen extends PrScreen {
                 b -> open(PrSettingsScreen.Page.ANIMATIONS)));
         addContentWidget(new PrButton(222, right, y, cw, Component.translatable("pr.options.other"),
                 b -> open(PrSettingsScreen.Page.OTHER)));
-        int doneW = computeDoneButtonWidth();
+        int doneW = Math.min(200, gridTotalWidth());
         addContentWidget(new PrButton(200, width / 2 - doneW / 2, bottomY(), doneW, CommonComponents.GUI_DONE, b -> onClose()));
         onOptionsChanged();
     }
@@ -109,19 +109,6 @@ public final class PrVideoSettingsScreen extends PrScreen {
 
     private boolean doneSharesFooterBand() {
         return bottomY() + 20 >= height - 12;
-    }
-
-    private int computeDoneButtonWidth() {
-        int maxW = Math.min(200, gridTotalWidth());
-        if (!doneSharesFooterBand()) {
-            return maxW;
-        }
-        int sideMax = Math.max(font.width(versionLabel()), font.width(minecraftLabel())) + 8;
-        int safeCenterW = width - sideMax * 2;
-        if (safeCenterW >= maxW) {
-            return maxW;
-        }
-        return safeCenterW >= 88 ? safeCenterW : Math.min(maxW, Math.max(88, width - 20));
     }
 
     @Override
@@ -169,30 +156,86 @@ public final class PrVideoSettingsScreen extends PrScreen {
         SDLMouse.SDL_WarpMouseInWindow(window.handle(), (float) (x * window.getGuiScale()), (float) (y * window.getGuiScale()));
     }
 
+    private boolean versionsFitAtBottom(int leftW, int rightW) {
+        if (doneSharesFooterBand()) {
+            int doneHalf = Math.min(200, gridTotalWidth()) / 2;
+            return (2 + leftW + 6 <= width / 2 - doneHalf)
+                    && (width - rightW - 2 >= width / 2 + doneHalf + 6);
+        }
+        return (2 + leftW + 8 <= width - rightW - 2);
+    }
+
+    @Override
+    protected int tooltipBottomClearance() {
+        String version = versionLabel();
+        String mc = minecraftLabel();
+        int leftW = font.width(version);
+        int rightW = font.width(mc);
+        boolean footerFits = versionsFitAtBottom(leftW, rightW);
+        int doneBottom = bottomY() + 20;
+        if (minecraft.options.isRestartRequiredToApplyVideoSettings()) {
+            int msgW = font.width(RESTART_REQUIRED);
+            int leftBound = footerFits ? (2 + leftW + 8) : 4;
+            int rightBound = footerFits ? (width - rightW - 10) : (width - 4);
+            boolean fitsBetween = (width / 2 - msgW / 2 > leftBound && width / 2 + msgW / 2 < rightBound);
+            if (!fitsBetween && height - 20 >= doneBottom + 2) {
+                return 23;
+            }
+            if (height - 10 >= doneBottom + 2) {
+                return 13;
+            }
+        }
+        return footerFits ? 13 : 6;
+    }
+
     @Override
     protected void extractFooter(GuiGraphicsExtractor g) {
         String version = versionLabel();
         String mc = minecraftLabel();
         int leftW = font.width(version);
         int rightW = font.width(mc);
-        boolean footerFits;
-        if (doneSharesFooterBand()) {
-            int doneHalf = computeDoneButtonWidth() / 2;
-            footerFits = (2 + leftW + 4 <= width / 2 - doneHalf)
-                    && (width - rightW - 2 >= width / 2 + doneHalf + 4);
-        } else {
-            footerFits = (2 + leftW + 8 <= width - rightW - 2);
+        boolean showVersions = versionsFitAtBottom(leftW, rightW);
+        int doneBottom = bottomY() + 20;
+
+        boolean drawRestart = false;
+        int restartX = width / 2;
+        int restartY = height - 10;
+        boolean restartCentered = true;
+
+        if (minecraft.options.isRestartRequiredToApplyVideoSettings()) {
+            int msgW = font.width(RESTART_REQUIRED);
+            int leftBound = showVersions ? (2 + leftW + 8) : 4;
+            int rightBound = showVersions ? (width - rightW - 10) : (width - 4);
+            boolean fitsBetween = (width / 2 - msgW / 2 > leftBound && width / 2 + msgW / 2 < rightBound);
+
+            if (height - 10 >= doneBottom + 2 && fitsBetween) {
+                drawRestart = true;
+                restartY = height - 10;
+            } else if (height - 20 >= doneBottom + 2) {
+                drawRestart = true;
+                restartY = height - 20;
+            } else if (height - 10 >= doneBottom + 2) {
+                drawRestart = true;
+                restartY = height - 10;
+                showVersions = false;
+            } else if (6 + msgW < width / 2 - font.width(title) / 2 - 6) {
+                drawRestart = true;
+                restartCentered = false;
+                restartX = 6;
+                restartY = 2;
+            }
         }
-        if (footerFits) {
+
+        if (showVersions && !isTooltipOverlappingY(height - 11, height)) {
             g.text(font, version, 2, height - 10, VERSION_COLOR);
             g.text(font, mc, width - rightW - 2, height - 10, VERSION_COLOR);
         }
-        if (minecraft.options.isRestartRequiredToApplyVideoSettings()) {
-            int msgW = font.width(RESTART_REQUIRED);
-            int leftBound = footerFits ? (2 + leftW + 8) : 4;
-            int rightBound = footerFits ? (width - rightW - 10) : (width - 4);
-            int msgY = (width / 2 - msgW / 2 > leftBound && width / 2 + msgW / 2 < rightBound) ? height - 10 : height - 20;
-            g.centeredText(font, RESTART_REQUIRED, width / 2, msgY, RESTART_REQUIRED_COLOR);
+        if (drawRestart && !isTooltipOverlappingY(restartY - 1, restartY + 9)) {
+            if (restartCentered) {
+                g.centeredText(font, RESTART_REQUIRED, restartX, restartY, RESTART_REQUIRED_COLOR);
+            } else {
+                g.text(font, RESTART_REQUIRED, restartX, restartY, RESTART_REQUIRED_COLOR);
+            }
         }
     }
 

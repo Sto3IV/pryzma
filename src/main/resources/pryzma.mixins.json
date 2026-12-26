@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "AbstractClientPlayerMixin",
+    "AbstractSliderButtonMixin",
     "BiomeAccessor",
     "BiomeColorsMixin",
     "BiomeMixin",
@@ -36,6 +37,7 @@
     "GameRendererFovMixin",
     "GlStateManagerMemoryMixin",
     "GuiOptionsMixin",
+    "HeaderAndFooterLayoutAccessor",
     "HumanoidArmorLayerMixin",
     "ItemEntityRendererMixin",
     "ItemModelResolverMixin",
@@ -62,6 +64,7 @@
     "ModelBlockRendererMixin",
     "ModelFeatureRendererMixin",
     "NativeImageMixin",
+    "OptionInstanceSliderMixin",
     "OptionsCloudsMixin",
     "OptionsScreenMixin",
     "OptionsSubScreenAccessor",
