@@ -16,7 +16,7 @@ import net.minecraft.client.resources.language.I18n;
 final class PrTooltips {
     private static int DELAY_MS = 700;
     private static final int MAX_LINES = 10;
-    private static final int PANEL = 0xF7080B10;
+    private static final int PANEL = 0xFF080B10;
     private static final int BORDER = 0x884A5B6E;
     private static final int TITLE_TEXT = 0xFFFFFFFF;
     private static final int TEXT = 0xFFDDDDDD;
@@ -27,6 +27,14 @@ final class PrTooltips {
     private int lastX;
     private int lastY;
     private long stillSince;
+
+    private boolean preparedActive;
+    private List<String> preparedLines = List.of();
+    private boolean preparedHasBreadcrumb;
+    private int preparedX1;
+    private int preparedY1;
+    private int preparedW;
+    private int preparedH;
 
     PrTooltips(Screen screen) {
         this.screen = screen;
@@ -40,24 +48,43 @@ final class PrTooltips {
     /** Renders tooltip with an optional category breadcrumb line (used in search results). */
     void render(GuiGraphicsExtractor g, int x, int y, List<AbstractWidget> widgets,
                 Function<AbstractWidget, String> keyOf, Function<AbstractWidget, String> breadcrumbOf) {
+        prepare(x, y, widgets, keyOf, breadcrumbOf, 6);
+        drawPrepared(g);
+    }
+
+    /** Computes tooltip geometry ahead of footer rendering so screen footers never collide with active tooltips. */
+    void prepare(int x, int y, List<AbstractWidget> widgets,
+                 Function<AbstractWidget, String> keyOf, Function<AbstractWidget, String> breadcrumbOf,
+                 int bottomClearance) {
         AbstractWidget hovered = widgetAt(widgets, x, y);
         String key = hovered == null ? null : keyOf.apply(hovered);
         String breadcrumb = (hovered == null || breadcrumbOf == null) ? null : breadcrumbOf.apply(hovered);
-        renderKey(g, x, y, key, breadcrumb);
+        prepareInternal(x, y, key, breadcrumb, 6, bottomClearance, hovered);
+    }
+
+    boolean isActive() {
+        return preparedActive;
+    }
+
+    boolean overlapsY(int top, int bottom) {
+        return preparedActive && preparedY1 < bottom && (preparedY1 + preparedH) > top;
     }
 
     /** Renders tooltip for a resolved key and optional breadcrumb (supports non-widget regions like lists). */
     void renderKey(GuiGraphicsExtractor g, int x, int y, String key, String breadcrumb) {
-        renderKeyInternal(g, x, y, key, breadcrumb, 6);
+        prepareInternal(x, y, key, breadcrumb, 6, 6, null);
+        drawPrepared(g);
     }
 
     /** Renders a bordered tooltip card over dense scrollable lists with custom header/footer clearance. */
     void renderOverList(GuiGraphicsExtractor g, int x, int y, String key, int verticalMargin) {
-        renderKeyInternal(g, x, y, key, null, verticalMargin);
+        prepareInternal(x, y, key, null, verticalMargin, verticalMargin, null);
+        drawPrepared(g);
     }
 
-    private void renderKeyInternal(GuiGraphicsExtractor g, int x, int y, String key, String breadcrumb,
-                                   int verticalMargin) {
+    private void prepareInternal(int x, int y, String key, String breadcrumb,
+                                 int topMargin, int bottomClearance, AbstractWidget hovered) {
+        preparedActive = false;
         if (DELAY_MS > 0 && (Math.abs(x - lastX) > 5 || Math.abs(y - lastY) > 5)) {
             lastX = x;
             lastY = y;
@@ -93,26 +120,65 @@ final class PrTooltips {
         int panelHeight = 8 + lines.size() * 11;
         int x1 = Math.max(8, Math.min(screen.width / 2 - panelWidth / 2, screen.width - panelWidth - 8));
 
-        // Position panel at top or bottom half opposite to the hovered cursor so it never covers the hovered control
-        int margin = Math.max(4, verticalMargin);
+        // Position panel opposite the hovered cursor, keeping clear of both the hovered control and footer hints
+        int topClear = Math.max(4, topMargin);
+        int bottomClear = Math.max(4, bottomClearance);
         int y1;
         if (y < screen.height / 2) {
-            y1 = screen.height - panelHeight - margin;
+            y1 = screen.height - panelHeight - bottomClear;
+            if (hovered != null) {
+                int minSafeY = hovered.getY() + hovered.getHeight() + 3;
+                if (y1 < minSafeY) {
+                    y1 = Math.max(minSafeY, screen.height - panelHeight - 4);
+                }
+            }
+            y1 = Math.max(4, Math.min(y1, screen.height - panelHeight - 2));
         } else {
-            y1 = margin;
+            y1 = topClear;
+            if (hovered != null && y1 + panelHeight > hovered.getY() - 3) {
+                y1 = Math.max(2, hovered.getY() - 3 - panelHeight);
+            }
+            y1 = Math.max(2, Math.min(y1, screen.height - panelHeight - 4));
         }
-        y1 = Math.max(4, Math.min(y1, screen.height - panelHeight - 4));
 
+        preparedActive = true;
+        preparedLines = lines;
+        preparedHasBreadcrumb = hasBreadcrumb;
+        preparedX1 = x1;
+        preparedY1 = y1;
+        preparedW = panelWidth;
+        preparedH = panelHeight;
+    }
+
+    void drawPrepared(GuiGraphicsExtractor g) {
+        if (!preparedActive) {
+            return;
+        }
+        net.minecraft.client.gui.Font font = screen.getMinecraft().font;
+        int x1 = preparedX1;
+        int y1 = preparedY1;
+        int panelWidth = preparedW;
+        int panelHeight = preparedH;
+        List<String> lines = preparedLines;
+        boolean hasBreadcrumb = preparedHasBreadcrumb;
         int titleLineIndex = hasBreadcrumb ? 1 : 0;
 
-        // The old 0xE0000000 slab bled white KeyBindsList labels right through the tooltip body,
+        // The old translucent slab bled white KeyBindsList and Done labels right through the tooltip body,
         // and split(" ") down in wrapLines was quietly eating our two-space bullet indents whenever a line wrapped.
         g.nextStratum();
         g.fill(x1, y1, x1 + panelWidth, y1 + panelHeight, PANEL);
         g.fill(x1, y1, x1 + panelWidth, y1 + 1, BORDER);
-        g.fill(x1, y1 + panelHeight - 1, x1 + panelWidth, y1 + panelHeight, BORDER);
-        g.fill(x1, y1, x1 + 1, y1 + panelHeight, BORDER);
-        g.fill(x1 + panelWidth - 1, y1, x1 + panelWidth, y1 + panelHeight, BORDER);
+        if (panelHeight > 1) {
+            g.fill(x1, y1 + panelHeight - 1, x1 + panelWidth, y1 + panelHeight, BORDER);
+        }
+        // Vertical strokes stop at [y1 + 1, y1 + panelHeight - 1); full-height 0x884A5B6E edges double-blended
+        // the four corner pixels bright enough that Celian caught them on sight.
+        if (panelHeight > 2) {
+            g.fill(x1, y1 + 1, x1 + 1, y1 + panelHeight - 1, BORDER);
+            if (panelWidth > 1) {
+                g.fill(x1 + panelWidth - 1, y1 + 1, x1 + panelWidth, y1 + panelHeight - 1, BORDER);
+            }
+        }
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
             if (!line.isEmpty()) {

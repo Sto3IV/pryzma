@@ -153,7 +153,7 @@ final class PrOptionCatalog {
         opt(list, "pr.options.FARLANDS_GENERATE", far, null, mc -> PrOptions.FARLANDS_GENERATE,
                 "farlands generate", "terrain gen", "surface", "地形生成");
         opt(list, "pr.options.FARLANDS_VEGETATION", far, null, mc -> PrOptions.FARLANDS_VEGETATION,
-                "farlands vegetation", "trees", "plants", "植生", "растительность");
+                "farlands vegetation", "trees", "structures", "forests", "vegetation", "plants", "植生", "растительность");
         opt(list, "pr.options.FARLANDS_TEXTURES", far, null, mc -> PrOptions.FARLANDS_TEXTURES,
                 "farlands textures", "block textures", "テクスチャ");
         opt(list, "pr.options.FARLANDS_FOG", far, null, mc -> PrOptions.FARLANDS_FOG,
@@ -161,7 +161,7 @@ final class PrOptionCatalog {
         opt(list, "pr.options.FARLANDS_SCALE_MOD_FOG", far, null, mc -> PrOptions.FARLANDS_SCALE_MOD_FOG,
                 "modded fog", "dimension fog", "nether fog", "end fog");
         opt(list, "pr.options.FARLANDS_PLANT_DISTANCE", far, null, mc -> PrOptions.FARLANDS_PLANT_DISTANCE,
-                "plant distance", "flora distance", "farlands plants", "farlands grass", "flowers", "foliage", "草", "花", "трава", "цветы", "флора");
+                "grass distance", "plant distance", "flora distance", "farlands plants", "farlands grass", "grass", "flowers", "foliage", "草", "花", "трава", "цветы", "флора");
 
         // --- Quality ---
         String qual = "pr.options.qualityTitle";

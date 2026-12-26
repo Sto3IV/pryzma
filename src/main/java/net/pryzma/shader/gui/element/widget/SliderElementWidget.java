@@ -18,6 +18,9 @@ public class SliderElementWidget extends StringElementWidget {
 	private static final int ACTIVE_SLIDER_WIDTH = 6;
 
 	private boolean mouseDown = false;
+	private double grabOffset = 0.0;
+	private int grabMouseX = Integer.MIN_VALUE;
+	private boolean grabOnHandle = false;
 
 	public SliderElementWidget(OptionMenuStringOptionElement element) {
 		super(element);
@@ -90,9 +93,17 @@ public class SliderElementWidget extends StringElementWidget {
 	}
 
 	private void whileDragging(int mouseX) {
-		float mousePositionAcrossWidget = Mth.clamp((float) (mouseX - (bounds.position().x() + 4)) / (bounds.width() - 8), 0, 1);
+		if (grabOnHandle) {
+			if (mouseX == grabMouseX) {
+				return;
+			}
+			grabOnHandle = false;
+		}
+		int sliderSpace = Math.max(1, (bounds.width() - 8) - ACTIVE_SLIDER_WIDTH);
+		float centerStart = bounds.position().x() + 4 + (ACTIVE_SLIDER_WIDTH * 0.5F);
+		float mousePositionAcrossWidget = Mth.clamp((float) ((mouseX - grabOffset - centerStart) / sliderSpace), 0.0F, 1.0F);
 
-		int newValueIndex = Math.min(valueCount - 1, (int) (mousePositionAcrossWidget * valueCount));
+		int newValueIndex = Mth.clamp(Math.round(mousePositionAcrossWidget * Math.max(1, valueCount - 1)), 0, valueCount - 1);
 
 		if (valueIndex != newValueIndex) {
 			this.valueIndex = newValueIndex;
@@ -103,6 +114,8 @@ public class SliderElementWidget extends StringElementWidget {
 
 	private void onReleased() {
 		mouseDown = false;
+		grabOffset = 0.0;
+		grabOnHandle = false;
 
 		this.queue();
 		this.navigation.refresh();
@@ -123,6 +136,17 @@ public class SliderElementWidget extends StringElementWidget {
 				return true;
 			}
 
+			int sliderSpace = Math.max(1, (bounds.width() - 8) - ACTIVE_SLIDER_WIDTH);
+			int sliderPos = (bounds.position().x() + 4) + (int) (((float) valueIndex / Math.max(1, valueCount - 1)) * sliderSpace);
+			double mx = event.x();
+			if (mx >= sliderPos && mx <= sliderPos + ACTIVE_SLIDER_WIDTH) {
+				grabOffset = mx - (sliderPos + ACTIVE_SLIDER_WIDTH * 0.5);
+				grabMouseX = (int) mx;
+				grabOnHandle = true;
+			} else {
+				grabOffset = 0.0;
+				grabOnHandle = false;
+			}
 			mouseDown = true;
 			GuiUtil.playButtonClickSound();
 

@@ -104,7 +104,7 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 | `sky` | Multi-layer `optifine/sky` & `mcpatcher/sky` dome composer and blend scheduling |
 | `color`, `lightmap`, `light` | Custom biome colormaps, `lightmap` time/dimension sampling & real-time handheld dynamic lights |
 | `perf`, `render`, `detail` | GPU-cached F3 text renderer, decorator distance culling, fast paintings & worker pacing |
-| `gui`, `command`, `core`, `world` | Unified Video Settings UI, configuration management, client commands & world integration |
+| `gui`, `compat`, `core`, `world` | Unified Video Settings UI, configuration management, modpack integration & world hooks |
 
 ---
 
@@ -196,7 +196,7 @@ Hold **`C`** to drop FOV smoothly 4x with camera damping — zero hotbar slot co
 ![Vanilla vs Pryzma Smooth Zoom](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_cmp_zoom.png)
 
 ### 10. GPU Performance Tuning & Cached F3 HUD
-Caches static F3 overlay geometry on the GPU instead of rebuilding thousands of text vertices per frame, batches hanging paintings into minimal draw calls, and scales small ground flora across both near chunks (`Hidden` / `48–256m` / `All`) and Farlands LODs (`Hidden` / `64–512m` / `All`, defaulting to `All`).
+Caches static F3 overlay geometry on the GPU instead of rebuilding thousands of text vertices per frame, batches hanging paintings into minimal draw calls, and scales small ground flora across both near chunks (`Hidden` / `48–256m` / `All`, defaulting to `256m`) and Farlands LODs (`Hidden` / `64–512m` / `All`, defaulting to `Hidden`).
 
 ![Hardware F3 Telemetry Cache on Minecraft 26.3](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_f3_panel.png)
 

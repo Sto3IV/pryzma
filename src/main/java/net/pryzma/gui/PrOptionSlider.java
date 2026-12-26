@@ -9,15 +9,20 @@ import net.minecraft.client.input.KeyEvent;
  * and nothing is applied; the value lands once, on release, as the 1.x sliders did for options
  * that rebuild chunks or textures. Keyboard steps and mouse wheel apply at once.
  */
-final class PrOptionSlider extends AbstractSliderButton implements PrOptionControl {
+final class PrOptionSlider extends AbstractSliderButton implements PrOptionControl, PrSnappingSlider {
     private final PrOption.Slider option;
     private final Runnable changed;
-    private boolean dragging;
+    private boolean pendingCommit;
 
     PrOptionSlider(int x, int y, int width, PrOption.Slider option, Runnable changed) {
         super(x, y, width, 20, option.label(), option.position());
         this.option = option;
         this.changed = changed;
+    }
+
+    @Override
+    public double prSnapSliderValue(double rawClamped) {
+        return option.snapPosition(rawClamped);
     }
 
     @Override
@@ -27,22 +32,20 @@ final class PrOptionSlider extends AbstractSliderButton implements PrOptionContr
 
     @Override
     protected void applyValue() {
-        if (!(dragging && option.applyOnRelease)) {
+        if (this.dragging && option.applyOnRelease) {
+            pendingCommit = true;
+        } else {
+            pendingCommit = false;
             commit();
         }
     }
 
     @Override
-    public void onClick(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-        dragging = true;
-        super.onClick(event, doubleClick);
-    }
-
-    @Override
     public void onRelease(net.minecraft.client.input.MouseButtonEvent event) {
+        boolean shouldCommit = pendingCommit;
+        pendingCommit = false;
         super.onRelease(event);
-        if (dragging) {
-            dragging = false;
+        if (shouldCommit) {
             commit();
         }
     }
@@ -73,9 +76,10 @@ final class PrOptionSlider extends AbstractSliderButton implements PrOptionContr
     }
 
     private void step(int direction) {
-        if (dragging) {
-            dragging = false;
+        if (this.dragging) {
+            this.dragging = false;
         }
+        pendingCommit = false;
         if (option.steps > 0) {
             int currentStep = (int) Math.round(value * option.steps);
             int nextStep = Math.max(0, Math.min(option.steps, currentStep + direction));
@@ -122,7 +126,7 @@ final class PrOptionSlider extends AbstractSliderButton implements PrOptionContr
 
     @Override
     public void refresh() {
-        if (!dragging) {
+        if (!this.dragging) {
             value = option.position();
             updateMessage();
         }

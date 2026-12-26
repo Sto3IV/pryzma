@@ -76,6 +76,13 @@ public final class WorkerPool {
 
             sleep(100L);
          } else {
+            // Someone with a flagship GPU will inevitably slam both CPU sliders to the right and wonder why
+            // frame pacing stutters. Yield extra LOD workers during near-chunk meshing bursts so render/server stay fed.
+            if (self.index > 0 && !this.queue.isEmpty()
+                    && net.pryzma.perf.PrChunkWorkers.activeWorkers() + this.busy.get() >= net.pryzma.farlands.FarlandsSettings.sharedCpuBudget()) {
+               sleep(25L);
+               continue;
+            }
             WorkerPool.Task task;
             try {
                task = this.queue.poll(250L, TimeUnit.MILLISECONDS);

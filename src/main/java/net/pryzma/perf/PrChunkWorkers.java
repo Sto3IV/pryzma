@@ -19,6 +19,7 @@ public final class PrChunkWorkers {
     /** Workers for Chunk Updates 1..5, laid out for a 24-thread CPU. */
     private static final int[] TARGETS = {2, 6, 10, 16, 22};
     private static final int WORKER_PRIORITY = Thread.NORM_PRIORITY - 1;
+    private static final AtomicInteger ACTIVE_WORKERS = new AtomicInteger();
     private static volatile ThreadPoolExecutor pool;
 
     private PrChunkWorkers() {
@@ -33,14 +34,30 @@ public final class PrChunkWorkers {
     // Celian: If a player on an 8-thread laptop selects 10 or 22 threads in Chunk Updates, what prevents a total lockup?
     // Ranni: maxWorkers clamps the pool to (cores - 2) = 6 threads. Render and server threads are untouchable.
     public static int threadsFor(int option) {
-        int cores = Runtime.getRuntime().availableProcessors();
-        int maxWorkers = Math.max(1, cores > 4 ? cores - 2 : Math.max(1, cores / 2));
+        return threadsFor(option, Runtime.getRuntime().availableProcessors());
+    }
+
+    static int threadsFor(int option, int cores) {
+        int safeCores = Math.max(1, cores);
+        int maxWorkers = Math.clamp(safeCores > 4 ? safeCores - 2 : Math.max(1, safeCores / 2), 1, TARGETS[TARGETS.length - 1]);
         int clamped = Math.clamp(option, 1, TARGETS.length);
-        int target = TARGETS[clamped - 1];
-        if (clamped == 1 && cores <= 4) {
-            target = 1;
+        if (safeCores >= 24) {
+            return Math.min(TARGETS[clamped - 1], maxWorkers);
         }
-        return Math.min(target, maxWorkers);
+        if (clamped == 1) {
+            return safeCores <= 4 ? 1 : Math.min(2, maxWorkers);
+        }
+        if (clamped == TARGETS.length) {
+            return maxWorkers;
+        }
+        int scaled = Math.round(maxWorkers * (TARGETS[clamped - 1] / (float) TARGETS[TARGETS.length - 1]));
+        int prev = threadsFor(clamped - 1, safeCores);
+        return Math.clamp(Math.max(prev, scaled), 1, maxWorkers);
+    }
+
+    /** Lock-free count of chunk worker threads actively compiling section geometry right now. */
+    public static int activeWorkers() {
+        return Math.max(0, ACTIVE_WORKERS.get());
     }
 
     /** Returns formatted preset label with thread count for GUI option display (e.g. "Balanced (10)"). */
@@ -76,7 +93,22 @@ public final class PrChunkWorkers {
         if (pool == null) {
             int threads = threadsFor(PryzmaConfig.prChunkUpdates);
             ThreadPoolExecutor created = new ThreadPoolExecutor(threads, threads, 60L, TimeUnit.SECONDS,
-                    new LinkedBlockingQueue<>(), new Workers());
+                    new LinkedBlockingQueue<>(), new Workers()) {
+                @Override
+                protected void beforeExecute(Thread t, Runnable r) {
+                    ACTIVE_WORKERS.incrementAndGet();
+                    super.beforeExecute(t, r);
+                }
+
+                @Override
+                protected void afterExecute(Runnable r, Throwable t) {
+                    try {
+                        super.afterExecute(r, t);
+                    } finally {
+                        ACTIVE_WORKERS.decrementAndGet();
+                    }
+                }
+            };
             created.allowCoreThreadTimeOut(true);
             pool = created;
             Pryzma.LOGGER.info("Chunk workers: {} threads at priority {} ({} cores)",

@@ -145,4 +145,98 @@ class PrPerfTest {
         net.pryzma.farlands.DistantHorizonsBridge.applyThreadBudget();
         net.pryzma.farlands.DistantHorizonsBridge.clearThreadBudget();
     }
+
+    @Test
+    void cpuThreadGuardrailsScaleCleanlyAcrossAllHardwareTiers() {
+        int[] coreTiers = {1, 2, 4, 6, 8, 12, 16, 20, 24, 32, 64};
+        for (int cores : coreTiers) {
+            int prev = 0;
+            for (int opt = 1; opt <= 5; opt++) {
+                int t = PrChunkWorkers.threadsFor(opt, cores);
+                assertTrue(t >= 1, "chunk threads >= 1 on " + cores + " cores");
+                if (cores > 4) {
+                    assertTrue(t <= Math.min(22, cores - 2), "chunk headroom violated on " + cores + " cores: " + t);
+                } else {
+                    assertTrue(t <= Math.max(1, cores / 2), "low-core headroom violated on " + cores + " cores: " + t);
+                }
+                assertTrue(t >= prev, "non-monotonic on " + cores + " cores: " + prev + " -> " + t);
+                prev = t;
+            }
+            if (cores >= 8) {
+                // Balanced (3) must never collapse into Maximum (5) on 8+ thread CPUs.
+                assertTrue(PrChunkWorkers.threadsFor(3, cores) < PrChunkWorkers.threadsFor(5, cores),
+                        "Balanced must stay below Maximum on " + cores + " threads");
+            }
+            int flMax = net.pryzma.farlands.FarlandsSettings.maxThreadsForCores(cores);
+            assertTrue(flMax >= 1 && flMax <= 12, "Farlands maxThreads out of bounds on " + cores + ": " + flMax);
+            if (cores > 4) {
+                assertTrue(flMax <= cores / 2, "Farlands maxThreads exceeded physical core half on " + cores);
+            } else {
+                assertEquals(1, flMax, "Farlands maxThreads must cap at 1 on <=4 threads");
+            }
+        }
+        assertEquals(2, PrChunkWorkers.threadsFor(1, 24));
+        assertEquals(6, PrChunkWorkers.threadsFor(2, 24));
+        assertEquals(10, PrChunkWorkers.threadsFor(3, 24));
+        assertEquals(16, PrChunkWorkers.threadsFor(4, 24));
+        assertEquals(22, PrChunkWorkers.threadsFor(5, 24));
+    }
+
+    @Test
+    void defaultOptionsSpiRegistersEarlyInitHandlerForOptionsPr() {
+        java.util.concurrent.atomic.AtomicReference<java.io.File> registeredFile = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<net.blay09.mods.defaultoptions.api.DefaultOptionsLoadStage> registeredStage =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<Runnable> registeredSave = new java.util.concurrent.atomic.AtomicReference<>();
+
+        net.blay09.mods.defaultoptions.api.SimpleDefaultOptionsHandler handlerStub =
+                (net.blay09.mods.defaultoptions.api.SimpleDefaultOptionsHandler) java.lang.reflect.Proxy.newProxyInstance(
+                        PrPerfTest.class.getClassLoader(),
+                        new Class<?>[]{net.blay09.mods.defaultoptions.api.SimpleDefaultOptionsHandler.class},
+                        (proxy, method, args) -> {
+                            if ("withLoadStage".equals(method.getName())) {
+                                registeredStage.set((net.blay09.mods.defaultoptions.api.DefaultOptionsLoadStage) args[0]);
+                                return proxy;
+                            }
+                            if ("withSaveHandler".equals(method.getName())) {
+                                registeredSave.set((Runnable) args[0]);
+                                return proxy;
+                            }
+                            if (method.getReturnType().isInstance(proxy)) {
+                                return proxy;
+                            }
+                            return null;
+                        });
+
+        var previous = net.blay09.mods.defaultoptions.api.DefaultOptionsAPI.__internalMethods;
+        try {
+            net.blay09.mods.defaultoptions.api.DefaultOptionsAPI.__internalMethods =
+                    (net.blay09.mods.defaultoptions.api.InternalMethods) java.lang.reflect.Proxy.newProxyInstance(
+                            PrPerfTest.class.getClassLoader(),
+                            new Class<?>[]{net.blay09.mods.defaultoptions.api.InternalMethods.class},
+                            (proxy, method, args) -> {
+                                if ("registerOptionsFile".equals(method.getName())) {
+                                    registeredFile.set((java.io.File) args[0]);
+                                    return handlerStub;
+                                }
+                                return null;
+                            });
+
+            boolean found = false;
+            for (var plugin : java.util.ServiceLoader.load(net.blay09.mods.defaultoptions.api.DefaultOptionsPlugin.class)) {
+                if (plugin instanceof net.pryzma.compat.PrDefaultOptionsPlugin) {
+                    plugin.initialize();
+                    found = true;
+                }
+            }
+            assertTrue(found, "ServiceLoader must discover PrDefaultOptionsPlugin");
+            assertNotNull(registeredFile.get());
+            assertEquals("optionspr.txt", registeredFile.get().getName());
+            assertEquals(net.blay09.mods.defaultoptions.api.DefaultOptionsLoadStage.EARLY_INIT, registeredStage.get());
+            assertNotNull(registeredSave.get());
+            registeredSave.get().run(); // Safe no-op when gameDir is uninitialized
+        } finally {
+            net.blay09.mods.defaultoptions.api.DefaultOptionsAPI.__internalMethods = previous;
+        }
+    }
 }

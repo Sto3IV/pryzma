@@ -80,7 +80,7 @@ public final class PryzmaConfig {
     public static boolean prFastMath = false;
     public static boolean prFastRender = false;
     /** Phase B4 decorator LOD: radius in blocks beyond which decorators are not drawn; -1 = hidden everywhere, 0 = drawn everywhere. */
-    public static int prDetailDistance = 0;
+    public static int prDetailDistance = 256;
     public static final int[] DETAIL_DISTANCE_VALUES = {-1, 48, 64, 96, 128, 160, 192, 256, 0};
     /** Farlands LOD: radius in chunks of the native distant terrain drawn beyond the render distance; 0 = off. */
     public static int prFarlandsDistance = 0;
@@ -100,7 +100,7 @@ public final class PryzmaConfig {
     /** Farlands Scale Modded Fog: scale dimension/mod fog to Farlands radius. */
     public static boolean prFarlandsScaleModFog = false;
     /** Farlands small-plant LOD radius in blocks: -1 = hidden everywhere, 64..512 = distance cutoff, 0 = drawn across all level-0 LODs. */
-    public static int prFarlandsPlantDistance = 0;
+    public static int prFarlandsPlantDistance = -1;
     public static final int[] FARLANDS_PLANT_DISTANCE_VALUES = {-1, 64, 96, 128, 192, 256, 384, 512, 0};
     public static boolean prDynamicFov = true;
     public static int prDroppedItems = DROPPED_ITEMS_DEFAULT;
@@ -158,6 +158,7 @@ public final class PryzmaConfig {
     }
 
     private static Path gameDir;
+    private static boolean loadedPrimaryFile;
 
     private PryzmaConfig() {
     }
@@ -250,11 +251,27 @@ public final class PryzmaConfig {
         loadFile(dir);
     }
 
+    /**
+     * Re-reads {@code optionspr.txt} if it did not exist yet during early FML {@code @Mod} construction
+     * but was materialized right afterward during {@code GameConfig.<init>} (e.g. Default Options {@code EARLY_INIT}).
+     */
+    // NeoForge constructs @Mod classes ~300 ms BEFORE Main builds GameConfig, so Default Options' EARLY_INIT
+    // lands on disk right after our constructor ran. Catching it at the head of Options.load() saves first-boot modpacks.
+    public static void reloadIfRestored() {
+        if (!loadedPrimaryFile && gameDir != null && Files.isRegularFile(gameDir.resolve(FILE_NAME))) {
+            resetToDefaults();
+            loadFile(gameDir);
+        }
+    }
+
     private static void loadFile(Path dir) {
         gameDir = dir;
         Path file = dir.resolve(FILE_NAME);
         String legacyPrefix = null;
-        if (!Files.isRegularFile(file)) {
+        if (Files.isRegularFile(file)) {
+            loadedPrimaryFile = true;
+        } else {
+            loadedPrimaryFile = false;
             if (Files.isRegularFile(dir.resolve("optionspryzma.txt"))) {
                 file = dir.resolve("optionspryzma.txt");
                 legacyPrefix = "pryzma";
@@ -364,7 +381,7 @@ public final class PryzmaConfig {
         prShowGlErrors = bool(v, "prShowGlErrors", prShowGlErrors);
         prFastMath = bool(v, "prFastMath", prFastMath);
         prFastRender = bool(v, "prFastRender", prFastRender);
-        prDetailDistance = oneOf(v, "prDetailDistance", prDetailDistance, DETAIL_DISTANCE_VALUES, 0);
+        prDetailDistance = oneOf(v, "prDetailDistance", prDetailDistance, DETAIL_DISTANCE_VALUES, 256);
         prFarlandsDistance = oneOf(v, "prFarlandsDistance", prFarlandsDistance, FARLANDS_DISTANCE_VALUES);
         prFarlandsQuality = clampInt(v, "prFarlandsQuality", prFarlandsQuality, 0, 3);
         prFarlandsThreads = clampInt(v, "prFarlandsThreads", prFarlandsThreads, 0, net.pryzma.farlands.FarlandsSettings.maxThreads());
@@ -382,7 +399,7 @@ public final class PryzmaConfig {
             }
         }
         prFarlandsScaleModFog = bool(v, "prFarlandsScaleModFog", prFarlandsScaleModFog);
-        prFarlandsPlantDistance = oneOf(v, "prFarlandsPlantDistance", prFarlandsPlantDistance, FARLANDS_PLANT_DISTANCE_VALUES, 0);
+        prFarlandsPlantDistance = oneOf(v, "prFarlandsPlantDistance", prFarlandsPlantDistance, FARLANDS_PLANT_DISTANCE_VALUES, -1);
         syncFarlandsSettings();
         if (v.containsKey("prChatBackground")) {
             prChatBackground = parseInt(v.get("prChatBackground"), prChatBackground);
@@ -537,7 +554,7 @@ public final class PryzmaConfig {
         prRenderRegions = true;
         prFastMath = false;
         prFastRender = false;
-        prDetailDistance = 0;
+        prDetailDistance = 256;
         prFarlandsDistance = 0;
         prFarlandsQuality = 2;
         prFarlandsThreads = 0;
@@ -546,7 +563,7 @@ public final class PryzmaConfig {
         prFarlandsTextures = true;
         prFarlandsFog = 2;
         prFarlandsScaleModFog = false;
-        prFarlandsPlantDistance = 0;
+        prFarlandsPlantDistance = -1;
         syncFarlandsSettings();
         prDynamicFov = true;
         prDroppedItems = DROPPED_ITEMS_DEFAULT;
