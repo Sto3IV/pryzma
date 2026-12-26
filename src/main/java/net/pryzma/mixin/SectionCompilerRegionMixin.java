@@ -61,7 +61,7 @@ abstract class SectionCompilerRegionMixin {
     private void prDeferDetailBlock(ModelBlockRenderer renderer, BlockQuadOutput output,
             float x, float y, float z, BlockAndTintGetter region, BlockPos pos,
             BlockState state, BlockStateModel model, long seed, Operation<Void> original) {
-        if (PryzmaConfig.prDetailDistance > 0 && PrDetailClassifier.isDetail(state, region, pos)) {
+        if (PryzmaConfig.prDetailDistance != 0 && PrDetailClassifier.isDetail(state, region, pos)) {
             PrDeferredDetailQueue.get().add(output, x, y, z, pos, state, model, seed);
             return;
         }

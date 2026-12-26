@@ -442,7 +442,7 @@ public final class PrFontScreen extends FontOptionsScreen {
         }
     }
 
-    /** Programmatic helper for dev self-test automation. */
+    /** Selects and immediately applies the first discovered font family matching {@code familyPrefix}. */
     public boolean selectAndApplyByName(String familyPrefix) {
         if (isSystemSelectionLocked()) {
             return false;
@@ -460,8 +460,8 @@ public final class PrFontScreen extends FontOptionsScreen {
         return false;
     }
 
-    /** Programmatic helper for dev self-test automation. */
-    public void selectBackdropFromTest(String key) {
+    /** Switches the preview panel backdrop mode by key ({@code dark}, {@code vanilla}, or {@code pack}). */
+    public void selectPreviewBackdrop(String key) {
         for (PreviewBackdrop bd : PreviewBackdrop.values()) {
             if (bd.key.equalsIgnoreCase(key)) {
                 previewBackdrop = bd;
@@ -473,13 +473,13 @@ public final class PrFontScreen extends FontOptionsScreen {
         }
     }
 
-    /** Programmatic helper for dev self-test automation. */
-    public void resetFontFromTest() {
+    /** Resets system font, resource-pack font priority, and Force Unicode back to defaults. */
+    public void resetFontSelection() {
         resetToDefault();
     }
 
-    /** Programmatic helper for dev self-test automation. */
-    public void setResourcePackFontFromTest(boolean enabled) {
+    /** Toggles resource-pack font priority and triggers an immediate font manager reload. */
+    public void setResourcePackFont(boolean enabled) {
         if (PryzmaConfig.prCustomFonts != enabled) {
             PryzmaConfig.prCustomFonts = enabled;
             PrFontUtils.reloadFonts();

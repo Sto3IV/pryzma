@@ -49,6 +49,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.packs.resources.ResourceManager.Empty;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
@@ -1173,13 +1174,43 @@ public final class Vegetation {
                }
             }
 
+            // Canopy leaves and solid overhangs never attenuated column skylight before, leaving trunks,
+            // leaf_litter, and wildflowers under dark oak crowns at full sky=15 like radioactive _e cutouts.
             builder.begin();
+            int leafShade = 0;
+            int overhangShade = 0;
+            boolean roofCandidate = false;
+            int canopyAir = 0;
 
             for (int y = high; y >= low; y--) {
                int id = BlockShapes.stored(window[y - low]);
                if (id != -1) {
                   BlockState state = Block.stateById(id);
-                  builder.add(Span.pack(y + 1, y, id, biome, skyAt(tile, cx, cz, y), state.getLightEmission()));
+                  if (!state.canOcclude() && roofCandidate) {
+                     overhangShade = 7;
+                  }
+
+                  int baseSky = skyAt(tile, cx, cz, y);
+                  int shade = Math.max(leafShade, overhangShade);
+                  int sky = shade == 0 ? baseSky : Math.min(baseSky, Math.max(8, baseSky - shade));
+                  builder.add(Span.pack(y + 1, y, id, biome, sky, state.getLightEmission()));
+                  canopyAir = 0;
+                  if (state.is(BlockTags.LEAVES)) {
+                     leafShade = Math.min(7, leafShade + 2);
+                  } else if (state.canOcclude()) {
+                     roofCandidate = true;
+                     if (!state.is(BlockTags.LOGS)) {
+                        leafShade = 0;
+                        overhangShade = 0;
+                     }
+                  }
+               } else {
+                  if (roofCandidate) {
+                     overhangShade = 7;
+                  }
+                  if (leafShade > 0 && ++canopyAir > 2) {
+                     leafShade = Math.max(2, leafShade - 1);
+                  }
                }
             }
 

@@ -12,7 +12,7 @@ public final class PrF3RenderCache {
     /** Refresh interval: the text refreshes ten times a second. */
     public static final long TTL_NANOS = 100_000_000L;
 
-    /** Off: vanilla draws the text every frame. The self-test compares the two. */
+    /** Off: vanilla redraws the overlay text every frame without replay caching. */
     public static boolean enabled = true;
 
     private static final Matrix4f POSE = new Matrix4f();
@@ -72,7 +72,7 @@ public final class PrF3RenderCache {
         valid = false;
     }
 
-    /** Completed builds since start; the self-test reads the refresh rate from it. */
+    /** Completed full-overlay builds since startup, used to track effective refresh cadence. */
     public static int builds() {
         return builds;
     }

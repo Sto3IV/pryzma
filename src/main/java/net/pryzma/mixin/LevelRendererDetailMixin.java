@@ -34,6 +34,7 @@ abstract class LevelRendererDetailMixin {
     @Unique private double pryzma$camX;
     @Unique private double pryzma$camY;
     @Unique private double pryzma$camZ;
+    @Unique private boolean pryzma$hideAllDetails;
     @Unique private boolean pryzma$sectionFar;
     @Unique private int pryzma$truncatedIndexCount = -1;
 
@@ -42,11 +43,19 @@ abstract class LevelRendererDetailMixin {
             CallbackInfoReturnable<Integer> cir) {
         this.pryzma$truncatedIndexCount = -1;
         int dist = PryzmaConfig.prDetailDistance;
-        if (dist <= 0) {
+        if (dist == 0) {
             this.pryzma$detailDistSq = 0.0;
+            this.pryzma$hideAllDetails = false;
             this.pryzma$sectionFar = false;
             return;
         }
+        if (dist < 0) {
+            this.pryzma$detailDistSq = 0.0;
+            this.pryzma$hideAllDetails = true;
+            this.pryzma$sectionFar = true;
+            return;
+        }
+        this.pryzma$hideAllDetails = false;
         this.pryzma$detailDistSq = (double) dist * dist;
         Vec3 cam = Minecraft.getInstance().gameRenderer.mainCamera().position();
         this.pryzma$camX = cam.x;
@@ -57,7 +66,9 @@ abstract class LevelRendererDetailMixin {
     @WrapOperation(method = "extractSectionDrawGroups", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;getSectionMesh()Lnet/minecraft/client/renderer/chunk/SectionMesh;"))
     private SectionMesh prComputeSectionFar(SectionRenderDispatcher.RenderSection section, Operation<SectionMesh> original) {
-        if (this.pryzma$detailDistSq > 0.0) {
+        if (this.pryzma$hideAllDetails) {
+            this.pryzma$sectionFar = true;
+        } else if (this.pryzma$detailDistSq > 0.0) {
             BlockPos origin = section.getRenderOrigin();
             double dx = (origin.getX() + 8.0) - this.pryzma$camX;
             double dy = (origin.getY() + 8.0) - this.pryzma$camY;

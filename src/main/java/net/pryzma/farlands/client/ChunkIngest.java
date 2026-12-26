@@ -113,6 +113,10 @@ public final class ChunkIngest {
             int lastId = -1;
             int lastY = Integer.MIN_VALUE;
             int covered = 0;
+            int leafShade = 0;
+            int overhangShade = 0;
+            boolean roofCandidate = false;
+            int canopyAir = 0;
             int spanSky = sky;
             boolean skipping = false;
             boolean draining = false;
@@ -129,8 +133,17 @@ public final class ChunkIngest {
                PalettedContainer<BlockState> container = states[y - bottomY >> 4];
                if (container == null) {
                   int sectionBottom = (y - bottomY >> 4 << 4) + bottomY;
+                  int airSteps = y - sectionBottom + 1;
+                  if (roofCandidate) {
+                     overhangShade = 7;
+                  }
+                  if (leafShade > 0 && canopyAir + airSteps > 2) {
+                     int drop = canopyAir + airSteps - Math.max(2, canopyAir);
+                     leafShade = Math.max(2, leafShade - drop);
+                  }
+                  canopyAir += airSteps;
                   if (started != Integer.MIN_VALUE) {
-                     gap += y - sectionBottom + 1;
+                     gap += airSteps;
                      solid = 0;
                   }
 
@@ -139,6 +152,12 @@ public final class ChunkIngest {
                   BlockState state = (BlockState)container.get(x, y & 15, z);
                   int id = BlockShapes.stored(state);
                   if (id == -1) {
+                     if (roofCandidate) {
+                        overhangShade = 7;
+                     }
+                     if (leafShade > 0 && ++canopyAir > 2) {
+                        leafShade = Math.max(2, leafShade - 1);
+                     }
                      if (started != Integer.MIN_VALUE) {
                         gap++;
                         solid = 0;
@@ -215,15 +234,30 @@ public final class ChunkIngest {
                         biome = biomeIds[(y - bottomY >> 4) * 64 + (((y & 15) >> 2) * 4 + (z >> 2)) * 4 + (x >> 2)];
                      }
 
-                     if (id != lastId || y + 1 != lastY) {
-                        spanSky = Math.max(4, sky - covered);
+                     BlockState stored = Block.stateById(id);
+                     if (!stored.canOcclude() && roofCandidate) {
+                        overhangShade = 7;
                      }
+
+                     int baseSky = sky == 0 ? 0 : Math.max(4, sky - covered);
+                     int shade = Math.max(leafShade, overhangShade);
+                     spanSky = sky == 0 || shade == 0 ? baseSky : Math.min(baseSky, Math.max(8, baseSky - shade));
 
                      if (!state.getFluidState().isEmpty() || state.is(BlockTags.ICE)) {
                         covered++;
                      }
 
-                     BlockState stored = Block.stateById(id);
+                     canopyAir = 0;
+                     if (stored.is(BlockTags.LEAVES)) {
+                        leafShade = Math.min(7, leafShade + 2);
+                     } else if (stored.canOcclude()) {
+                        roofCandidate = true;
+                        if (!stored.is(BlockTags.LOGS)) {
+                           leafShade = 0;
+                           overhangShade = 0;
+                        }
+                     }
+
                      if (id != lastId || y + 1 != lastY) {
                         total++;
                      }

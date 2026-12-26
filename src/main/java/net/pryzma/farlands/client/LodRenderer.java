@@ -189,6 +189,7 @@ public final class LodRenderer {
    private long lastHash;
    private int stableFrames;
    private Vec3 lastCamera = Vec3.ZERO;
+   private boolean appliedHidePlants;
    private static final int COVERED = 2;
    private static final int PARTIAL = 1;
    private static final int EMPTY = 0;
@@ -352,10 +353,12 @@ public final class LodRenderer {
 
          int bgMode = net.pryzma.PryzmaConfig.prBetterGrass;
          boolean bsMode = net.pryzma.PryzmaConfig.prBetterSnow;
-         if (bgMode != this.appliedBetterGrass || bsMode != this.appliedBetterSnow) {
+         boolean hidePlants = FarlandsSettings.plantDistance < 0;
+         if (bgMode != this.appliedBetterGrass || bsMode != this.appliedBetterSnow || hidePlants != this.appliedHidePlants) {
             this.clearMeshes();
             this.appliedBetterGrass = bgMode;
             this.appliedBetterSnow = bsMode;
+            this.appliedHidePlants = hidePlants;
          }
 
          // In MC 26.4 vanilla ChunkSectionLayer.TRANSLUCENT uses vertex-pulling TerrainVertexBuffer
@@ -1344,10 +1347,12 @@ public final class LodRenderer {
       MappedView view2 = this.infoRing.currentBuffer().map(false, true);
 
       try {
+         int plantCutoff = FarlandsSettings.plantDistance < 0 ? 0 : (FarlandsSettings.plantDistance == 0 ? 32767 : FarlandsSettings.plantDistance);
+         int packedEnvAndPlants = (SkyFog.environmentSetByOthers() ? 1 : 0) | (plantCutoff << 1);
          Std140Builder.intoBuffer(view2.data())
             .putMat4f(view)
             .putVec4(mips - 1, FarlandsSettings.textures ? 1.0F : 0.0F, vanillaChunks, this.coverage == null ? 0.0F : this.coverage.minSection())
-            .putIVec4(this.cameraBlockX, this.cameraBlockY, this.cameraBlockZ, SkyFog.environmentSetByOthers() ? 1 : 0)
+            .putIVec4(this.cameraBlockX, this.cameraBlockY, this.cameraBlockZ, packedEnvAndPlants)
             .putVec4(
                (float)(camera.x - this.cameraBlockX), (float)(camera.y - this.cameraBlockY), (float)(camera.z - this.cameraBlockZ), SkyFog.legacy ? 1.0F : 0.0F
             );

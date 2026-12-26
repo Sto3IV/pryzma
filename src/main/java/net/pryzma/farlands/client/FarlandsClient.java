@@ -527,7 +527,7 @@ public final class FarlandsClient {
          hash = mix(hash, String.valueOf(biomes.getKey(biome)).hashCode());
       }
 
-      return "g10:" + Long.toHexString(hash);
+      return "g11:" + Long.toHexString(hash);
    }
 
    private static long mix(long hash, int value) {

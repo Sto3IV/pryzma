@@ -110,13 +110,16 @@ void main() {
         light = (light & 15u) | ((quad.x >> 28) << 4);
     }
     uint rawSky = (light >> 4) & 15u;
-    uint skyLight = face == 1u ? max(rawSky, 15u) : max(rawSky, 4u);
+    // Someone wrote max(rawSky, 15u) on face == 1u here and turned every shaded forest floor and seabed top quad fullbright.
+    uint skyLight = max(rawSky, 4u);
     ivec2 lightUv = ivec2(int(light & 15u) * 16, int(skyLight) * 16);
     vec4 lit = sample_lightmap(Sampler2, lightUv);
     uint flags = quad.w >> 26;
     float ao = 1.0;
     if (face < 2u) {
         ao = float(5u - ((quad.z >> (16u + corner * 2u)) & 3u)) * 0.2;
+    } else if (face >= 6u) {
+        ao = upper ? 0.96 : 0.78;
     }
     litAo = vec4(lit.rgb, ao);
     localPos = local;

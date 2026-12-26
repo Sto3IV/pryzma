@@ -160,6 +160,8 @@ final class PrOptionCatalog {
                 "farlands fog", "horizon fog", "遠景の霧");
         opt(list, "pr.options.FARLANDS_SCALE_MOD_FOG", far, null, mc -> PrOptions.FARLANDS_SCALE_MOD_FOG,
                 "modded fog", "dimension fog", "nether fog", "end fog");
+        opt(list, "pr.options.FARLANDS_PLANT_DISTANCE", far, null, mc -> PrOptions.FARLANDS_PLANT_DISTANCE,
+                "plant distance", "flora distance", "farlands plants", "farlands grass", "flowers", "foliage", "草", "花", "трава", "цветы", "флора");
 
         // --- Quality ---
         String qual = "pr.options.qualityTitle";
@@ -381,6 +383,19 @@ final class PrOptionCatalog {
                         s.setMessage(Component.translatable("pr.options.FARLANDS_THREADS").append(": ")
                                 .append(Component.translatable("pr.options.farlands.dh_active")));
                     } else {
+                        s.refresh();
+                    }
+                } else if (s.option() == PrOptions.FARLANDS_PLANT_DISTANCE) {
+                    if (dhActive) {
+                        s.active = false;
+                        s.setMessage(Component.translatable("pr.options.FARLANDS_PLANT_DISTANCE").append(": ")
+                                .append(Component.translatable("pr.options.farlands.dh_active")));
+                    } else if (!PryzmaConfig.prFarlandsTextures) {
+                        s.active = false;
+                        s.setMessage(Component.translatable("pr.options.FARLANDS_PLANT_DISTANCE").append(": ")
+                                .append(Component.translatable("pr.options.distance.hidden")));
+                    } else {
+                        s.active = true;
                         s.refresh();
                     }
                 }

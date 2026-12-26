@@ -13,6 +13,7 @@ public final class FarlandsSettings {
    public static volatile boolean fog = true;
    public static volatile int fogMode = 2;
    public static volatile boolean scaleModFog;
+   public static volatile int plantDistance = 0;
    public static volatile String serverSeed = "";
    private static volatile int version;
 

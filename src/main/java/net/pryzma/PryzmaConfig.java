@@ -79,9 +79,9 @@ public final class PryzmaConfig {
     public static boolean prEmissiveTextures = true;
     public static boolean prFastMath = false;
     public static boolean prFastRender = false;
-    /** Phase B4 decorator LOD: radius in blocks beyond which decorators are not drawn; 0 = off. */
+    /** Phase B4 decorator LOD: radius in blocks beyond which decorators are not drawn; -1 = hidden everywhere, 0 = drawn everywhere. */
     public static int prDetailDistance = 0;
-    public static final int[] DETAIL_DISTANCE_VALUES = {0, 48, 64, 96, 128, 160, 192, 256};
+    public static final int[] DETAIL_DISTANCE_VALUES = {-1, 48, 64, 96, 128, 160, 192, 256, 0};
     /** Farlands LOD: radius in chunks of the native distant terrain drawn beyond the render distance; 0 = off. */
     public static int prFarlandsDistance = 0;
     public static final int[] FARLANDS_DISTANCE_VALUES = {0, 16, 32, 48, 64, 96, 128, 160, 192, 256, 384, 512, 768, 1024};
@@ -99,6 +99,9 @@ public final class PryzmaConfig {
     public static int prFarlandsFog = 2;
     /** Farlands Scale Modded Fog: scale dimension/mod fog to Farlands radius. */
     public static boolean prFarlandsScaleModFog = false;
+    /** Farlands small-plant LOD radius in blocks: -1 = hidden everywhere, 64..512 = distance cutoff, 0 = drawn across all level-0 LODs. */
+    public static int prFarlandsPlantDistance = 0;
+    public static final int[] FARLANDS_PLANT_DISTANCE_VALUES = {-1, 64, 96, 128, 192, 256, 384, 512, 0};
     public static boolean prDynamicFov = true;
     public static int prDroppedItems = DROPPED_ITEMS_DEFAULT;
     public static boolean prAlternateBlocks = true;
@@ -210,6 +213,7 @@ public final class PryzmaConfig {
         net.pryzma.farlands.FarlandsSettings.fog = prFarlandsFog != 3;
         net.pryzma.farlands.FarlandsSettings.fogMode = prFarlandsFog;
         net.pryzma.farlands.FarlandsSettings.scaleModFog = prFarlandsScaleModFog;
+        net.pryzma.farlands.FarlandsSettings.plantDistance = prFarlandsPlantDistance;
         net.pryzma.farlands.FarlandsSettings.changed();
     }
 
@@ -360,7 +364,7 @@ public final class PryzmaConfig {
         prShowGlErrors = bool(v, "prShowGlErrors", prShowGlErrors);
         prFastMath = bool(v, "prFastMath", prFastMath);
         prFastRender = bool(v, "prFastRender", prFastRender);
-        prDetailDistance = oneOf(v, "prDetailDistance", prDetailDistance, DETAIL_DISTANCE_VALUES);
+        prDetailDistance = oneOf(v, "prDetailDistance", prDetailDistance, DETAIL_DISTANCE_VALUES, 0);
         prFarlandsDistance = oneOf(v, "prFarlandsDistance", prFarlandsDistance, FARLANDS_DISTANCE_VALUES);
         prFarlandsQuality = clampInt(v, "prFarlandsQuality", prFarlandsQuality, 0, 3);
         prFarlandsThreads = clampInt(v, "prFarlandsThreads", prFarlandsThreads, 0, net.pryzma.farlands.FarlandsSettings.maxThreads());
@@ -378,6 +382,7 @@ public final class PryzmaConfig {
             }
         }
         prFarlandsScaleModFog = bool(v, "prFarlandsScaleModFog", prFarlandsScaleModFog);
+        prFarlandsPlantDistance = oneOf(v, "prFarlandsPlantDistance", prFarlandsPlantDistance, FARLANDS_PLANT_DISTANCE_VALUES, 0);
         syncFarlandsSettings();
         if (v.containsKey("prChatBackground")) {
             prChatBackground = parseInt(v.get("prChatBackground"), prChatBackground);
@@ -504,6 +509,7 @@ public final class PryzmaConfig {
         m.put("prFarlandsTextures", str(prFarlandsTextures));
         m.put("prFarlandsFog", str(prFarlandsFog));
         m.put("prFarlandsScaleModFog", str(prFarlandsScaleModFog));
+        m.put("prFarlandsPlantDistance", str(prFarlandsPlantDistance));
         m.put("prChatBackground", str(prChatBackground));
         m.put("prChatShadow", str(prChatShadow));
         m.put("prTelemetry", str(prTelemetry));
@@ -540,6 +546,7 @@ public final class PryzmaConfig {
         prFarlandsTextures = true;
         prFarlandsFog = 2;
         prFarlandsScaleModFog = false;
+        prFarlandsPlantDistance = 0;
         syncFarlandsSettings();
         prDynamicFov = true;
         prDroppedItems = DROPPED_ITEMS_DEFAULT;
@@ -633,6 +640,12 @@ public final class PryzmaConfig {
     }
 
     private static int oneOf(Map<String, String> v, String key, int def, int[] allowed) {
+        return oneOf(v, key, def, allowed, allowed[0]);
+    }
+
+    // Moving Hidden (-1) to index 0 made corrupted config strings silently fall back to "nuke all grass in the world".
+    // Glad the test suite screamed before anyone's survival world turned into a lawnmower accident.
+    private static int oneOf(Map<String, String> v, String key, int def, int[] allowed, int fallback) {
         String s = v.get(key);
         if (s == null) {
             return def;
@@ -643,7 +656,7 @@ public final class PryzmaConfig {
                 return value;
             }
         }
-        return allowed[0];
+        return fallback;
     }
 
     static int parseInt(String s, int def) {

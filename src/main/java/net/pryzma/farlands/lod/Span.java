@@ -49,6 +49,10 @@ public final class Span {
       return span & -16773121L | (long)(clampY(bottom) + 2048) << 12;
    }
 
+   public static long withSky(long span, int sky) {
+      return span & ~(15L << 56) | (long)(sky & 15) << 56;
+   }
+
    private static int clampY(int y) {
       return Math.max(-2048, Math.min(2047, y));
    }

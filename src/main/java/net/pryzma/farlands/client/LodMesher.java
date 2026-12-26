@@ -1174,12 +1174,19 @@ public final class LodMesher {
          int state = Span.state(span);
          BlockLooks.Look look = this.looks.look(state);
          if (look.plant()) {
-            if (this.scale <= 2 && !this.shader()) {
+            if (this.scale == 1 && !this.shader() && net.pryzma.farlands.FarlandsSettings.plantDistance >= 0) {
                int tint = this.blended(tile, x, z, state, look.topTint(), false, biome, wx, wz);
+               int c0 = this.corner(tile, x, z, -1, -1, bottom);
+               int c1 = this.corner(tile, x, z, -1, 1, bottom);
+               int c2 = this.corner(tile, x, z, 1, 1, bottom);
+               int c3 = this.corner(tile, x, z, 1, -1, bottom);
                if (look.segments() > 0) {
-                  this.flat(x, z, bottom * 16 + look.height(), look.top(), tint, light, look.segments());
+                  int occlusion = c0 | c1 << 2 | c2 << 4 | c3 << 6;
+                  this.flat(x, z, bottom * 16 + look.height(), occlusion, look.top(), tint, light, look.segments());
                } else {
-                  this.cross(x, z, bottom * 16, top * 16, look.top(), tint, light);
+                  int rootNeighbors = c0 + c1 + c2 + c3;
+                  int lowSky = Math.max(4, (light >> 4 & 15) - (rootNeighbors + 1) / 2);
+                  this.cross(x, z, bottom * 16, top * 16, look.top(), tint, lowSky << 4 | light & 15, light);
                }
             }
 
@@ -1627,20 +1634,20 @@ public final class LodMesher {
       }
    }
 
-   private void flat(int x, int z, int y16, int sprite, int tint, int light, int segments) {
+   private void flat(int x, int z, int y16, int occlusion, int sprite, int tint, int light, int segments) {
       int y = y16 + 32768;
       if (y >= 0 && y <= 65535) {
-         this.quad(this.solid, x, z, 1, 1, 1, light, light, y, tint, sprite, 4 | segments << 4);
+         this.quad(this.solid, x, z, 1, 1, 1, light, light, y | (occlusion & 0xFF) << 16, tint, sprite, 4 | segments << 4);
       }
    }
 
-   private void cross(int x, int z, int lo16, int hi16, int sprite, int tint, int light) {
+   private void cross(int x, int z, int lo16, int hi16, int sprite, int tint, int lowLight, int light) {
       int y0 = lo16 + 32768;
       int y1 = hi16 + 32768;
       if (y0 >= 0 && y1 <= 65535) {
          int y = y0 & 65535 | (y1 & 65535) << 16;
-         this.quad(this.solid, x, z, 1, 1, 6, light, light, y, tint, sprite, 4);
-         this.quad(this.solid, x, z, 1, 1, 7, light, light, y, tint, sprite, 4);
+         this.quad(this.solid, x, z, 1, 1, 6, lowLight, light, y, tint, sprite, 4);
+         this.quad(this.solid, x, z, 1, 1, 7, lowLight, light, y, tint, sprite, 4);
       }
    }
 

@@ -10,6 +10,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Arrays;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
@@ -377,18 +378,70 @@ final class FeatureStamper {
 
          Arrays.sort(order);
          builder.begin();
+         int leafShade = 0;
+         int overhangShade = 0;
+         boolean roofCandidate = false;
+         int canopyAir = 0;
+         int prevBottom = Integer.MIN_VALUE;
          if (order.length > 0 && snow) {
             long highest = pieces.getLong((int)order[order.length - 1]);
             BlockState state = Block.stateById(Span.state(highest));
             if (state.getFluidState().isEmpty() && NoiseTerrain.holdsSnow(state)) {
                builder.add(Span.pack(Span.top(highest) + 1, Span.top(highest), SNOW, biome, 15, 0));
+               prevBottom = Span.top(highest);
             }
          }
 
          for (int i = order.length - 1; i >= 0; i--) {
             long span = pieces.getLong((int)order[i]);
-            if (Span.top(span) > Span.bottom(span)) {
-               builder.add(span);
+            int spanTop = Span.top(span);
+            int spanBottom = Span.bottom(span);
+            if (spanTop > spanBottom) {
+               if (prevBottom != Integer.MIN_VALUE && prevBottom > spanTop) {
+                  int air = prevBottom - spanTop;
+                  if (roofCandidate) {
+                     overhangShade = 7;
+                  }
+                  if (leafShade > 0 && canopyAir + air > 2) {
+                     int drop = canopyAir + air - Math.max(2, canopyAir);
+                     leafShade = Math.max(2, leafShade - drop);
+                  }
+                  canopyAir += air;
+               }
+
+               BlockState state = Block.stateById(Span.state(span));
+               if (!state.canOcclude() && roofCandidate) {
+                  overhangShade = 7;
+               }
+
+               int shade = Math.max(leafShade, overhangShade);
+               int baseSky = Span.sky(span);
+               int shadedSky = shade == 0 ? baseSky : Math.min(baseSky, Math.max(8, baseSky - shade));
+               boolean isLeaves = state.is(BlockTags.LEAVES);
+               boolean isGroundMass = state.canOcclude() && !isLeaves && !state.is(BlockTags.LOGS);
+
+               if (isGroundMass && shadedSky < baseSky && spanTop - spanBottom > 1) {
+                  builder.add(Span.withBottom(Span.withSky(span, shadedSky), spanTop - 1));
+                  builder.add(Span.withTop(span, spanTop - 1));
+               } else {
+                  builder.add(shadedSky == baseSky ? span : Span.withSky(span, shadedSky));
+               }
+
+               if (isLeaves) {
+                  leafShade = Math.min(7, leafShade + (spanTop - spanBottom) * 2);
+                  canopyAir = 0;
+               } else if (state.canOcclude()) {
+                  roofCandidate = true;
+                  canopyAir = 0;
+                  if (isGroundMass) {
+                     leafShade = 0;
+                     overhangShade = 0;
+                  }
+               } else {
+                  canopyAir = 0;
+               }
+
+               prevBottom = spanBottom;
             }
          }
 
@@ -404,7 +457,7 @@ final class FeatureStamper {
          }
 
          if (Span.bottom(span) <= y) {
-            return Block.stateById(Span.state(span)).getFluidState().isEmpty() ? 15 : Math.max(0, Span.sky(span) - (Span.top(span) - 1 - y));
+            return Block.stateById(Span.state(span)).getFluidState().isEmpty() ? Span.sky(span) : Math.max(0, Span.sky(span) - (Span.top(span) - 1 - y));
          }
       }
 

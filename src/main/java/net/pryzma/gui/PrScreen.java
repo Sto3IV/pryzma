@@ -525,9 +525,14 @@ public abstract class PrScreen extends Screen {
                 renderSearchScrollbar(g);
             }
         }
+        extractFooter(g);
         tooltips.render(g, g.mouseX(), g.mouseY(), widgets(),
                 w -> w instanceof PrOptionControl c ? c.tooltipKey() : vanillaKeys.get(w),
                 isShowingSearchResults() ? searchBreadcrumbs::get : null);
+    }
+
+    /** Hook for subclass footers/warnings so tooltips always composite on top of them. */
+    protected void extractFooter(GuiGraphicsExtractor g) {
     }
 
     private void renderSearchScrollbar(GuiGraphicsExtractor g) {
@@ -546,7 +551,7 @@ public abstract class PrScreen extends Screen {
         g.fill(trackX, thumbY, trackX + 3, thumbY + thumbH, SCROLL_THUMB_COLOR);
     }
 
-    /** Programmatic helpers for automated self-testing (also safe for external tooling). */
+    /** Search bar state accessors for screen navigation and external mod integration. */
     public boolean isSearchActive() {
         return searchActive;
     }

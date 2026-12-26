@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_8bit.png" width="260" alt="Pryzma Logo">
+  <img src="https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_8bit.png" width="216" height="216" alt="Pryzma Logo">
   <br>
   <strong>Unified visual engine, native GLSL shader pipeline (OpenGL &amp; Vulkan), distant LOD renderer, and OptiFine/MCPatcher runtime for Minecraft 26.4.1 (NeoForge).</strong>
 </p>
@@ -64,7 +64,7 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 | **Custom Colormaps & Lightmaps** | ❌ Static | ⚠️ Polytone | ✅ Native Colormaps & Lightmaps |
 | **Handheld & Entity Dynamic Lights** | ❌ None | ⚠️ LambDynamicLights | ✅ Included |
 | **Smooth Camera Zoom** | ⚠️ Spyglass item | ⚠️ Zoomify | ✅ Built-in (`C` Key) |
-| **Better Grass & Better Snow** | ❌ None | ⚠️ Separate visual mods | ✅ Native Options |
+| **Better Grass & Better Snow** | ❌ None | ⚠️ Separate visual mods | ✅ Native (Near + Farlands LODs) |
 | **Detail Distance & Fast Paintings** | ❌ Always full | ⚠️ Separate culling mods | ✅ Native Engine Culling |
 | **GPU-Cached F3 HUD & Clean UI** | ❌ Rebuilt per frame | ⚠️ HUD / menu tweaks | ✅ GPU-Cached F3 + Searchable UI |
 | **OS System Fonts & Live Preview** | ❌ Fixed bitmap / Unihex | ⚠️ Separate font mods | ✅ Native FreeType Picker (`Font Settings`) |
@@ -87,7 +87,7 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 | **`C`** *(Controls → Key Binds → Pryzma)* | Hold for smooth 4x optical zoom |
 | **`F3 + R`** | Hot-reload the current shaderpack (keeps plain `R` free for recipe mods) |
 | **`Ctrl + F`** / **`/`** *(in Video Settings)* | Search settings across all categories and languages |
-| **Unbound** *(Controls → Key Binds → Pryzma)* | Toggle active shaders on/off live (optional hotkey) |
+| **Unbound** *(Controls → Key Binds → Pryzma)* | Toggle active shaders live or hold `3D Mesh View` in singleplayer (optional hotkeys) |
 
 ---
 
@@ -154,7 +154,7 @@ Stitches adjacent **glass, bookshelves, sandstone, logs, and custom pack tiles**
 ![Vanilla vs Pryzma Connected Textures](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_cmp_ctm.png)
 
 ### 4. Better Grass & Better Snow
-Wraps grass textures smoothly down stepped terrain edges and propagates visual snow layers beneath fences, flowers, and foliage in snowy biomes.
+Wraps grass textures smoothly down stepped terrain edges and propagates visual snow layers beneath fences, flowers, and foliage across both near chunks and distant Farlands LOD meshes.
 
 > **Why Vanilla Lacks It:** Default `grass_block` faces stay locked to dirt sides regardless of neighbors, and snow layers cannot occupy the same block space as plants or fences.
 
@@ -196,7 +196,7 @@ Hold **`C`** to drop FOV smoothly 4x with camera damping — zero hotbar slot co
 ![Vanilla vs Pryzma Smooth Zoom](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_cmp_zoom.png)
 
 ### 10. GPU Performance Tuning & Cached F3 HUD
-Caches static F3 overlay geometry on the GPU instead of rebuilding thousands of text vertices per frame, batches hanging paintings into minimal draw calls, and culls distant ground decorators beyond a configurable `48–256` block radius (`OFF` by default).
+Caches static F3 overlay geometry on the GPU instead of rebuilding thousands of text vertices per frame, batches hanging paintings into minimal draw calls, and scales small ground flora across both near chunks (`Hidden` / `48–256m` / `All`) and Farlands LODs (`Hidden` / `64–512m` / `All`, defaulting to `All`).
 
 ![Hardware F3 Telemetry Cache on Minecraft 26.3](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_f3_panel.png)
 

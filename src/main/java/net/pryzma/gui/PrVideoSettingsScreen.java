@@ -36,7 +36,7 @@ public final class PrVideoSettingsScreen extends PrScreen {
         net.pryzma.render.PrTextureFilter.captureAtlasState(Minecraft.getInstance());
     }
 
-    /** Creates the Quality settings sub-screen directly (used by self-tests and deep links). */
+    /** Opens the Quality settings sub-screen directly for cross-menu navigation links. */
     public static Screen qualityScreen(Screen parent) {
         return new PrSettingsScreen(PrSettingsScreen.Page.QUALITY, parent);
     }
@@ -170,8 +170,7 @@ public final class PrVideoSettingsScreen extends PrScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g) {
-        super.extractRenderState(g);
+    protected void extractFooter(GuiGraphicsExtractor g) {
         String version = versionLabel();
         String mc = minecraftLabel();
         int leftW = font.width(version);

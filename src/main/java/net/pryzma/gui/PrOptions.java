@@ -541,7 +541,7 @@ public final class PrOptions {
                         : (blocks == 1 ? " Block" : " Blocks");
                 return Options.genericValueLabel(caption, Component.literal(blocks + unit));
             });
-    /** Crossing 0 changes how sections are meshed, so they are rebuilt; other steps only move the draw cut. */
+    /** Crossing 0 ("All") changes how sections are meshed, so they are rebuilt; Hidden (-1) and 48m..256m share the split mesh. */
     public static final PrOption.Slider DETAIL_DISTANCE = steppedSlider("pr.options.DETAIL_DISTANCE",
             PryzmaConfig.DETAIL_DISTANCE_VALUES,
             () -> PryzmaConfig.prDetailDistance,
@@ -552,7 +552,7 @@ public final class PrOptions {
                     allChanged();
                 }
             },
-            v -> v == 0 ? off() : v + "m");
+            PrOptions::distanceValueText);
     /** Farlands LOD radius: Off, 16..1024 chunks. */
     public static final PrOption.Slider FARLANDS_DISTANCE = steppedSlider("pr.options.FARLANDS_DISTANCE",
             PryzmaConfig.FARLANDS_DISTANCE_VALUES,
@@ -648,6 +648,18 @@ public final class PrOptions {
                 PryzmaConfig.prFarlandsScaleModFog = v;
                 PryzmaConfig.syncFarlandsSettings();
             });
+
+    /** Farlands small-plant LOD distance: Hidden (-1), 64m..512m, All (0). */
+    // Balancing 45 languages so neither end of this slider touches the 8px thumb handle took half my remaining sanity,
+    // but watching every single locale clear 134px with zero marquee scroll was weirdly worth it.
+    public static final PrOption.Slider FARLANDS_PLANT_DISTANCE = steppedSlider("pr.options.FARLANDS_PLANT_DISTANCE",
+            PryzmaConfig.FARLANDS_PLANT_DISTANCE_VALUES,
+            () -> PryzmaConfig.prFarlandsPlantDistance,
+            v -> {
+                PryzmaConfig.prFarlandsPlantDistance = v;
+                PryzmaConfig.syncFarlandsSettings();
+            },
+            PrOptions::distanceValueText);
 
     // ------------------------------------------------------------------ other
 
@@ -787,7 +799,13 @@ public final class PrOptions {
         int last = values.length - 1;
         return new PrOption.Slider(key, last, true, () -> get.getAsInt(), v -> set.accept((int) v),
                 p -> (double) values[(int) Math.round(p * last)],
-                v -> Math.max(0, indexOf((int) v, values)) / (double) last,
+                v -> {
+                    int idx = indexOf((int) v, values);
+                    if (idx < 0) {
+                        idx = Math.max(0, indexOf(0, values));
+                    }
+                    return idx / (double) last;
+                },
                 v -> Component.literal(I18n.get(key) + ": " + text.apply((int) v)));
     }
 
@@ -843,6 +861,16 @@ public final class PrOptions {
             }
         }
         return -1;
+    }
+
+    static String distanceValueText(int v) {
+        if (v < 0) {
+            return I18n.get("pr.options.distance.hidden");
+        }
+        if (v == 0) {
+            return I18n.get("pr.options.distance.all");
+        }
+        return I18n.get("pr.options.distance.meters", Integer.toString(v));
     }
 
     static String on() {

@@ -336,6 +336,113 @@ class FarlandsBetterGrassSnowTest {
         }
     }
 
+    @Test
+    void testPlantScaleOneAndGroundedFloraOcclusion() {
+        BlockLooks looks = createTestLooks();
+        int stateLeafLitter = 8;
+        int spriteLeafLitter = 61;
+        looks.putLook(stateLeafLitter, new BlockLooks.Look(
+                spriteLeafLitter, spriteLeafLitter, spriteLeafLitter, 0, 0, 0,
+                false, true, 1, 0, true, false, -1, 3, false,
+                false, false, false, true, false, -1));
+
+        long packed = Span.pack(73, 72, STATE_GRASS, 19, 15, 7);
+        long shaded = Span.withSky(packed, 9);
+        assertEquals(73, Span.top(shaded));
+        assertEquals(72, Span.bottom(shaded));
+        assertEquals(STATE_GRASS, Span.state(shaded));
+        assertEquals(19, Span.biome(shaded));
+        assertEquals(9, Span.sky(shaded));
+        assertEquals(7, Span.block(shaded));
+
+        LodMesher mesher = new LodMesher(looks, new SpriteTable());
+        try {
+            PryzmaConfig.prBetterGrass = 3;
+            PryzmaConfig.prBetterSnow = false;
+
+            TileBuilder tb0 = new TileBuilder();
+            // Neighbor wall at (9, 10) rises to y = 67, occluding ground corners at y = 66
+            tb0.begin();
+            tb0.add(Span.pack(67, 60, STATE_STONE, 0, 15, 0));
+            tb0.end(9, 10);
+
+            // Cross flower/grass at (10, 10) rooted at y = 66 under canopy sky = 10
+            tb0.begin();
+            tb0.add(Span.pack(67, 66, STATE_SHORT_GRASS, 0, 10, 0));
+            tb0.add(Span.pack(66, 65, STATE_GRASS, 0, 10, 0));
+            tb0.add(Span.pack(65, 60, STATE_STONE, 0, 15, 0));
+            tb0.end(10, 10);
+
+            // Flat leaf_litter at (10, 11) resting at y = 66 next to another raised neighbor (9, 11)
+            tb0.begin();
+            tb0.add(Span.pack(67, 60, STATE_STONE, 0, 15, 0));
+            tb0.end(9, 11);
+
+            tb0.begin();
+            tb0.add(Span.pack(67, 66, stateLeafLitter, 0, 9, 0));
+            tb0.add(Span.pack(66, 65, STATE_GRASS, 0, 9, 0));
+            tb0.add(Span.pack(65, 60, STATE_STONE, 0, 15, 0));
+            tb0.end(10, 11);
+
+            LodTile level0 = tb0.build(0, 0, 0, 0L, true);
+            LodMesher.Mesh mesh0 = mesher.build(level0, 0, null, LodMesher.Format.FARLANDS, false, false, 60);
+            try {
+                ByteBuffer buf = mesh0.data();
+                int crossCount = 0;
+                int flatOcclusion = 0;
+                for (int q = 0; q < mesh0.quads(); q++) {
+                    int head = buf.getInt(q * 16);
+                    int word1 = buf.getInt(q * 16 + 4);
+                    int y = buf.getInt(q * 16 + 8);
+                    int word3 = buf.getInt(q * 16 + 12);
+                    int face = (head >>> 24) & 7;
+                    int sprite = word3 & 0x3FFF;
+                    if (sprite == SPRITE_PLANT && face >= 6) {
+                        crossCount++;
+                        int lowSky = (head >>> 28) & 15;
+                        int topSky = (word1 >>> 28) & 15;
+                        assertEquals(10, topSky);
+                        assertTrue(lowSky < topSky, "Cross plant root skylight should attenuate next to occluding neighbor");
+                    } else if (sprite == spriteLeafLitter && face == 1) {
+                        flatOcclusion = (y >>> 16) & 0xFF;
+                    }
+                }
+                assertEquals(2, crossCount, "Level 0 must emit two cross quads for 1x1 short grass");
+                assertTrue(flatOcclusion != 0, "Flat leaf_litter must receive ground corner AO bits next to raised neighbor");
+            } finally {
+                mesh0.free();
+            }
+
+            // Compact mesh path must also succeed without rejecting flat occlusion bits
+            LodMesher.Mesh compact0 = mesher.build(level0, 0, null, LodMesher.Format.FARLANDS, false, true, 60);
+            try {
+                assertTrue(compact0.compact(), "Compact encoding must accept flat plant occlusion bits");
+            } finally {
+                compact0.free();
+            }
+
+            // Level 1 (scale = 2) must NOT emit 2x2m stretched plant quads
+            TileBuilder tb1 = new TileBuilder();
+            tb1.begin();
+            tb1.add(Span.pack(67, 66, STATE_SHORT_GRASS, 0, 15, 0));
+            tb1.add(Span.pack(66, 65, STATE_GRASS, 0, 15, 0));
+            tb1.add(Span.pack(65, 60, STATE_STONE, 0, 15, 0));
+            tb1.end(10, 10);
+
+            LodTile level1 = tb1.build(1, 0, 0, 0L, true);
+            LodMesher.Mesh mesh1 = mesher.build(level1, 0, null, LodMesher.Format.FARLANDS, false, false, 60);
+            try {
+                for (DecodedQuad q : decodeQuads(mesh1)) {
+                    assertTrue(q.sprite() != SPRITE_PLANT, "Level 1 must not stretch 1x1 flora across 2x2m cells");
+                }
+            } finally {
+                mesh1.free();
+            }
+        } finally {
+            mesher.free();
+        }
+    }
+
     private static DecodedQuad findWall(List<DecodedQuad> quads, int x, int z, int face, int low16, int high16) {
         for (DecodedQuad q : quads) {
             boolean matchX = (face == 2 || face == 3) ? (x >= q.x() && x < q.x() + q.w()) : (q.x() == x);

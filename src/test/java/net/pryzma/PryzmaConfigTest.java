@@ -67,8 +67,12 @@ class PryzmaConfigTest {
     @Test
     void detailDistanceIsOffByDefaultAndAcceptsOnlyItsSteps() {
         int saved = PryzmaConfig.prDetailDistance;
+        int savedFarPlants = PryzmaConfig.prFarlandsPlantDistance;
         try {
-            assertEquals(0, saved, "Detail Distance ships OFF by default");
+            assertEquals(0, saved, "Detail Distance ships All (0) by default");
+            PryzmaConfig.apply(Map.of("prDetailDistance", "-1"));
+            assertEquals(-1, PryzmaConfig.prDetailDistance, "Detail Distance accepts -1 (Hidden)");
+            assertEquals("-1", PryzmaConfig.snapshot().get("prDetailDistance"));
             PryzmaConfig.apply(Map.of("prDetailDistance", "64"));
             assertEquals(64, PryzmaConfig.prDetailDistance);
             assertEquals("64", PryzmaConfig.snapshot().get("prDetailDistance"));
@@ -76,9 +80,21 @@ class PryzmaConfigTest {
             assertEquals(256, PryzmaConfig.prDetailDistance);
             assertEquals("256", PryzmaConfig.snapshot().get("prDetailDistance"));
             PryzmaConfig.apply(Map.of("prDetailDistance", "50"));
-            assertEquals(0, PryzmaConfig.prDetailDistance, "an unknown value falls back to off");
+            assertEquals(0, PryzmaConfig.prDetailDistance, "an unknown value falls back to default (0)");
+
+            assertEquals(0, savedFarPlants, "Farlands Plant Distance ships All (0) by default");
+            PryzmaConfig.apply(Map.of("prFarlandsPlantDistance", "-1"));
+            assertEquals(-1, PryzmaConfig.prFarlandsPlantDistance);
+            assertEquals("-1", PryzmaConfig.snapshot().get("prFarlandsPlantDistance"));
+            PryzmaConfig.apply(Map.of("prFarlandsPlantDistance", "256"));
+            assertEquals(256, PryzmaConfig.prFarlandsPlantDistance);
+            PryzmaConfig.apply(Map.of("prFarlandsPlantDistance", "512"));
+            assertEquals(512, PryzmaConfig.prFarlandsPlantDistance);
+            PryzmaConfig.apply(Map.of("prFarlandsPlantDistance", "50"));
+            assertEquals(0, PryzmaConfig.prFarlandsPlantDistance, "an unknown value falls back to default (0)");
         } finally {
             PryzmaConfig.prDetailDistance = saved;
+            PryzmaConfig.prFarlandsPlantDistance = savedFarPlants;
         }
     }
 

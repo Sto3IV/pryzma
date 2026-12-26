@@ -70,7 +70,8 @@ final class PrSettingsScreen extends PrScreen {
                 grid(PrOptions.FARLANDS_DISTANCE, PrOptions.FARLANDS_QUALITY,
                         PrOptions.FARLANDS_THREADS, PrOptions.FARLANDS_GENERATE,
                         PrOptions.FARLANDS_VEGETATION, PrOptions.FARLANDS_TEXTURES,
-                        PrOptions.FARLANDS_FOG, PrOptions.FARLANDS_SCALE_MOD_FOG);
+                        PrOptions.FARLANDS_FOG, PrOptions.FARLANDS_SCALE_MOD_FOG,
+                        PrOptions.FARLANDS_PLANT_DISTANCE, null);
                 done(centeredDoneX, centeredDoneW);
                 onOptionsChanged();
             }
@@ -213,8 +214,7 @@ final class PrSettingsScreen extends PrScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g) {
-        super.extractRenderState(g);
+    protected void extractFooter(GuiGraphicsExtractor g) {
         if (page == Page.OTHER && minecraft.options.isRestartRequiredToApplyVideoSettings()) {
             g.centeredText(font, RESTART_REQUIRED, width / 2, bottomY() - 14, RESTART_REQUIRED_COLOR);
         }
