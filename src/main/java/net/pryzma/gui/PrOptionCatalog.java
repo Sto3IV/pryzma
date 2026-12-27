@@ -70,7 +70,7 @@ final class PrOptionCatalog {
                     }
                 });
         nav(list, "pr.options.farlandsOptions", "options.videoTitle", null,
-                new String[]{"farlands", "lod", "distant", "dh", "horizon", "遠景", "远景", "дальний ландшафт"},
+                new String[]{"farlands", "lod", "distant", "dh", "horizon", "遠景", "远景", "дальний ландшафт", "дальние земли", "далёкие земли"},
                 s -> s.openChildScreen(new PrSettingsScreen(PrSettingsScreen.Page.FARLANDS, s)));
         nav(list, "pr.options.fonts", "options.language", null,
                 new String[]{"fonts", "font", "font settings", "system font", "unicode", "ttf", "otf", "typeface", "フォント", "字体", "шрифт", "шрифты"},
@@ -145,7 +145,7 @@ final class PrOptionCatalog {
         // --- Farlands ---
         String far = "pr.options.farlandsTitle";
         opt(list, "pr.options.FARLANDS_DISTANCE", far, null, mc -> PrOptions.FARLANDS_DISTANCE,
-                "farlands", "lod", "distant", "horizon", "dh", "chunks", "遠景", "远景", "дальний ландшафт");
+                "farlands", "lod", "distant", "horizon", "dh", "chunks", "遠景", "远景", "дальний ландшафт", "дальние земли", "далёкие земли");
         opt(list, "pr.options.FARLANDS_QUALITY", far, null, mc -> PrOptions.FARLANDS_QUALITY,
                 "farlands quality", "lod detail", "遠景品質");
         opt(list, "pr.options.FARLANDS_THREADS", far, null, mc -> PrOptions.FARLANDS_THREADS,

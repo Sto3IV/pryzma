@@ -27,7 +27,7 @@
 
 > [!IMPORTANT]
 > **Standalone Unified Engine — Do Not Stack Competing Render Overhauls**
-> Pryzma directly replaces shader loaders, distant LOD mods, and OptiFine/MCPatcher emulation mods inside one coordinated render loop. Keep **Sodium / Embeddium**, **Iris / Oculus**, **Distant Horizons**, **Continuity**, **Entity Model Features**, **Entity Texture Features**, and **CIT Resewn** out of `.minecraft/mods/` to prevent Mixin conflicts at startup.
+> Pryzma directly replaces shader loaders, distant LOD mods, camera zoom mods, and OptiFine/MCPatcher emulation mods inside one coordinated render loop. Keep **Sodium / Embeddium / Rubidium**, **Iris / Oculus**, **VulkanMod / Aetherium**, **Continuity**, **Entity Model Features**, **Entity Texture Features**, **CIT Resewn**, **Zoomify / Just Zoom**, and standalone **OptiFine Cape** mods out of `.minecraft/mods/` to prevent Mixin or mod-loader conflicts at startup. *(If **Distant Horizons** is present, Pryzma's **Farlands** LOD yields automatically without crashing.)*
 
 ---
 
@@ -44,7 +44,7 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 | **Version Lock & Broken Updates** | All subsystems release together on Minecraft `26.4.1` instead of waiting on 15 separate maintainers. |
 | **Competing Mixin Hooks** | A single coordinated pipeline routes `LevelRenderer`, model baking, and entity submission without cross-mod hook fights. |
 | **Cross-Mod Bridge Overhead** | **Farlands** LOD meshes feed natively into `net.pryzma.shader` without duplicate terrain caches or bridge glue. |
-| **Fragmented Settings** | Every shader, LOD, culling, and visual toggle lives inside **Options → Video Settings**. |
+| **Fragmented Settings** | Every shader, LOD, culling, and visual toggle lives inside **Options → Video Settings** (with OS system fonts under **Options → Language... → Font Settings...**). |
 | **Legacy Pack Bitrot** | Broad parity for classic OptiFine/MCPatcher packs, including legacy armor path fallback (`_layer_1` / `_layer_2`) on modern packs. |
 
 <details>
@@ -67,7 +67,7 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 | **Better Grass & Better Snow** | ❌ None | ⚠️ Separate visual mods | ✅ Native (Near + Farlands LODs) |
 | **Detail Distance & Fast Paintings** | ❌ Always full | ⚠️ Separate culling mods | ✅ Native Engine Culling |
 | **GPU-Cached F3 HUD & Clean UI** | ❌ Rebuilt per frame | ⚠️ HUD / menu tweaks | ✅ GPU-Cached F3 + Searchable UI |
-| **OS System Fonts & Live Preview** | ❌ Fixed bitmap / Unihex | ⚠️ Separate font mods | ✅ Native FreeType Picker (`Font Settings`) |
+| **OS System Fonts & Live Preview** | ❌ Fixed bitmap / Unihex | ⚠️ Separate font mods | ✅ Instant FreeType Picker (`Language → Font Settings...`) |
 | **Total JARs Required** | **0** | **15–20+ JARs** | **1 JAR** |
 
 </details>
@@ -81,13 +81,14 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 3. Drop `pryzma-<version>.jar` into `.minecraft/mods/` (zero external library dependencies required).
 4. Place shaderpacks into `shaderpacks/` and OptiFine/MCPatcher packs into `resourcepacks/`.
 
-| Keybind / Menu | Action |
+| Menu / Keybind | Action |
 | :--- | :--- |
-| **Options → Video Settings → Shaders...** | Open the shaderpack selector & profile options |
-| **`C`** *(Controls → Key Binds → Pryzma)* | Hold for smooth 4x optical zoom |
+| **Options → Video Settings... → Shaders...** | Select shaderpacks & open **`Shader Pack Settings...`** |
+| **Options → Language... → Font Settings...** | Pick any OS system font with instant application & resource-pack HUD preview |
+| **Search Button** / **`Ctrl + F`** / **`/`** *(in Video Settings)* | Search any option across all categories and languages (right-click buttons to cycle backward) |
+| **`C`** — **`Zoom`** *(Controls → Key Binds → Pryzma)* | Hold for smooth 4x optical zoom |
 | **`F3 + R`** | Hot-reload the current shaderpack (keeps plain `R` free for recipe mods) |
-| **`Ctrl + F`** / **`/`** *(in Video Settings)* | Search settings across all categories and languages |
-| **Unbound** *(Controls → Key Binds → Pryzma)* | Toggle active shaders live or hold `3D Mesh View` in singleplayer (optional hotkeys) |
+| **Unbound** — **`Toggle Shaders`** / **`3D Mesh View`** *(Controls → Key Binds → Pryzma)* | Optional hotkeys to toggle shaders live or hold 3D triangle mesh view in singleplayer |
 
 ---
 
@@ -103,7 +104,7 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 | `entity` | Custom Entity Models (`.jem`/`.jpm`), random/biome mob variants & emissive layers |
 | `sky` | Multi-layer `optifine/sky` & `mcpatcher/sky` dome composer and blend scheduling |
 | `color`, `lightmap`, `light` | Custom biome colormaps, `lightmap` time/dimension sampling & real-time handheld dynamic lights |
-| `perf`, `render`, `detail` | GPU-cached F3 text renderer, decorator distance culling, fast paintings & worker pacing |
+| `perf`, `render`, `detail` | GPU-cached F3 text renderer, `Detail Distance` & `Grass Distance` culling, entity occlusion culling, fast paintings & CPU thread pacing |
 | `gui`, `compat`, `core`, `world` | Unified Video Settings UI, configuration management, modpack integration & world hooks |
 
 ---
@@ -196,7 +197,7 @@ Hold **`C`** to drop FOV smoothly 4x with camera damping — zero hotbar slot co
 ![Vanilla vs Pryzma Smooth Zoom](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_cmp_zoom.png)
 
 ### 10. GPU Performance Tuning & Cached F3 HUD
-Caches static F3 overlay geometry on the GPU instead of rebuilding thousands of text vertices per frame, batches hanging paintings into minimal draw calls, and scales small ground flora across both near chunks (`Hidden` / `48–256m` / `All`, defaulting to `256m`) and Farlands LODs (`Hidden` / `64–512m` / `All`, defaulting to `Hidden`).
+Caches static F3 overlay geometry on the GPU instead of rebuilding thousands of text vertices per frame, batches hanging paintings into minimal draw calls (`Fast Paintings`), and scales small ground flora independently across near chunks (`Details... → Detail Distance`: `Hidden` / `48–256m` / `All`, defaulting to `256m`) and Farlands LODs (`Farlands... → Grass Distance`: `Hidden` / `64–512m` / `All`, defaulting to `Hidden`, while `Trees & Structures` stay intact).
 
 ![Hardware F3 Telemetry Cache on Minecraft 26.3](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_f3_panel.png)
 
