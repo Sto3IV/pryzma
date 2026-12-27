@@ -252,8 +252,6 @@ final class PrOptionCatalog {
 
         // --- Other ---
         String other = "pr.options.otherTitle";
-        opt(list, "pr.options.LAGOMETER", other, null, mc -> PrOptions.LAGOMETER, "lagometer", "f3", "graph", "ラグメーター");
-        opt(list, "pr.options.PROFILER", other, null, mc -> PrOptions.PROFILER, "profiler", "debug", "f3", "プロファイラ");
         vanillaOpt(list, "options.attackIndicator", other, null, o -> o.attackIndicator(),
                 "attack indicator", "crosshair", "hotbar", "攻撃インジケーター", "攻击指示器", "индикатор атаки");
         opt(list, "pr.options.ADVANCED_TOOLTIPS", other, null, mc -> PrOptions.ADVANCED_TOOLTIPS, "advanced tooltips", "f3+h", "id");
@@ -262,17 +260,15 @@ final class PrOptionCatalog {
         opt(list, "pr.options.WINDOW_MODE", other, null, mc -> PrOptions.WINDOW_MODE,
                 "window type", "fullscreen", "borderless", "windowed", "alt+tab", "ウィンドウ", "全屏", "без рамок");
         opt(list, "pr.options.AUTOSAVE_TICKS", other, null, mc -> PrOptions.AUTOSAVE_TICKS, "autosave", "save interval", "自動保存");
-        opt(list, "pr.options.SCREENSHOT_SIZE", other, null, mc -> PrOptions.SCREENSHOT_SIZE, "screenshot", "f2", "スクリーンショット");
-        opt(list, "pr.options.SHOW_GL_ERRORS", other, null, mc -> PrOptions.SHOW_GL_ERRORS, "gl errors", "opengl");
-        opt(list, "pr.options.FEEDBACK_BUTTONS", other, null, mc -> PrOptions.FEEDBACK_BUTTONS, "feedback", "pause menu");
-        opt(list, "pr.options.REMOVE_REALMS", other, null, mc -> PrOptions.REMOVE_REALMS, "realms", "title screen");
-        opt(list, "pr.options.TELEMETRY_ATTRIBUTION", other, null, mc -> PrOptions.TELEMETRY_ATTRIBUTION, "telemetry", "credits");
         list.add(new Entry("options.fullscreen.resolution", other, null,
                 mc -> PrScreen.vanilla("options.fullscreen.resolution", fullscreenResolution(mc)),
                 new String[]{"resolution", "fullscreen", "monitor", "f11", "解像度", "分辨率", "разрешение"},
                 false, null));
         vanillaOpt(list, "options.autosaveIndicator", other, null, o -> o.showAutosaveIndicator(),
                 "autosave indicator", "自動保存インジケーター", "自动保存指示器", "индикатор автосохранения");
+        opt(list, "pr.options.FEEDBACK_BUTTONS", other, null, mc -> PrOptions.FEEDBACK_BUTTONS, "feedback", "pause menu");
+        opt(list, "pr.options.REMOVE_REALMS", other, null, mc -> PrOptions.REMOVE_REALMS, "realms", "title screen");
+        opt(list, "pr.options.TELEMETRY_ATTRIBUTION", other, null, mc -> PrOptions.TELEMETRY_ATTRIBUTION, "telemetry", "credits");
         vanillaOpt(list, "options.graphicsApi", other, null, o -> o.preferredGraphicsBackend(),
                 "graphics api", "vulkan", "opengl", "backend", "renderer", "gpu", "グラフィックスapi", "图形api", "вулкан", "графический api");
 
@@ -316,9 +312,13 @@ final class PrOptionCatalog {
                     if (monitor == null) {
                         return Component.translatable("options.fullscreen.unavailable");
                     }
-                    return value == -1
-                            ? Options.genericValueLabel(caption, Component.translatable("options.fullscreen.current"))
-                            : Options.genericValueLabel(caption, Component.literal(monitor.mode(value).toString()));
+                    if (value == -1) {
+                        return Options.genericValueLabel(caption, Component.translatable("options.fullscreen.current"));
+                    }
+                    VideoMode mode = monitor.mode(value);
+                    return Options.genericValueLabel(caption, Component.translatable("options.fullscreen.entry",
+                            mode.getWidth(), mode.getHeight(), mode.refreshRateLabel(),
+                            mode.getRedBits() + mode.getGreenBits() + mode.getBlueBits()));
                 },
                 new OptionInstance.IntRange(-1, monitor != null ? monitor.videoModes().size() - 1 : -1),
                 current,

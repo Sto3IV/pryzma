@@ -663,76 +663,55 @@ public final class PrOptions {
 
     // ------------------------------------------------------------------ other
 
-    public static final PrOption.Cycle LAGOMETER = bool("pr.options.LAGOMETER", () -> PryzmaConfig.prLagometer, v -> {
-        PryzmaConfig.prLagometer = v;
-        // One way. Turning the option off leaves a chart the player opened with F3+2.
-        if (!v) {
-            return;
-        }
-        var debug = Minecraft.getInstance().getDebugOverlay();
-        if (debug.showDebugScreen() && !debug.showFpsCharts()) {
-            debug.toggleFpsCharts();
-        }
-    });
-    public static final PrOption.Cycle PROFILER = bool("pr.options.PROFILER", () -> PryzmaConfig.prProfiler, v -> {
-        PryzmaConfig.prProfiler = v;
-        if (!v) {
-            return;
-        }
-        var debug = Minecraft.getInstance().getDebugOverlay();
-        if (debug.showDebugScreen() && !debug.showProfilerChart()) {
-            debug.toggleProfilerChart();
-        }
-    });
     public static final PrOption.Cycle ADVANCED_TOOLTIPS = bool("pr.options.ADVANCED_TOOLTIPS",
-            () -> options().advancedItemTooltips, v -> options().advancedItemTooltips = v);
+            () -> options().advancedItemTooltips,
+            v -> {
+                options().advancedItemTooltips = v;
+                options().save();
+            });
     public static final PrOption.Cycle WEATHER = bool("pr.options.WEATHER", () -> PryzmaConfig.prWeather, v -> PryzmaConfig.prWeather = v);
     public static final PrOption.Cycle WINDOW_MODE = cycle("pr.options.WINDOW_MODE",
             () -> {
                 Minecraft mc = Minecraft.getInstance();
-                if (mc == null || mc.options == null) {
-                    return "Bordered";
+                if (mc == null || mc.options == null || !mc.options.fullscreen().get()) {
+                    return I18n.get("pr.options.windowMode.bordered");
                 }
-                boolean ru = mc.options.languageCode.startsWith("ru");
-                boolean fs = mc.options.fullscreen().get();
-                if (!fs) {
-                    return ru ? "В окне" : "Bordered";
-                }
-                boolean ex = mc.options.exclusiveFullscreen().get();
-                if (ex) {
-                    return ru ? "Полный экран" : "Fullscreen";
-                }
-                return ru ? "Без рамок" : "Borderless";
+                return I18n.get(mc.options.exclusiveFullscreen().get()
+                        ? "pr.options.windowMode.fullscreen"
+                        : "pr.options.windowMode.borderless");
             },
             dir -> {
                 Minecraft mc = Minecraft.getInstance();
                 if (mc == null || mc.options == null) {
                     return;
                 }
+                var window = mc.getWindow();
                 boolean fs = mc.options.fullscreen().get();
                 boolean ex = mc.options.exclusiveFullscreen().get();
                 // 0: Bordered, 1: Borderless, 2: Fullscreen (Exclusive)
                 int current = !fs ? 0 : (ex ? 2 : 1);
-                int next = Math.floorMod(current + dir, 3);
+                int next = Math.floorMod(current + (dir < 0 ? -1 : 1), 3);
                 switch (next) {
                     case 0 -> { // Bordered
                         mc.options.fullscreen().set(false);
-                        mc.getWindow().setFullscreen(false);
-                        mc.getWindow().updateFullscreenIfChanged();
+                        window.setFullscreen(false);
+                        window.updateFullscreenIfChanged();
                     }
                     case 1 -> { // Borderless
-                        mc.options.fullscreen().set(true);
+                        // Set exclusiveFullscreen before requesting fullscreen so entering from Bordered fires setMode() once.
                         mc.options.exclusiveFullscreen().set(false);
-                        mc.getWindow().setExclusiveFullscreen(false);
-                        mc.getWindow().setFullscreen(true);
-                        mc.getWindow().updateFullscreenIfChanged();
+                        window.setExclusiveFullscreen(false);
+                        mc.options.fullscreen().set(true);
+                        window.setFullscreen(true);
+                        window.updateFullscreenIfChanged();
                     }
                     case 2 -> { // Fullscreen (Exclusive)
-                        mc.options.fullscreen().set(true);
                         mc.options.exclusiveFullscreen().set(true);
-                        mc.getWindow().setExclusiveFullscreen(true);
-                        mc.getWindow().setFullscreen(true);
-                        mc.getWindow().updateFullscreenIfChanged();
+                        window.setExclusiveFullscreen(true);
+                        mc.options.fullscreen().set(true);
+                        window.setFullscreen(true);
+                        window.updateFullscreenIfChanged();
+                        window.changeFullscreenVideoMode();
                     }
                 }
                 mc.options.save();
@@ -743,7 +722,7 @@ public final class PrOptions {
                 case 2 -> I18n.get("pr.options.time.nightOnly");
                 default -> byDefault();
             },
-            dir -> PryzmaConfig.prTime = PryzmaConfig.prTime + 1 > 2 ? 0 : PryzmaConfig.prTime + 1);
+            dir -> PryzmaConfig.prTime = Math.floorMod(PryzmaConfig.prTime + (dir < 0 ? -1 : 1), 3));
     public static final PrOption.Cycle AUTOSAVE_TICKS = cycle("pr.options.AUTOSAVE_TICKS",
             () -> {
                 int t = PryzmaConfig.prAutoSaveTicks;
@@ -754,18 +733,11 @@ public final class PrOptions {
                         : t <= 16 * AUTOSAVE_STEP ? "pr.options.save.12min" : "pr.options.save.24min");
             },
             dir -> {
+                int[] ticks = {AUTOSAVE_STEP, 2 * AUTOSAVE_STEP, 4 * AUTOSAVE_STEP, 8 * AUTOSAVE_STEP, 16 * AUTOSAVE_STEP, 32 * AUTOSAVE_STEP};
                 int t = PryzmaConfig.prAutoSaveTicks;
-                PryzmaConfig.prAutoSaveTicks = t <= AUTOSAVE_STEP ? 2 * AUTOSAVE_STEP
-                        : t <= 2 * AUTOSAVE_STEP ? 4 * AUTOSAVE_STEP
-                        : t <= 4 * AUTOSAVE_STEP ? 8 * AUTOSAVE_STEP
-                        : t <= 8 * AUTOSAVE_STEP ? 16 * AUTOSAVE_STEP
-                        : t <= 16 * AUTOSAVE_STEP ? 32 * AUTOSAVE_STEP : AUTOSAVE_STEP;
+                int cur = t <= ticks[0] ? 0 : t <= ticks[1] ? 1 : t <= ticks[2] ? 2 : t <= ticks[3] ? 3 : t <= ticks[4] ? 4 : 5;
+                PryzmaConfig.prAutoSaveTicks = ticks[Math.floorMod(cur + (dir < 0 ? -1 : 1), ticks.length)];
             });
-    public static final PrOption.Cycle SCREENSHOT_SIZE = cycle("pr.options.SCREENSHOT_SIZE",
-            () -> PryzmaConfig.prScreenshotSize <= 1 ? byDefault() : PryzmaConfig.prScreenshotSize + "x",
-            dir -> PryzmaConfig.prScreenshotSize = PryzmaConfig.prScreenshotSize + 1 > 4 ? 1 : PryzmaConfig.prScreenshotSize + 1);
-    public static final PrOption.Cycle SHOW_GL_ERRORS = bool("pr.options.SHOW_GL_ERRORS",
-            () -> PryzmaConfig.prShowGlErrors, v -> PryzmaConfig.prShowGlErrors = v);
     /** Toggles the pause menu feedback buttons ("Give Feedback", "Report Bugs"). */
     public static final PrOption.Cycle FEEDBACK_BUTTONS = bool("pr.options.FEEDBACK_BUTTONS",
             () -> PryzmaConfig.prFeedbackButtons, v -> PryzmaConfig.prFeedbackButtons = v);

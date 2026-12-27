@@ -135,7 +135,7 @@ public final class PrVideoSettingsScreen extends PrScreen {
     @Override
     boolean onRightClick(AbstractWidget widget) {
         if (widget != guiScale) {
-            return false;
+            return super.onRightClick(widget);
         }
         Window window = minecraft.getWindow();
         int scale = minecraft.options.guiScale().get() - 1;

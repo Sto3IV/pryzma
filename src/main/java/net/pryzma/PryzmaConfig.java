@@ -53,8 +53,6 @@ public final class PryzmaConfig {
     public static int prBetterGrass = 3;
     // Celian: 4000 ticks was causing NVMe flush micro-stutters. 7200 ticks (6 min) gives smooth world saves.
     public static int prAutoSaveTicks = 7200;
-    public static boolean prLagometer = false;
-    public static boolean prProfiler = false;
     public static boolean prWeather = true;
     public static boolean prSky = true;
     public static boolean prStars = true;
@@ -109,8 +107,6 @@ public final class PryzmaConfig {
     public static boolean prCustomEntityModels = true;
     public static boolean prCustomGuis = true;
     public static boolean prClearWater = false;
-    public static boolean prShowGlErrors = true;
-    public static int prScreenshotSize = 1;
     public static int prChatBackground = 0;
     public static boolean prChatShadow = true;
     public static int prTelemetry = 0;
@@ -340,7 +336,6 @@ public final class PryzmaConfig {
         prAnimatedTerrain = bool(v, "prAnimatedTerrain", prAnimatedTerrain);
         prAnimatedTextures = bool(v, "prAnimatedTextures", prAnimatedTextures);
         prRainSplash = bool(v, "prRainSplash", prRainSplash);
-        prLagometer = bool(v, "prLagometer", prLagometer);
         prAutoSaveTicks = clampInt(v, "prAutoSaveTicks", prAutoSaveTicks, 40, 40000);
         prBetterGrass = clampInt(v, "prBetterGrass", prBetterGrass, 1, 3);
         prConnectedTextures = clampInt(v, "prConnectedTextures", prConnectedTextures, 1, 3);
@@ -352,7 +347,6 @@ public final class PryzmaConfig {
         prChunkUpdates = clampInt(v, "prChunkUpdates", prChunkUpdates, 1, 5);
         prTime = clampInt(v, "prTime", prTime, 0, 2);
         prAfLevel = clampInt(v, "prAfLevel", prAfLevel, 1, 16);
-        prProfiler = bool(v, "prProfiler", prProfiler);
         prBetterSnow = bool(v, "prBetterSnow", prBetterSnow);
         prSwampColors = bool(v, "prSwampColors", prSwampColors);
         prRandomEntities = bool(v, "prRandomEntities", prRandomEntities);
@@ -374,11 +368,9 @@ public final class PryzmaConfig {
         prDroppedItems = clampInt(v, "prDroppedItems", prDroppedItems, 0, 2);
         prAlternateBlocks = bool(v, "prAlternateBlocks", prAlternateBlocks);
         prDynamicLights = oneOf(v, "prDynamicLights", prDynamicLights, DYNAMIC_LIGHTS_VALUES);
-        prScreenshotSize = clampInt(v, "prScreenshotSize", prScreenshotSize, 1, 4);
         prCustomEntityModels = bool(v, "prCustomEntityModels", prCustomEntityModels);
         prCustomGuis = bool(v, "prCustomGuis", prCustomGuis);
         prClearWater = bool(v, "prClearWater", prClearWater);
-        prShowGlErrors = bool(v, "prShowGlErrors", prShowGlErrors);
         prFastMath = bool(v, "prFastMath", prFastMath);
         prFastRender = bool(v, "prFastRender", prFastRender);
         prDetailDistance = oneOf(v, "prDetailDistance", prDetailDistance, DETAIL_DISTANCE_VALUES, 256);
@@ -479,7 +471,6 @@ public final class PryzmaConfig {
         m.put("prAnimatedTerrain", str(prAnimatedTerrain));
         m.put("prAnimatedTextures", str(prAnimatedTextures));
         m.put("prRainSplash", str(prRainSplash));
-        m.put("prLagometer", str(prLagometer));
         m.put("prAutoSaveTicks", str(prAutoSaveTicks));
         m.put("prBetterGrass", str(prBetterGrass));
         m.put("prConnectedTextures", str(prConnectedTextures));
@@ -491,7 +482,6 @@ public final class PryzmaConfig {
         m.put("prChunkUpdates", str(prChunkUpdates));
         m.put("prTime", str(prTime));
         m.put("prAfLevel", str(prAfLevel));
-        m.put("prProfiler", str(prProfiler));
         m.put("prBetterSnow", str(prBetterSnow));
         m.put("prSwampColors", str(prSwampColors));
         m.put("prRandomEntities", str(prRandomEntities));
@@ -510,11 +500,9 @@ public final class PryzmaConfig {
         m.put("prDroppedItems", str(prDroppedItems));
         m.put("prAlternateBlocks", str(prAlternateBlocks));
         m.put("prDynamicLights", str(prDynamicLights));
-        m.put("prScreenshotSize", str(prScreenshotSize));
         m.put("prCustomEntityModels", str(prCustomEntityModels));
         m.put("prCustomGuis", str(prCustomGuis));
         m.put("prClearWater", str(prClearWater));
-        m.put("prShowGlErrors", str(prShowGlErrors));
         m.put("prFastMath", str(prFastMath));
         m.put("prFastRender", str(prFastRender));
         m.put("prDetailDistance", str(prDetailDistance));
@@ -569,11 +557,9 @@ public final class PryzmaConfig {
         prDroppedItems = DROPPED_ITEMS_DEFAULT;
         prAlternateBlocks = true;
         prDynamicLights = 3;
-        prScreenshotSize = 1;
         prCustomEntityModels = true;
         prCustomGuis = true;
         prClearWater = false;
-        prShowGlErrors = true;
         prChatBackground = 0;
         prChatShadow = true;
         prTelemetry = 0;
@@ -585,8 +571,6 @@ public final class PryzmaConfig {
         prRain = 0;
         prBetterGrass = 3;
         prAutoSaveTicks = 7200;
-        prLagometer = false;
-        prProfiler = false;
         prWeather = true;
         prSky = true;
         prStars = true;

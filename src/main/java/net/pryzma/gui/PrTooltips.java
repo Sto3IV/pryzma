@@ -185,7 +185,7 @@ final class PrTooltips {
                 int color;
                 if (i == 0 && hasBreadcrumb) {
                     color = BREADCRUMB;
-                } else if (line.endsWith("!")) {
+                } else if (line.endsWith("!") || line.endsWith("！") || line.startsWith("¡")) {
                     color = WARNING;
                 } else if (i == titleLineIndex) {
                     color = TITLE_TEXT;

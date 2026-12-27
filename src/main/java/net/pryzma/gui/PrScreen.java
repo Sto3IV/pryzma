@@ -60,6 +60,8 @@ public abstract class PrScreen extends Screen {
     private PrSearchIconButton searchToggleBtn;
     private PrSearchIconButton searchCloseBtn;
     private EditBox searchBox;
+    private boolean lastObservedFullscreen;
+    private boolean lastObservedExclusive;
 
     PrScreen(Component title, Screen parent) {
         super(title);
@@ -124,6 +126,8 @@ public abstract class PrScreen extends Screen {
         addRenderableWidget(searchCloseBtn);
 
         syncSearchHeaderVisibility();
+        lastObservedFullscreen = minecraft.options.fullscreen().get();
+        lastObservedExclusive = minecraft.options.exclusiveFullscreen().get();
         rebuildContentWidgets();
 
         if (searchActive) {
@@ -404,8 +408,12 @@ public abstract class PrScreen extends Screen {
     void onOptionsChanged() {
     }
 
-    /** Right-click on a widget; true when handled. Only the main screen's GUI Scale uses it. */
+    /** Right-click on a widget; true when handled. Cycles Pryzma cycle buttons backward. */
     boolean onRightClick(AbstractWidget widget) {
+        if (widget instanceof PrOptionButton btn) {
+            btn.step(-1);
+            return true;
+        }
         return false;
     }
 
@@ -515,6 +523,13 @@ public abstract class PrScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g) {
+        boolean fsNow = minecraft.options.fullscreen().get();
+        boolean exNow = minecraft.options.exclusiveFullscreen().get();
+        if (fsNow != lastObservedFullscreen || exNow != lastObservedExclusive) {
+            lastObservedFullscreen = fsNow;
+            lastObservedExclusive = exNow;
+            refreshOptions();
+        }
         super.extractRenderState(g);
         if (!searchActive) {
             g.centeredText(font, title, width / 2, titleY(), 0xFFFFFFFF);
@@ -602,6 +617,7 @@ public abstract class PrScreen extends Screen {
 
     @Override
     public void removed() {
+        minecraft.getWindow().changeFullscreenVideoMode();
         minecraft.options.save();
         PryzmaConfig.save();
         super.removed();

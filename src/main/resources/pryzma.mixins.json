@@ -90,7 +90,8 @@
     "TextureBindingDuck",
     "TitleScreenMixin",
     "WaterFogEnvironmentMixin",
-    "WeatherEffectRendererMixin"
+    "WeatherEffectRendererMixin",
+    "WindowFullscreenMixin"
   ],
   "injectors": {
     "defaultRequire": 0
