@@ -131,6 +131,9 @@ final class PrSearchIndex {
             // Fold Katakana (U+30A1..U+30F6) to Hiragana (U+3041..U+3096) for effortless Japanese search
             if (ch >= 0x30A1 && ch <= 0x30F6) {
                 ch = (char) (ch - 0x60);
+            } else if (ch == 'ё') {
+                // Nobody reaches for the corner 'ё' key when typing fast into a settings search bar.
+                ch = 'е';
             }
             sb.append(ch);
         }
