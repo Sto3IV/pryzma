@@ -118,15 +118,14 @@ final class PrSettingsScreen extends PrScreen {
                 done(centeredDoneX, centeredDoneW);
             }
             case OTHER -> {
-                grid(PrOptions.LAGOMETER, PrOptions.PROFILER,
-                        vanilla("options.attackIndicator", o.attackIndicator()), PrOptions.ADVANCED_TOOLTIPS,
+                // Four dead placeholder toggles gone, twelve real settings left in a clean 6x2 grid — resist the urge to bolt anything else onto this row.
+                grid(vanilla("options.attackIndicator", o.attackIndicator()), PrOptions.ADVANCED_TOOLTIPS,
                         PrOptions.WEATHER, PrOptions.TIME,
                         PrOptions.WINDOW_MODE, PrOptions.AUTOSAVE_TICKS,
-                        PrOptions.SCREENSHOT_SIZE, PrOptions.SHOW_GL_ERRORS,
-                        PrOptions.FEEDBACK_BUTTONS, PrOptions.REMOVE_REALMS,
-                        PrOptions.TELEMETRY_ATTRIBUTION, vanilla("options.fullscreen.resolution", PrOptionCatalog.fullscreenResolution(minecraft)),
+                        vanilla("options.fullscreen.resolution", PrOptionCatalog.fullscreenResolution(minecraft)),
                         vanilla("options.autosaveIndicator", o.showAutosaveIndicator()),
-                        vanilla("options.graphicsApi", o.preferredGraphicsBackend()));
+                        PrOptions.FEEDBACK_BUTTONS, PrOptions.REMOVE_REALMS,
+                        PrOptions.TELEMETRY_ATTRIBUTION, vanilla("options.graphicsApi", o.preferredGraphicsBackend()));
                 PrButton resetBtn = new PrButton(210, gridLeft(), bottomY(), colWidth(),
                         Component.translatable("pr.options.other.reset"), b -> confirmReset());
                 resetBtn.setTooltipKey("pr.options.other.reset");
@@ -205,6 +204,7 @@ final class PrSettingsScreen extends PrScreen {
         o.forceUnicodeFont().set(false);
         o.prioritizeChunkUpdates().set(PrioritizeChunkUpdates.NONE);
         o.biomeBlendRadius().set(2);
+        o.advancedItemTooltips = false;
         PryzmaConfig.resetToDefaults();
         // Farlands LOD resets to Off: free its data and rebuild a shader pack built with its Distant Horizons contract.
         PryzmaConfig.syncFarlandsSettings();

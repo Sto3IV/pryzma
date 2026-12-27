@@ -282,5 +282,19 @@ class PryzmaConfigTest {
             PryzmaConfig.prSystemFont = saved;
         }
     }
+
+    @Test
+    void retiredOtherOptionsAreIgnoredOnLoadAndOmittedFromSnapshot() {
+        PryzmaConfig.apply(Map.of(
+                "prLagometer", "true",
+                "prProfiler", "true",
+                "prScreenshotSize", "4",
+                "prShowGlErrors", "false"));
+        Map<String, String> snap = PryzmaConfig.snapshot();
+        assertFalse(snap.containsKey("prLagometer"));
+        assertFalse(snap.containsKey("prProfiler"));
+        assertFalse(snap.containsKey("prScreenshotSize"));
+        assertFalse(snap.containsKey("prShowGlErrors"));
+    }
 }
 

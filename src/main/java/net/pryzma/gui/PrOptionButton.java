@@ -38,7 +38,7 @@ final class PrOptionButton extends Button implements PrOptionControl {
         return true;
     }
 
-    private void step(int direction) {
+    void step(int direction) {
         option.cycle(direction);
         changed.run();
     }
