@@ -266,6 +266,9 @@ final class PrTooltips {
         if (lines.isEmpty()) {
             String singleKey = key + ".tooltip";
             if (net.minecraft.locale.Language.getInstance().has(singleKey)) {
+                if (!key.startsWith("options.pryzma.") && net.minecraft.locale.Language.getInstance().has(key)) {
+                    lines.add(I18n.get(key));
+                }
                 for (String part : I18n.get(singleKey).split("\n")) {
                     String trimmed = part.stripTrailing();
                     if (!trimmed.isEmpty()) {

@@ -89,6 +89,7 @@
     "RenderSetupAccessor",
     "TextureBindingDuck",
     "TitleScreenMixin",
+    "VulkanCommandEncoderMixin",
     "WaterFogEnvironmentMixin",
     "WeatherEffectRendererMixin",
     "WindowFullscreenMixin"
