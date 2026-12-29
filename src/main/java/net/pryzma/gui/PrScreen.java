@@ -398,10 +398,22 @@ public abstract class PrScreen extends Screen {
                 control.refresh();
             }
         }
+        suppressVanillaTooltips();
         if (isShowingSearchResults()) {
             PrOptionCatalog.refreshDependentStates(minecraft, contentWidgets, vanillaKeys);
         } else {
             onOptionsChanged();
+        }
+    }
+
+    // Calling setTooltip(null) once at widget creation felt so clean until dragging Menu Background Blur
+    // resurrected Mojang's purple tooltip box right on top of ours because OptionInstanceSliderButton.updateMessage()
+    // and AbstractCycleButton.updateTooltip() quietly re-apply their supplier on every single value change.
+    private void suppressVanillaTooltips() {
+        if (!vanillaKeys.isEmpty()) {
+            for (AbstractWidget widget : vanillaKeys.keySet()) {
+                widget.setTooltip(null);
+            }
         }
     }
 
@@ -530,6 +542,7 @@ public abstract class PrScreen extends Screen {
             lastObservedExclusive = exNow;
             refreshOptions();
         }
+        suppressVanillaTooltips();
         super.extractRenderState(g, mouseX, mouseY, partialTick);
         if (!searchActive) {
             g.centeredText(font, title, width / 2, titleY(), 0xFFFFFFFF);

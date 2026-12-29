@@ -206,8 +206,10 @@ public final class PrFontScreen extends FontOptionsScreen {
         // Vanilla Font Settings toggles live cleanly under the OS font list so the live preview keeps every pixel of height.
         forceUnicodeBtn = addRenderableWidget(
                 minecraft.options.forceUnicodeFont().createButton(minecraft.options, listX, unicodeY, listW));
+        forceUnicodeBtn.setTooltip(null);
         japaneseGlyphsBtn = addRenderableWidget(
                 minecraft.options.japaneseGlyphVariants().createButton(minecraft.options, listX, jpY, listW));
+        japaneseGlyphsBtn.setTooltip(null);
 
         resourcePackFontBtn = addRenderableWidget(
                 new PrOptionButton(prevX, top, prevW, PrOptions.CUSTOM_FONTS, this::onResourcePackFontChanged));
@@ -667,6 +669,12 @@ public final class PrFontScreen extends FontOptionsScreen {
         boolean tinyH = height <= 204;
         g.fill(0, 0, width, tinyH ? 25 : 30, STRIP_VEIL);
         g.fill(0, footerVeilTopY(), width, height, STRIP_VEIL);
+        if (forceUnicodeBtn != null) {
+            forceUnicodeBtn.setTooltip(null);
+        }
+        if (japaneseGlyphsBtn != null) {
+            japaneseGlyphsBtn.setTooltip(null);
+        }
         super.extractRenderState(g, mouseX, mouseY, partialTick);
 
         // Header title & active font status
@@ -684,12 +692,13 @@ public final class PrFontScreen extends FontOptionsScreen {
     }
 
     private void renderTooltips(GuiGraphicsExtractor g, int mx, int my) {
-        if (isHoveredWidget(forceUnicodeBtn, mx, my) || isHoveredWidget(japaneseGlyphsBtn, mx, my)) {
-            return;
-        }
         boolean unicodeLocked = isForceUnicodeLocked();
         String key = null;
-        if (isHoveredWidget(resourcePackFontBtn, mx, my)) {
+        if (isHoveredWidget(japaneseGlyphsBtn, mx, my)) {
+            key = "options.japaneseGlyphVariants";
+        } else if (isHoveredWidget(forceUnicodeBtn, mx, my)) {
+            key = null;
+        } else if (isHoveredWidget(resourcePackFontBtn, mx, my)) {
             key = unicodeLocked ? "pr.options.fonts.lockedUnicode" : resourcePackFontBtn.tooltipKey();
         } else if (isHoveredWidget(previewBgBtn, mx, my)) {
             key = "pr.options.fonts.preview.bg";
