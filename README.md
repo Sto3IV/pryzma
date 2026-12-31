@@ -76,7 +76,7 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 
 ## Quick Start
 
-1. Install **NeoForge `26.4.1+`** for Minecraft **`26.4.1`**.
+1. Install **NeoForge** for supported Minecraft version.
 2. Download the latest JAR from [GitHub Releases](https://github.com/Sto3IV/pryzma/releases) or [CurseForge](https://curseforge.com/minecraft/mc-mods/pryzma).
 3. Drop `pryzma-<version>.jar` into `.minecraft/mods/` (zero external library dependencies required).
 4. Place shaderpacks into `shaderpacks/` and OptiFine/MCPatcher packs into `resourcepacks/`.
