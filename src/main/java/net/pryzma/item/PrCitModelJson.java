@@ -2,6 +2,7 @@ package net.pryzma.item;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,6 +12,8 @@ import java.util.function.Consumer;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.Strictness;
+import com.google.gson.stream.JsonReader;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
@@ -48,7 +51,7 @@ final class PrCitModelJson {
             if (text.startsWith("﻿")) {
                 text = text.substring(1);
             }
-            JsonElement json = JsonParser.parseString(text);
+            JsonElement json = parseLenient(text);
             if (!json.isJsonObject()) {
                 warn.accept("Model is not a JSON object: " + model);
                 return null;
@@ -87,8 +90,111 @@ final class PrCitModelJson {
         }
     }
 
+    static JsonElement parseLenient(String text) {
+        JsonReader reader = new JsonReader(new StringReader(stripCommentsAndTrailingCommas(text)));
+        reader.setStrictness(Strictness.LENIENT);
+        return JsonParser.parseReader(reader);
+    }
+
+    /**
+     * Strips line/block comments outside string literals and trailing commas before {@code }} or
+     * {@code ]} so legacy pack JSONs parse cleanly without producing {@code JsonNull} array slots.
+     */
+    static String stripCommentsAndTrailingCommas(String text) {
+        int len = text.length();
+        StringBuilder out = new StringBuilder(len);
+        boolean inString = false;
+        int i = 0;
+        while (i < len) {
+            char c = text.charAt(i);
+            if (inString) {
+                out.append(c);
+                if (c == '\\' && i + 1 < len) {
+                    out.append(text.charAt(++i));
+                } else if (c == '"') {
+                    inString = false;
+                }
+                i++;
+                continue;
+            }
+            if (c == '"') {
+                inString = true;
+                out.append(c);
+                i++;
+                continue;
+            }
+            if (c == '/' && i + 1 < len) {
+                char next = text.charAt(i + 1);
+                if (next == '/') {
+                    i += 2;
+                    while (i < len && text.charAt(i) != '\n' && text.charAt(i) != '\r') {
+                        i++;
+                    }
+                    continue;
+                }
+                if (next == '*') {
+                    i += 2;
+                    while (i + 1 < len && !(text.charAt(i) == '*' && text.charAt(i + 1) == '/')) {
+                        i++;
+                    }
+                    i = Math.min(len, i + 2);
+                    continue;
+                }
+            }
+            if (c == ',') {
+                int j = skipWhitespaceAndComments(text, i + 1);
+                if (j < len && (text.charAt(j) == '}' || text.charAt(j) == ']')) {
+                    i++;
+                    continue;
+                }
+            }
+            out.append(c);
+            i++;
+        }
+        return out.toString();
+    }
+
+    private static int skipWhitespaceAndComments(String text, int pos) {
+        int len = text.length();
+        int i = pos;
+        while (i < len) {
+            char c = text.charAt(i);
+            if (c <= ' ') {
+                i++;
+                continue;
+            }
+            if (c == '/' && i + 1 < len) {
+                char next = text.charAt(i + 1);
+                if (next == '/') {
+                    i += 2;
+                    while (i < len && text.charAt(i) != '\n' && text.charAt(i) != '\r') {
+                        i++;
+                    }
+                    continue;
+                }
+                if (next == '*') {
+                    i += 2;
+                    while (i + 1 < len && !(text.charAt(i) == '*' && text.charAt(i + 1) == '/')) {
+                        i++;
+                    }
+                    i = Math.min(len, i + 2);
+                    continue;
+                }
+            }
+            break;
+        }
+        return i;
+    }
+
     static String modelRef(String value, String dir) {
-        return fold(PrPaths.stripExtension(PrPaths.resolve(value, dir), ".json"));
+        String s = fold(PrPaths.stripExtension(PrPaths.resolve(value, dir), ".json"));
+        if (s.indexOf(':') < 0 && s.indexOf('/') < 0) {
+            if (s.equals("generated") || s.equals("handheld") || s.equals("handheld_rod")) {
+                return "item/" + s;
+            }
+            return dir.isEmpty() ? s : dir + "/" + s;
+        }
+        return s;
     }
 
     /** A texture reference as a block atlas sprite name: no {@code textures/} prefix, no {@code .png}. */
@@ -99,13 +205,17 @@ final class PrCitModelJson {
         return path.startsWith("textures/") ? s.substring(0, colon + 1) + path.substring("textures/".length()) : s;
     }
 
-    /** {@code mcpatcher/} spelled references mean the logical {@code optifine/} tree. */
+    /** {@code mcpatcher/} and {@code citresewn/} references fold onto the logical {@code optifine/} tree. */
     private static String fold(String s) {
         int colon = s.indexOf(':');
         String path = s.substring(colon + 1);
-        return path.startsWith(PrPaths.MCPATCHER)
-                ? s.substring(0, colon + 1) + PrPaths.OPTIFINE + path.substring(PrPaths.MCPATCHER.length())
-                : s;
+        if (path.startsWith(PrPaths.MCPATCHER)) {
+            return s.substring(0, colon + 1) + PrPaths.OPTIFINE + path.substring(PrPaths.MCPATCHER.length());
+        }
+        if (path.startsWith(PrPaths.CITRESEWN)) {
+            return s.substring(0, colon + 1) + PrPaths.OPTIFINE + path.substring(PrPaths.CITRESEWN.length());
+        }
+        return s;
     }
 
     /** Models a JSON depends on: its parent and its override models. */

@@ -11,6 +11,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.pryzma.core.match.PrNbtMatcher;
 import net.pryzma.core.match.PrRangeList;
@@ -19,20 +22,20 @@ import net.pryzma.core.res.PrProperties;
 
 /**
  * One Custom Item Textures rule ({@code optifine/cit/**.properties}, also read from
- * {@code mcpatcher/cit/}), parsed and matched with the semantics of classic pack-format
- * {@code CustomItemProperties}: {@code type}, {@code items}/{@code matchItems} (the file name when
+ * {@code mcpatcher/cit/} and {@code citresewn/cit/}), parsed and matched according to the CIT
+ * pack-format specification: {@code type}, {@code items}/{@code matchItems} (the file name when
  * absent), {@code texture}/{@code tile}/{@code source} (the file name when neither a texture nor
  * a model is given), {@code texture.<name>} and {@code model.<name>} for override sub-models,
  * {@code damage} (with {@code %} and {@code damageMask}), {@code stackSize},
  * {@code enchantmentIDs}/{@code enchantments} (legacy numbers included), {@code enchantmentLevels},
  * {@code components.<path>} and the legacy {@code nbt.<path>}, {@code hand}, and the layer
- * settings {@code blend}, {@code speed}, {@code rotation}, {@code layer}, {@code duration},
- * {@code weight}.
+ * settings {@code blend}, {@code speed}, {@code rotation}, {@code r/g/b/a}, {@code layer},
+ * {@code duration}, {@code weight}, {@code useGlint}, and {@code blur}.
  *
- * <p>Deviations, each one reviving a rule strict parsers drop: namespaced texture and
- * model names are taken as written, enchantment ids are not limited to vanilla ones,
- * {@code items} also restricts an enchantment rule, and a few more legacy {@code nbt.} paths map
- * to components. CIT Resewn's {@code useGlint} and {@code blur} are read for enchantment layers.
+ * <p>Permissive compatibility rules keep real-world packs working across generations: namespaced
+ * texture and model names are taken as written, enchantment ids are not limited to vanilla ones,
+ * {@code items} and component selectors can trigger custom glint layers directly, and legacy
+ * {@code nbt.} paths map transparently onto data components.
  */
 public final class PrCitRule {
     public enum Type {
@@ -69,16 +72,24 @@ public final class PrCitRule {
             Map.entry(66, "impaling"), Map.entry(67, "riptide"), Map.entry(68, "channeling"),
             Map.entry(70, "mending"), Map.entry(71, "vanishing_curse"));
 
+    static final String LEGACY_ENCHANTMENTS_COMPONENT = "pryzma:legacy_enchantments";
+
     /** Legacy {@code nbt.} paths and the component paths that replaced them; supporting both legacy and component paths. */
-    private static final Map<String, String> NBT_COMPONENTS = Map.of(
-            "display.Name", "minecraft:custom_name",
-            "display.Lore", "minecraft:lore",
-            "display.color", "minecraft:dyed_color.rgb",
-            "Potion", "minecraft:potion_contents.potion",
-            "CustomModelData", "minecraft:custom_model_data",
-            "Damage", "minecraft:damage",
-            "SkullOwner", "minecraft:profile.name",
-            "SkullOwner.Name", "minecraft:profile.name");
+    private static final Map<String, String> NBT_COMPONENTS = Map.ofEntries(
+            Map.entry("display.Name", "minecraft:custom_name"),
+            Map.entry("display.Lore", "minecraft:lore"),
+            Map.entry("display.color", "minecraft:dyed_color.rgb"),
+            Map.entry("Potion", "minecraft:potion_contents.potion"),
+            Map.entry("CustomModelData", "minecraft:custom_model_data"),
+            Map.entry("Damage", "minecraft:damage"),
+            Map.entry("SkullOwner", "minecraft:profile.name"),
+            Map.entry("SkullOwner.Name", "minecraft:profile.name"),
+            Map.entry("Enchantments", LEGACY_ENCHANTMENTS_COMPONENT),
+            Map.entry("StoredEnchantments", LEGACY_ENCHANTMENTS_COMPONENT),
+            Map.entry("ench", LEGACY_ENCHANTMENTS_COMPONENT),
+            Map.entry("ChargedProjectiles", "minecraft:charged_projectiles"),
+            Map.entry("RepairCost", "minecraft:repair_cost"),
+            Map.entry("Unbreakable", "minecraft:unbreakable"));
 
     final Identifier location;
     final String name;
@@ -107,6 +118,10 @@ public final class PrCitRule {
     final float speed;
     final float rotation;
     final float duration;
+    final float r;
+    final float g;
+    final float b;
+    final float a;
     final int layer;
     final int weight;
     final boolean useGlint;
@@ -134,6 +149,10 @@ public final class PrCitRule {
         this.speed = b.speed;
         this.rotation = b.rotation;
         this.duration = b.duration;
+        this.r = b.r;
+        this.g = b.g;
+        this.b = b.b;
+        this.a = b.a;
         this.layer = b.layer;
         this.weight = b.weight;
         this.useGlint = b.useGlint;
@@ -162,6 +181,10 @@ public final class PrCitRule {
         float speed;
         float rotation;
         float duration;
+        float r = 1.0F;
+        float g = 1.0F;
+        float b = 1.0F;
+        float a = 1.0F;
         int layer;
         int weight;
         boolean useGlint;
@@ -203,7 +226,7 @@ public final class PrCitRule {
             }
         } else if (b.type != Type.ARMOR) {
             b.texture = b.textures.get("bow_standby");
-            if (b.texture == null && b.model == null && b.models.isEmpty()) {
+            if (b.texture == null && b.textures.isEmpty() && b.model == null && b.models.isEmpty()) {
                 b.texture = textureFile(b.name, b.basePath);
             }
         }
@@ -232,12 +255,16 @@ public final class PrCitRule {
         }
         b.stackSize = parseRanges(p.get("stackSize"), warn);
         b.enchantments = parseEnchantments(first(p, "enchantmentIDs", "enchantments"), warn);
-        b.enchantmentLevels = parseRanges(p.get("enchantmentLevels"), warn);
+        b.enchantmentLevels = parseRanges(first(p, "enchantmentLevels", "enchantment_levels"), warn);
         b.components = parseComponents(p, warn);
         b.hand = parseHand(p.get("hand"), warn);
         b.blend = PrCitBlend.parse(p.get("blend"), warn);
         b.speed = parseFloat(p.get("speed"), 0.0F, warn);
         b.rotation = parseFloat(p.get("rotation"), 0.0F, warn);
+        b.r = Math.max(0.0F, parseFloat(p.get("r"), 1.0F, warn));
+        b.g = Math.max(0.0F, parseFloat(p.get("g"), 1.0F, warn));
+        b.b = Math.max(0.0F, parseFloat(p.get("b"), 1.0F, warn));
+        b.a = Math.max(0.0F, parseFloat(p.get("a"), 1.0F, warn));
         b.layer = parseInt(p.get("layer"), 0, warn);
         b.weight = parseInt(p.get("weight"), 0, warn);
         b.duration = parseFloat(p.get("duration"), 1.0F, warn);
@@ -248,7 +275,10 @@ public final class PrCitRule {
             warn.accept("No texture or model specified");
             return null;
         }
-        if (b.type == Type.ENCHANTMENT && b.enchantments == null) {
+        if (b.type == Type.ENCHANTMENT && b.enchantments == null
+                && b.enchantmentLevels == null && b.components == null
+                && b.items.isEmpty() && b.damage == null && b.stackSize == null
+                && b.hand == Hand.ANY) {
             warn.accept("No enchantmentIDs specified");
             return null;
         }
@@ -299,8 +329,18 @@ public final class PrCitRule {
             }
         }
         if (components != null) {
+            CompoundTag legacyEnch = null;
             for (PrNbtMatcher m : components) {
-                if (!m.matches(item.components(m.head()))) {
+                Tag target;
+                if (LEGACY_ENCHANTMENTS_COMPONENT.equals(m.head())) {
+                    if (legacyEnch == null) {
+                        legacyEnch = legacyEnchantmentsTag(item);
+                    }
+                    target = legacyEnch;
+                } else {
+                    target = item.components(m.head());
+                }
+                if (!m.matches(target)) {
                     return false;
                 }
             }
@@ -473,33 +513,67 @@ public final class PrCitRule {
      * component or the rule is invalid (an empty array), per classic pack-format rules.
      */
     private static PrNbtMatcher[] parseComponents(PrProperties p, Consumer<String> warn) {
-        Map<String, String> components = p.withPrefix("components.");
+        List<Map.Entry<String, String>> components = p.entriesWithPrefix("components.");
         if (components.isEmpty()) {
-            Map<String, String> nbt = p.withPrefix("nbt.");
+            List<Map.Entry<String, String>> nbt = p.entriesWithPrefix("nbt.");
             if (nbt.isEmpty()) {
                 return null;
             }
-            components = new LinkedHashMap<>();
-            for (Map.Entry<String, String> e : nbt.entrySet()) {
+            components = new ArrayList<>(nbt.size());
+            for (Map.Entry<String, String> e : nbt) {
                 String mapped = legacyComponent(e.getKey());
                 if (mapped == null) {
                     warn.accept("Invalid NBT check: nbt." + e.getKey() + "=" + e.getValue());
                     return new PrNbtMatcher[0];
                 }
-                components.putIfAbsent(mapped, e.getValue());
+                components.add(Map.entry(mapped, e.getValue()));
             }
         }
-        List<PrNbtMatcher> out = new ArrayList<>();
-        components.forEach((path, value) -> out.add(PrNbtMatcher.parse(fixNamespaces(path), value)));
+        List<PrNbtMatcher> out = new ArrayList<>(components.size());
+        for (Map.Entry<String, String> e : components) {
+            out.add(PrNbtMatcher.parse(fixNamespaces(e.getKey()), e.getValue()));
+        }
         return out.toArray(new PrNbtMatcher[0]);
     }
 
     private static String legacyComponent(String path) {
         String mapped = NBT_COMPONENTS.get(path);
-        if (mapped == null && path.startsWith("display.Lore.")) {
-            mapped = "minecraft:lore." + path.substring("display.Lore.".length());
+        if (mapped != null) {
+            return mapped;
         }
-        return mapped;
+        if (path.startsWith("display.Lore.")) {
+            return "minecraft:lore." + path.substring("display.Lore.".length());
+        }
+        if (path.startsWith("Enchantments.")) {
+            return LEGACY_ENCHANTMENTS_COMPONENT + "." + path.substring("Enchantments.".length());
+        }
+        if (path.startsWith("StoredEnchantments.")) {
+            return LEGACY_ENCHANTMENTS_COMPONENT + "." + path.substring("StoredEnchantments.".length());
+        }
+        if (path.startsWith("ench.")) {
+            return LEGACY_ENCHANTMENTS_COMPONENT + "." + path.substring("ench.".length());
+        }
+        if (path.startsWith("ChargedProjectiles.")) {
+            return "minecraft:charged_projectiles." + path.substring("ChargedProjectiles.".length());
+        }
+        return null;
+    }
+
+    private static CompoundTag legacyEnchantmentsTag(PrCitItem item) {
+        CompoundTag root = new CompoundTag();
+        int n = item.enchantments();
+        if (n <= 0) {
+            return root;
+        }
+        ListTag list = new ListTag();
+        for (int i = 0; i < n; i++) {
+            CompoundTag entry = new CompoundTag();
+            entry.putString("id", item.enchantment(i).toString());
+            entry.putShort("lvl", (short) item.enchantmentLevel(i));
+            list.add(entry);
+        }
+        root.put(LEGACY_ENCHANTMENTS_COMPONENT, list);
+        return root;
     }
 
     /** Namespace normalization: {@code ~} stands for {@code minecraft:}, a bare component id gets it. */
@@ -576,7 +650,8 @@ public final class PrCitRule {
     }
 
     private static boolean isRooted(String path) {
-        return path.startsWith("textures/") || path.startsWith(PrPaths.OPTIFINE) || path.startsWith(PrPaths.MCPATCHER);
+        return path.startsWith("textures/") || path.startsWith(PrPaths.OPTIFINE)
+                || path.startsWith(PrPaths.MCPATCHER) || path.startsWith(PrPaths.CITRESEWN);
     }
 
     /** Block atlas sprite of a texture file: its path without {@code textures/} and {@code .png}. */

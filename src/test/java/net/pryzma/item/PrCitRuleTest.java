@@ -22,7 +22,9 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.pryzma.core.match.PrRangeList;
+import net.pryzma.core.res.PrPaths;
 import net.pryzma.core.res.PrProperties;
 
 class PrCitRuleTest {
@@ -332,6 +334,156 @@ class PrCitRuleTest {
         PrCitEntry directEntry = PrCitEntry.plain(rule, null,
                 Map.of("diamond", direct, "diamond_layer_1", red1), 16);
         assertEquals(direct, PrCit.resolveArmorTexture(directEntry, mc("textures/entity/equipment/humanoid/diamond.png")));
+    }
+
+    @Test
+    void legacyNbtEnchantmentsAndKeyedTexturesMatchRealPacks() {
+        // miles's Enchanted Weapons pattern: nbt.Enchantments.0.id / 1.id without enchantments=
+        PrCitRule combo = parse("d_sword/properties/1.sharpness.fire_aspect.properties", """
+                items=diamond_sword
+                texture=optifine/cit/d_sword/sh_fi
+                nbt.Enchantments.0.id=iregex:(minecraft:fire_aspect|minecraft:sharpness)
+                nbt.Enchantments.1.id=iregex:(minecraft:fire_aspect|minecraft:sharpness)
+                """);
+        assertNotNull(combo, warnings::toString);
+        assertTrue(combo.matches(Stack.of("diamond_sword").enchanted("sharpness", 5).enchanted("fire_aspect", 2)));
+        assertTrue(combo.matches(Stack.of("diamond_sword").enchanted("fire_aspect", 1).enchanted("sharpness", 3)));
+        assertFalse(combo.matches(Stack.of("diamond_sword").enchanted("sharpness", 5)));
+        assertFalse(combo.matches(Stack.of("diamond_sword")));
+
+        PrCitRule levelCheck = parse("books/max_sharp.properties", """
+                items=enchanted_book
+                texture=./max_sharp
+                nbt.StoredEnchantments.*.id=minecraft:sharpness
+                nbt.StoredEnchantments.*.lvl=range:5-10
+                """);
+        assertNotNull(levelCheck, warnings::toString);
+        assertTrue(levelCheck.matches(Stack.of("enchanted_book").enchanted("sharpness", 5)));
+        assertFalse(levelCheck.matches(Stack.of("enchanted_book").enchanted("sharpness", 4)));
+
+        // Mickey Joe's spectral crossbow pattern: nbt.ChargedProjectiles.0.id
+        PrCitRule spectral = parse("crossbow/bee_spectral.properties", """
+                items=crossbow
+                model=./bee_spectral
+                nbt.ChargedProjectiles.0.id=minecraft:spectral_arrow
+                """);
+        assertNotNull(spectral, warnings::toString);
+        assertEquals("minecraft:charged_projectiles", spectral.components[0].head());
+
+        // Kal's Grimdark Tools pattern: texture.<item_name>=... without bare texture=
+        PrCitRule broadsword = parse("classic/custom_rule.properties", """
+                type=item
+                matchItems=diamond_sword
+                texture.diamond_sword=diamond_broadsword
+                nbt.display.Name=ipattern:*broadsword*
+                """);
+        assertNotNull(broadsword, warnings::toString);
+        assertNull(broadsword.texture, "explicit texture.<key> prevents inventing custom_rule.png");
+        assertEquals(List.of(mc("optifine/cit/classic/diamond_broadsword")),
+                PrCitModels.layers(broadsword, mc("diamond_sword")));
+        assertEquals(mc("optifine/cit/classic/diamond_broadsword"),
+                PrCitModels.modelTextureOverrides(broadsword, mc("diamond_sword")).get("layer0"));
+    }
+
+    @Test
+    void lenientJsonAndShortOrSiblingModelParents() {
+        JsonObject trailingComma = PrCitModelJson.parseLenient("""
+                {
+                  // comment inside CIT model JSON
+                  "credit": "http://example.com/keep, }",
+                  "parent": "generated",
+                  "textures": {
+                    "layer0": "./blade",
+                  },
+                  "elements": [
+                    {"from": [0, 0, 0], "to": [1, 1, 1]}, /* block comment */
+                  ],
+                }
+                """).getAsJsonObject();
+        PrCitModelJson.resolve(trailingComma, "optifine/cit/bows");
+        assertEquals("http://example.com/keep, }", trailingComma.get("credit").getAsString());
+        assertEquals("item/generated", trailingComma.get("parent").getAsString());
+        assertEquals(1, trailingComma.getAsJsonArray("elements").size(), "trailing array comma must not add JsonNull");
+        assertEquals("item/handheld", PrCitModelJson.modelRef("handheld", "optifine/cit/weapons"));
+        assertEquals("optifine/cit/bows/diamond", PrCitModelJson.modelRef("diamond", "optifine/cit/bows"));
+    }
+
+    @Test
+    void citresewnAndMcpatcherPathsFoldAndMultiLineConditionsAllHold() {
+        assertEquals(mc("optifine/cit/glints/azure.properties"),
+                PrPaths.logical(mc("citresewn/cit/glints/azure.properties")));
+        assertEquals(mc("optifine/cit/glints/azure.properties"),
+                PrPaths.logical(mc("mcpatcher/cit/glints/azure.properties")));
+        assertEquals(mc("citresewn/cit/glints/azure.properties"),
+                PrPaths.citresewnAlias(mc("optifine/cit/glints/azure.properties")));
+        assertEquals("optifine/cit/glints/textures/base/base_glint_azure.png",
+                PrPaths.resolve("./../../textures/base/base_glint_azure.png",
+                        "optifine/cit/glints/properties/layer0_base_glint"));
+        assertEquals("optifine/cit/weapons/shared/hilt.json",
+                PrPaths.resolve("../shared/hilt.json", "optifine/cit/weapons/swords"));
+
+        PrCitRule fromCitResewn = PrCitRule.parse(
+                PrProperties.parse(PrPaths.logical(mc("citresewn/cit/pack/dual_lore.properties")), """
+                        type=item
+                        items=diamond_sword
+                        texture=citresewn/cit/pack/dual_blade
+                        nbt.display.Lore.*=ipattern:*frost*
+                        nbt.display.Lore.*=ipattern:*eternal*
+                        enchantment_levels=2-5
+                        """),
+                warnings::add);
+        assertNotNull(fromCitResewn, warnings::toString);
+        assertEquals(mc("optifine/cit/pack/dual_blade.png"), fromCitResewn.texture);
+        assertEquals(2, fromCitResewn.components.length, "duplicate nbt.display.Lore.* keys must both survive");
+
+        ListTag bothLore = new ListTag();
+        bothLore.add(StringTag.valueOf("\"Blade of Frost\""));
+        bothLore.add(StringTag.valueOf("\"Eternal Edge\""));
+        ListTag oneLore = new ListTag();
+        oneLore.add(StringTag.valueOf("\"Blade of Frost\""));
+
+        assertTrue(fromCitResewn.matches(Stack.of("diamond_sword").enchanted("sharpness", 3).with("minecraft:lore", bothLore)));
+        assertFalse(fromCitResewn.matches(Stack.of("diamond_sword").enchanted("sharpness", 3).with("minecraft:lore", oneLore)),
+                "both Lore lines are required");
+        assertFalse(fromCitResewn.matches(Stack.of("diamond_sword").enchanted("sharpness", 1).with("minecraft:lore", bothLore)),
+                "snake_case enchantment_levels=2-5 filters out level 1");
+    }
+
+    @Test
+    void customGlintWithoutEnchantmentIdsAndGlintBlendColorScaling() {
+        PrCitRule azureGlint = parse("glints/azure.properties", """
+                type=enchantment
+                texture=./azure_glint
+                blend=glint
+                speed=1.5
+                rotation=35
+                r=0.25
+                g=0.5
+                b=1.0
+                a=0.8
+                useGlint=false
+                nbt.display.Name=ipattern:*#azure#*
+                """);
+        assertNotNull(azureGlint, warnings::toString);
+        assertNull(azureGlint.enchantments, "selector-driven glint needs no enchantmentIDs");
+        assertEquals(PrCitBlend.GLINT, azureGlint.blend);
+
+        int packed = PrCitGlint.layerColor(azureGlint, 0.5F);
+        // GLINT uses Strength.RGB: base (0.5, 0.5, 0.5, 1.0) multiplied by (0.25, 0.5, 1.0, 0.8)
+        assertEquals(Math.round(0.8F * 255), ARGB.alpha(packed), 1);
+        assertEquals(Math.round(0.125F * 255), ARGB.red(packed), 1);
+        assertEquals(Math.round(0.25F * 255), ARGB.green(packed), 1);
+        assertEquals(Math.round(0.5F * 255), ARGB.blue(packed), 1);
+
+        PrCitEntry entry = PrCitEntry.plain(azureGlint, azureGlint.texture, Map.of(), 32);
+        PrCitIndex idx = new PrCitIndex(Map.of(), Map.of(), new PrCitEntry[] {entry}, PrCitGlobal.DEFAULT, 1);
+
+        PrCitGlint.Effects hit = PrCit.selectEffects(idx, Stack.of("diamond_sword").named("\"Sword #azure#\""));
+        assertEquals(List.of(entry), List.of(hit.entries()), "matches even an unenchanted renamed sword");
+        assertFalse(hit.vanilla(), "useGlint=false suppresses default purple foil");
+        assertEquals(1.0F, hit.strengths(PrCitGlobal.DEFAULT)[0], 1e-6F);
+
+        assertTrue(PrCit.selectEffects(idx, Stack.of("diamond_sword").named("\"Plain Sword\"")).isEmpty());
     }
 
     private PrCitEntry glint(String name, String text) {

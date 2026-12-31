@@ -3,8 +3,10 @@ package net.pryzma.core.res;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.StringReader;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
@@ -12,33 +14,40 @@ import java.util.Set;
 import net.minecraft.resources.Identifier;
 
 /**
- * One parsed Classic resource-pack {@code .properties} file.
+ * One parsed classic resource-pack {@code .properties} file.
  *
  * <p>Parsing follows {@link Properties#load(Reader)} (escapes, continuations, {@code =} or
- * {@code :} separators) because that is what OptiFine uses, with two corrections taken from CIT
- * Resewn so files written for either engine read alike: a byte order mark is dropped, and a key
- * that runs into {@code =} keeps its colons ({@code components.minecraft:custom_name=x} is that
- * key, where {@code Properties} would cut it at the colon and OptiFine would never match the
- * rule). Declaration order is kept, since some formats are order sensitive. Values are trimmed.
+ * {@code :} separators) as required by the classic resource-pack format, with two compatibility
+ * adjustments so legacy and modern packs read alike: a byte order mark is dropped, and a key that
+ * runs into {@code =} keeps its colons ({@code components.minecraft:custom_name=x}, which plain
+ * {@code Properties} would cut at the first colon). Declaration order is kept, including duplicate
+ * keys for multi-line rules. Values are trimmed.
  *
  * <p>{@link #location()} is the logical {@code optifine/...} location even when the file was read
- * from {@code mcpatcher/...}: relative references ({@code ./tile.png}) resolve against it.
+ * from {@code mcpatcher/...} or {@code citresewn/...}: relative references ({@code ./tile.png})
+ * resolve against it.
  */
 public final class PrProperties {
     private final Identifier location;
     private final Map<String, String> values;
+    private final List<Map.Entry<String, String>> entries;
 
-    private PrProperties(Identifier location, Map<String, String> values) {
+    private PrProperties(Identifier location, Map<String, String> values, List<Map.Entry<String, String>> entries) {
         this.location = location;
         this.values = values;
+        this.entries = entries;
     }
 
     public static PrProperties parse(Identifier location, Reader reader) throws IOException {
         Map<String, String> ordered = new LinkedHashMap<>();
+        List<Map.Entry<String, String>> all = new ArrayList<>();
         Properties sink = new Properties() {
             @Override
             public synchronized Object put(Object key, Object value) {
-                ordered.put(((String) key).trim(), ((String) value).trim());
+                String k = ((String) key).trim();
+                String v = ((String) value).trim();
+                ordered.put(k, v);
+                all.add(Map.entry(k, v));
                 return null;
             }
         };
@@ -48,7 +57,7 @@ public final class PrProperties {
             text.append(chunk, 0, n);
         }
         sink.load(new StringReader(normalize(text.toString())));
-        return new PrProperties(location, Collections.unmodifiableMap(ordered));
+        return new PrProperties(location, Collections.unmodifiableMap(ordered), List.copyOf(all));
     }
 
     /** Drops a byte order mark and escapes the colons of keys that run into {@code =}; see the class note. */
@@ -154,7 +163,10 @@ public final class PrProperties {
     }
 
     public static PrProperties of(Identifier location, Map<String, String> values) {
-        return new PrProperties(location, Collections.unmodifiableMap(new LinkedHashMap<>(values)));
+        Map<String, String> copy = new LinkedHashMap<>(values);
+        List<Map.Entry<String, String>> all = new ArrayList<>(copy.size());
+        copy.forEach((k, v) -> all.add(Map.entry(k, v)));
+        return new PrProperties(location, Collections.unmodifiableMap(copy), List.copyOf(all));
     }
 
     /** Logical location of this file ({@code namespace:optifine/...}). */
@@ -241,6 +253,20 @@ public final class PrProperties {
         for (Map.Entry<String, String> e : values.entrySet()) {
             if (e.getKey().startsWith(prefix)) {
                 out.put(e.getKey().substring(prefix.length()), e.getValue());
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Every line whose key starts with {@code prefix} in declaration order, preserving duplicate
+     * keys (e.g. multiple {@code nbt.display.Lore.*=...} lines that must all match).
+     */
+    public List<Map.Entry<String, String>> entriesWithPrefix(String prefix) {
+        List<Map.Entry<String, String>> out = new ArrayList<>();
+        for (Map.Entry<String, String> e : entries) {
+            if (e.getKey().startsWith(prefix)) {
+                out.add(Map.entry(e.getKey().substring(prefix.length()), e.getValue()));
             }
         }
         return out;

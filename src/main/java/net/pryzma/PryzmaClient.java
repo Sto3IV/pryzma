@@ -33,6 +33,7 @@ import net.pryzma.gui.PrOptions;
 import net.pryzma.gui.PrVideoSettingsScreen;
 import net.pryzma.gui.PrZoom;
 import net.pryzma.sky.PrSkyBlend;
+import net.pryzma.item.PrCitGlint;
 import net.pryzma.item.PrCitModels;
 import net.pryzma.item.PrCitSpriteSource;
 import net.pryzma.farlands.neoforge.FarlandsEvents;
@@ -43,6 +44,7 @@ import net.pryzma.render.PrBetterGrass;
 import net.pryzma.render.PrBetterSnow;
 import net.pryzma.render.PrRenderHooks;
 import net.pryzma.render.PrSmartLeaves;
+import net.pryzma.render.PrTextureAnims;
 import net.pryzma.world.PrWorldControl;
 
 /** Registers the engines on the mod and game event buses. */
@@ -58,6 +60,7 @@ public final class PryzmaClient {
             helper.register(PrCitSpriteSource.ID, PrCitSpriteSource.CODEC);
         }));
         modBus.addListener(RegisterRenderPipelinesEvent.class, PrSkyBlend::registerPipelines);
+        modBus.addListener(RegisterRenderPipelinesEvent.class, PrCitGlint::registerPipelines);
         modBus.addListener(ModelEvent.ModifyBakingResult.class, PryzmaCtm::onModifyBakingResult);
         modBus.addListener(ModelEvent.ModifyBakingResult.class, PrSmartLeaves::onModifyBakingResult);
         modBus.addListener(ModelEvent.ModifyBakingResult.class, PrCitModels::onModifyBakingResult);
@@ -78,6 +81,7 @@ public final class PryzmaClient {
         gameBus.addListener(ScreenEvent.Render.Foreground.class, PrKeyMappings::onScreenRenderForeground);
         gameBus.addListener(ServerStartedEvent.class, event -> PrServerPriority.apply());
         gameBus.addListener(ServerTickEvent.Post.class, PrWorldControl::onServerTick);
+        gameBus.addListener(ClientTickEvent.Post.class, event -> PrTextureAnims.onClientTick());
         gameBus.addListener(ViewportEvent.RenderFog.class, PrRenderHooks::onRenderFog);
         gameBus.addListener(RenderLevelStageEvent.AfterSky.class, PrRenderHooks::onRenderStageAfterSky);
         gameBus.addListener(RenderFrameEvent.Pre.class, event -> {

@@ -1,5 +1,8 @@
 package net.pryzma.core.res;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+
 import net.minecraft.resources.Identifier;
 
 /**
@@ -14,12 +17,14 @@ import net.minecraft.resources.Identifier;
  *   <li>anything else is used as written, optionally {@code namespace:}-qualified</li>
  * </ul>
  *
- * {@code mcpatcher/} is an alias of {@code optifine/}: {@link #logical} folds it so every engine
- * works on one spelling, and {@link PrResources} maps it back when reading.
+ * {@code mcpatcher/} and {@code citresewn/} are aliases of {@code optifine/}: {@link #logical}
+ * folds them so every engine works on one spelling, and {@link PrResources} maps them back when
+ * reading.
  */
 public final class PrPaths {
     public static final String OPTIFINE = "optifine/";
     public static final String MCPATCHER = "mcpatcher/";
+    public static final String CITRESEWN = "citresewn/";
 
     private PrPaths() {
     }
@@ -31,18 +36,50 @@ public final class PrPaths {
         }
         if (path.startsWith("./")) {
             String rest = path.substring(2);
-            return basePath.isEmpty() ? rest : (basePath.endsWith("/") ? basePath + rest : basePath + "/" + rest);
+            String joined = basePath.isEmpty() ? rest : (basePath.endsWith("/") ? basePath + rest : basePath + "/" + rest);
+            return normalizeSegments(joined);
+        }
+        if (path.startsWith("../")) {
+            String joined = basePath.isEmpty() ? path : (basePath.endsWith("/") ? basePath + path : basePath + "/" + path);
+            return normalizeSegments(joined);
         }
         if (path.startsWith("/~")) {
             path = path.substring(1);
         }
         if (path.startsWith("~/")) {
-            return OPTIFINE + path.substring(2);
+            return normalizeSegments(OPTIFINE + path.substring(2));
         }
         if (path.startsWith("/")) {
-            return OPTIFINE + path.substring(1);
+            return normalizeSegments(OPTIFINE + path.substring(1));
         }
-        return path;
+        return normalizeSegments(path);
+    }
+
+    /** Collapses {@code /./}, {@code /../} and duplicate slashes inside a resource path (preserving any {@code namespace:} prefix). */
+    static String normalizeSegments(String path) {
+        if (path.indexOf('.') < 0 && !path.contains("//")) {
+            return path;
+        }
+        int colon = path.indexOf(':');
+        String prefix = colon >= 0 ? path.substring(0, colon + 1) : "";
+        String body = colon >= 0 ? path.substring(colon + 1) : path;
+        if (!body.contains("/.") && !body.startsWith("./") && !body.startsWith("../") && !body.contains("//")) {
+            return path;
+        }
+        Deque<String> stack = new ArrayDeque<>();
+        for (String seg : body.split("/")) {
+            if (seg.isEmpty() || ".".equals(seg)) {
+                continue;
+            }
+            if ("..".equals(seg)) {
+                if (!stack.isEmpty()) {
+                    stack.removeLast();
+                }
+            } else {
+                stack.addLast(seg);
+            }
+        }
+        return prefix + String.join("/", stack);
     }
 
     /**
@@ -68,7 +105,8 @@ public final class PrPaths {
         String dir = parent(base.getPath());
         String resolved = resolve(path, dir);
         if (resolved.indexOf(':') < 0 && !resolved.startsWith(dir) && !resolved.startsWith("textures/")
-                && !resolved.startsWith(OPTIFINE) && !resolved.startsWith(MCPATCHER)) {
+                && !resolved.startsWith(OPTIFINE) && !resolved.startsWith(MCPATCHER)
+                && !resolved.startsWith(CITRESEWN)) {
             resolved = dir.isEmpty() ? resolved : dir + "/" + resolved;
         }
         int colon = resolved.indexOf(':');
@@ -78,10 +116,16 @@ public final class PrPaths {
         return loc == null ? null : logical(loc);
     }
 
-    /** Folds {@code mcpatcher/...} onto {@code optifine/...}; other paths are unchanged. */
+    /** Folds {@code mcpatcher/...} and {@code citresewn/...} onto {@code optifine/...}; other paths are unchanged. */
     public static Identifier logical(Identifier loc) {
         String p = loc.getPath();
-        return p.startsWith(MCPATCHER) ? loc.withPath(OPTIFINE + p.substring(MCPATCHER.length())) : loc;
+        if (p.startsWith(MCPATCHER)) {
+            return loc.withPath(OPTIFINE + p.substring(MCPATCHER.length()));
+        }
+        if (p.startsWith(CITRESEWN)) {
+            return loc.withPath(OPTIFINE + p.substring(CITRESEWN.length()));
+        }
+        return loc;
     }
 
     public static boolean isOptifine(Identifier loc) {
@@ -92,6 +136,12 @@ public final class PrPaths {
     public static Identifier mcpatcherAlias(Identifier loc) {
         String p = loc.getPath();
         return p.startsWith(OPTIFINE) ? loc.withPath(MCPATCHER + p.substring(OPTIFINE.length())) : null;
+    }
+
+    /** The {@code citresewn/} spelling of an {@code optifine/} location, or {@code null}. */
+    public static Identifier citresewnAlias(Identifier loc) {
+        String p = loc.getPath();
+        return p.startsWith(OPTIFINE) ? loc.withPath(CITRESEWN + p.substring(OPTIFINE.length())) : null;
     }
 
     public static String parent(String path) {

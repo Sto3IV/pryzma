@@ -36,6 +36,12 @@ public final class PrCitModels {
             "minecraft:leather_chestplate", "leather_chestplate",
             "minecraft:leather_leggings", "leather_leggings",
             "minecraft:leather_boots", "leather_boots");
+    private static final Set<String> OVERRIDE_SUB_KEYS = Set.of(
+            "bow_standby", "bow_pulling_0", "bow_pulling_1", "bow_pulling_2",
+            "crossbow_standby", "crossbow_pulling_0", "crossbow_pulling_1", "crossbow_pulling_2",
+            "crossbow_arrow", "crossbow_firework",
+            "fishing_rod_uncast", "fishing_rod_cast",
+            "shield_blocking", "elytra", "broken_elytra");
     private static volatile PrCitIndex prepared;
 
     private PrCitModels() {
@@ -75,17 +81,47 @@ public final class PrCitModels {
     private static PrCitIndex buildWithBaker(PrCitLoader.Result source, PrCitBaker baker) {
         Map<Item, List<PrCitEntry>> items = new IdentityHashMap<>();
         Map<Identifier, List<PrCitEntry>> enchantments = new LinkedHashMap<>();
+        List<PrCitEntry> anyEnchantments = new ArrayList<>();
         Set<String> missingItems = new TreeSet<>();
         int count = 0;
         for (PrCitRule rule : source.rules()) {
             Consumer<String> warn = PrCitLoader.warn(rule.location);
-            PrCitEntry entry = rule.type == PrCitRule.Type.ITEM ? itemEntry(rule, baker) : plainEntry(rule, source);
+            if (rule.type == PrCitRule.Type.ITEM) {
+                boolean anyInstalled = false;
+                boolean anyDrawn = false;
+                for (Identifier id : rule.items) {
+                    Optional<Item> item = BuiltInRegistries.ITEM.getOptional(id);
+                    if (item.isEmpty()) {
+                        missingItems.add(id.toString());
+                        continue;
+                    }
+                    anyInstalled = true;
+                    PrCitEntry entry = itemEntry(rule, id, baker);
+                    if (entry != null) {
+                        items.computeIfAbsent(item.get(), k -> new ArrayList<>()).add(entry);
+                        anyDrawn = true;
+                    }
+                }
+                if (anyDrawn) {
+                    count++;
+                } else if (anyInstalled) {
+                    warn.accept("Nothing to draw");
+                } else {
+                    warn.accept("No items defined");
+                }
+                continue;
+            }
+            PrCitEntry entry = plainEntry(rule, source);
             if (entry == null) {
                 warn.accept("Nothing to draw");
                 continue;
             }
             if (rule.type == PrCitRule.Type.ENCHANTMENT) {
-                rule.enchantments.forEach(id -> enchantments.computeIfAbsent(id, k -> new ArrayList<>()).add(entry));
+                if (rule.enchantments != null && !rule.enchantments.isEmpty()) {
+                    rule.enchantments.forEach(id -> enchantments.computeIfAbsent(id, k -> new ArrayList<>()).add(entry));
+                } else {
+                    anyEnchantments.add(entry);
+                }
                 count++;
                 continue;
             }
@@ -110,8 +146,10 @@ public final class PrCitModels {
                     missingItems.stream().limit(5).toList());
             Pryzma.LOGGER.debug("CIT items not installed: {}", missingItems);
         }
-        Pryzma.LOGGER.info("CIT: {} rules for {} items and {} enchantments", count, items.size(), enchantments.size());
-        return new PrCitIndex(freeze(items), freeze(enchantments), source.global(), count);
+        Pryzma.LOGGER.info("CIT: {} rules for {} items and {} enchantments", count, items.size(),
+                enchantments.size() + anyEnchantments.size());
+        return new PrCitIndex(freeze(items), freeze(enchantments), anyEnchantments.toArray(new PrCitEntry[0]),
+                source.global(), count);
     }
 
     private static <K> Map<K, PrCitEntry[]> freeze(Map<K, List<PrCitEntry>> lists) {
@@ -120,24 +158,26 @@ public final class PrCitModels {
         return out;
     }
 
-    private static PrCitEntry itemEntry(PrCitRule rule, PrCitBaker baker) {
-        List<ItemTintSource> tints = resolveTints(rule, baker.clientInfos());
-        ItemModel model = rule.model == null ? null : baker.bake(rule.model, tints);
+    private static PrCitEntry itemEntry(PrCitRule rule, Identifier targetItem, PrCitBaker baker) {
+        List<ItemTintSource> tints = resolveTints(targetItem, baker.clientInfos());
+        Map<String, Identifier> modelOverrides = modelTextureOverrides(rule, targetItem);
+        ItemModel model = rule.model == null ? null : baker.bake(rule.model, modelOverrides, tints);
         Map<String, ItemModel> subModels = new HashMap<>();
         rule.models.forEach((key, id) -> {
-            ItemModel sub = baker.bake(id, tints);
+            Map<String, Identifier> subOverrides = subModelTextureOverrides(rule, key, modelOverrides);
+            ItemModel sub = baker.bake(id, subOverrides, tints);
             if (sub != null) {
                 subModels.put("item/" + key, sub);
             }
         });
         ItemModel texture = null;
         Map<String, ItemModel> subTextures = new HashMap<>();
-        List<Identifier> layers = layers(rule);
+        List<Identifier> layers = layers(rule, targetItem);
         if (layers != null) {
-            texture = baker.generated(layers, tints);
+            texture = baker.generated(layers, tints, targetItem);
         }
         rule.textures.forEach((key, file) -> {
-            ItemModel sub = baker.generated(List.of(PrCitRule.spriteOf(file)), tints);
+            ItemModel sub = baker.generated(List.of(PrCitRule.spriteOf(file)), tints, targetItem);
             if (sub != null) {
                 subTextures.put("item/" + key, sub);
             }
@@ -148,11 +188,50 @@ public final class PrCitModels {
         return PrCitEntry.item(rule, model, subModels, texture, subTextures);
     }
 
+    static Map<String, Identifier> modelTextureOverrides(PrCitRule rule, Identifier targetItem) {
+        if (rule.texture == null && rule.textures.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Identifier> overrides = new LinkedHashMap<>();
+        String itemName = targetItem != null ? targetItem.getPath() : null;
+        rule.textures.forEach((key, file) -> {
+            if (!OVERRIDE_SUB_KEYS.contains(key)) {
+                Identifier sprite = PrCitRule.spriteOf(file);
+                overrides.put(key, sprite);
+                if (key.equals(itemName)) {
+                    overrides.putIfAbsent("layer0", sprite);
+                }
+            }
+        });
+        if (rule.texture != null) {
+            overrides.putIfAbsent("layer0", PrCitRule.spriteOf(rule.texture));
+        }
+        return overrides;
+    }
+
+    private static Map<String, Identifier> subModelTextureOverrides(PrCitRule rule, String subKey,
+                                                                    Map<String, Identifier> baseOverrides) {
+        Identifier subFile = rule.textures.get(subKey);
+        if (subFile == null) {
+            return baseOverrides;
+        }
+        Map<String, Identifier> merged = new LinkedHashMap<>(baseOverrides);
+        merged.put("layer0", PrCitRule.spriteOf(subFile));
+        return merged;
+    }
+
     static List<ItemTintSource> resolveTints(PrCitRule rule, Map<Identifier, ClientItem> clientInfos) {
         if (clientInfos == null || rule.items.size() != 1) {
             return List.of();
         }
-        ClientItem info = clientInfos.get(rule.items.get(0));
+        return resolveTints(rule.items.get(0), clientInfos);
+    }
+
+    static List<ItemTintSource> resolveTints(Identifier itemId, Map<Identifier, ClientItem> clientInfos) {
+        if (clientInfos == null || itemId == null) {
+            return List.of();
+        }
+        ClientItem info = clientInfos.get(itemId);
         return info == null ? List.of() : extractTints(info.model());
     }
 
@@ -206,8 +285,12 @@ public final class PrCitModels {
     }
 
     static List<Identifier> layers(PrCitRule rule) {
-        if (rule.items.size() == 1) {
-            String item = rule.items.get(0).toString();
+        return layers(rule, rule.items.size() == 1 ? rule.items.get(0) : null);
+    }
+
+    static List<Identifier> layers(PrCitRule rule, Identifier targetItem) {
+        if (targetItem != null) {
+            String item = targetItem.toString();
             boolean potion = item.equals("minecraft:potion") || item.equals("minecraft:splash_potion")
                     || item.equals("minecraft:lingering_potion");
             if (potion && rule.damage != null && !rule.damage.isEmpty()) {
@@ -225,7 +308,27 @@ public final class PrCitModels {
                         layer(rule, leather + "_overlay", null, "item/" + leather + "_overlay"));
             }
         }
-        return rule.texture == null ? null : List.of(PrCitRule.spriteOf(rule.texture));
+        if (rule.texture != null) {
+            return List.of(PrCitRule.spriteOf(rule.texture));
+        }
+        if (!rule.textures.isEmpty()) {
+            Identifier keyed = targetItem != null ? rule.textures.get(targetItem.getPath()) : null;
+            if (keyed == null) {
+                keyed = rule.textures.get("layer0");
+            }
+            if (keyed == null) {
+                for (Map.Entry<String, Identifier> e : rule.textures.entrySet()) {
+                    if (!OVERRIDE_SUB_KEYS.contains(e.getKey())) {
+                        keyed = e.getValue();
+                        break;
+                    }
+                }
+            }
+            if (keyed != null) {
+                return List.of(PrCitRule.spriteOf(keyed));
+            }
+        }
+        return null;
     }
 
     private static Identifier layer(PrCitRule rule, String key, Identifier fallback, String vanilla) {

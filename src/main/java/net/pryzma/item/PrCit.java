@@ -196,7 +196,7 @@ public final class PrCit {
      */
     static PrCitGlint.Effects effects(ItemStack stack) {
         PrCitIndex current = index;
-        if (current.enchantments.isEmpty() && current.global.useGlint() || stack.isEmpty()) {
+        if (!current.hasEnchantmentRules() && current.global.useGlint() || stack.isEmpty()) {
             return null;
         }
         Cache cache = cache(current, stack);
@@ -212,12 +212,12 @@ public final class PrCit {
     }
 
     /**
-     * Enchantment rules matching the item: one per layer, the first in OptiFine order (highest
-     * weight), at most {@code cap} of them keeping the highest weights, drawn by layer.
+     * Enchantment rules matching the item: one per layer, the first in rule precedence order
+     * (highest weight), at most {@code cap} of them keeping the highest weights, drawn by layer.
      */
     static PrCitGlint.Effects selectEffects(PrCitIndex current, PrCitItem view) {
         int n = view.enchantments();
-        if (n == 0) {
+        if (n == 0 && current.anyEnchantments.length == 0) {
             return PrCitGlint.Effects.NONE;
         }
         Map<PrCitEntry, Integer> levels = new IdentityHashMap<>();
@@ -231,6 +231,11 @@ public final class PrCit {
                 if (entry.rule.appliesTo(item) && entry.rule.matches(view)) {
                     levels.merge(entry, view.enchantmentLevel(i), Math::max);
                 }
+            }
+        }
+        for (PrCitEntry entry : current.anyEnchantments) {
+            if (entry.rule.appliesTo(item) && entry.rule.matches(view)) {
+                levels.merge(entry, 1, Math::max);
             }
         }
         if (levels.isEmpty()) {

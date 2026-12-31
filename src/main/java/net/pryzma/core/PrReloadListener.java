@@ -10,6 +10,7 @@ import net.pryzma.core.res.PrResources;
 import net.pryzma.entity.texture.PrEntityTextures;
 import net.pryzma.lightmap.PryzmaLightmap;
 import net.pryzma.render.PrF3RenderCache;
+import net.pryzma.render.PrTextureAnims;
 import net.pryzma.sky.PryzmaSky;
 
 /**
@@ -18,7 +19,7 @@ import net.pryzma.sky.PryzmaSky;
  */
 public final class PrReloadListener extends SimplePreparableReloadListener<PrReloadListener.Prepared> {
     public record Prepared(PryzmaColormaps.Data colors, PryzmaLightmap.Data lightmaps, PryzmaSky.Data sky,
-            PrEntityTextures.Data entityTextures) {
+            PrEntityTextures.Data entityTextures, PrTextureAnims.Data textureAnims) {
     }
 
     @Override
@@ -33,9 +34,11 @@ public final class PrReloadListener extends SimplePreparableReloadListener<PrRel
         PryzmaSky.Data sky = PryzmaSky.prepare(res);
         profiler.popPush("pryzma_entity_textures");
         PrEntityTextures.Data entityTextures = PrEntityTextures.prepare(res);
+        profiler.popPush("pryzma_texture_anims");
+        PrTextureAnims.Data textureAnims = PrTextureAnims.prepare(res);
         profiler.pop();
         Pryzma.LOGGER.info("Pryzma resources parsed in {} ms", (System.nanoTime() - start) / 1_000_000);
-        return new Prepared(colors, lightmaps, sky, entityTextures);
+        return new Prepared(colors, lightmaps, sky, entityTextures, textureAnims);
     }
 
     @Override
@@ -44,6 +47,7 @@ public final class PrReloadListener extends SimplePreparableReloadListener<PrRel
         PryzmaLightmap.apply(prepared.lightmaps());
         PryzmaSky.apply(prepared.sky());
         PrEntityTextures.apply(prepared.entityTextures());
+        PrTextureAnims.apply(prepared.textureAnims());
         PrSmoother.reset();
         net.pryzma.render.PrNaturalTextures.reload(manager);
         // The font's atlas pages are rebuilt: the cached F3 vertices point into the old ones.

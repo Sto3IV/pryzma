@@ -24,16 +24,24 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.pryzma.Pryzma;
 
 /**
- * Read access to Classic resource-pack resources for one resource reload.
+ * Read access to classic resource-pack resources for one resource reload.
  *
- * <p>{@code optifine/} and {@code mcpatcher/} are one logical tree. When both spellings of a
- * path exist, the resource from the higher priority pack wins; inside a single pack
- * {@code optifine/} wins. Callers always see the logical {@code optifine/} location.
+ * <p>{@code optifine/}, {@code citresewn/} and {@code mcpatcher/} form one logical tree. When
+ * multiple spellings of a path exist, the resource from the higher priority pack wins; inside a
+ * single pack {@code optifine/} wins. Callers always see the logical {@code optifine/} location.
  *
  * <p>Parsed properties and images are cached for the lifetime of the instance, which is one
  * reload. Instances are safe to share between the reload worker threads.
  */
 public final class PrResources {
+    private static final Identifier[] EMISSIVE_PROPERTIES = {
+            Identifier.withDefaultNamespace(PrPaths.OPTIFINE + "emissive.properties"),
+            Identifier.withDefaultNamespace("textures/emissive.properties"),
+            Identifier.withDefaultNamespace("textures/entity/emissive.properties"),
+            Identifier.withDefaultNamespace("textures/item/emissive.properties"),
+            Identifier.withDefaultNamespace("textures/block/emissive.properties")
+    };
+
     /** A winning resource and the location it was actually read from. */
     private record Found(Identifier physical, Resource resource) {
     }
@@ -84,13 +92,17 @@ public final class PrResources {
     }
 
     private Optional<Found> lookup(Identifier logical) {
-        Optional<Resource> direct = manager.getResource(logical);
-        Identifier alias = PrPaths.mcpatcherAlias(logical);
-        Optional<Resource> legacy = alias == null ? Optional.empty() : manager.getResource(alias);
-        if (legacy.isPresent() && (direct.isEmpty() || priority(legacy.get()) > priority(direct.get()))) {
-            return Optional.of(new Found(alias, legacy.get()));
+        Found winner = manager.getResource(logical).map(r -> new Found(logical, r)).orElse(null);
+        for (Identifier alias : new Identifier[] {PrPaths.citresewnAlias(logical), PrPaths.mcpatcherAlias(logical)}) {
+            if (alias == null) {
+                continue;
+            }
+            Optional<Resource> candidate = manager.getResource(alias);
+            if (candidate.isPresent() && (winner == null || priority(candidate.get()) > priority(winner.resource()))) {
+                winner = new Found(alias, candidate.get());
+            }
         }
-        return direct.map(r -> new Found(logical, r));
+        return Optional.ofNullable(winner);
     }
 
     public boolean exists(Identifier location) {
@@ -98,22 +110,23 @@ public final class PrResources {
     }
 
     /**
-     * Every logical resource below {@code optifine/<dir>} or {@code mcpatcher/<dir>} whose path
-     * ends with {@code suffix}, in any namespace, sorted by path. Values are the winning resources.
+     * Every logical resource below {@code optifine/<dir>}, {@code citresewn/<dir>} or
+     * {@code mcpatcher/<dir>} whose path ends with {@code suffix}, in any namespace, sorted by
+     * path. Values are the winning resources.
      */
     public SortedMap<Identifier, Resource> list(String dir, String suffix) {
-        String sub = dir.isEmpty() || dir.endsWith("/") ? dir : dir + "/";
+        String sub = stripSlash(dir.isEmpty() || dir.endsWith("/") ? dir : dir + "/");
         Map<Identifier, Found> winners = new HashMap<>();
-        manager.listResources(PrPaths.OPTIFINE + stripSlash(sub), loc -> loc.getPath().endsWith(suffix))
-                .forEach((loc, res) -> winners.put(loc, new Found(loc, res)));
-        manager.listResources(PrPaths.MCPATCHER + stripSlash(sub), loc -> loc.getPath().endsWith(suffix))
-                .forEach((loc, res) -> {
-                    Identifier logical = PrPaths.logical(loc);
-                    Found current = winners.get(logical);
-                    if (current == null || priority(res) > priority(current.resource())) {
-                        winners.put(logical, new Found(loc, res));
-                    }
-                });
+        for (String root : new String[] {PrPaths.OPTIFINE, PrPaths.CITRESEWN, PrPaths.MCPATCHER}) {
+            manager.listResources(root + sub, loc -> loc.getPath().endsWith(suffix))
+                    .forEach((loc, res) -> {
+                        Identifier logical = PrPaths.logical(loc);
+                        Found current = winners.get(logical);
+                        if (current == null || priority(res) > priority(current.resource())) {
+                            winners.put(logical, new Found(loc, res));
+                        }
+                    });
+        }
         SortedMap<Identifier, Resource> out = new TreeMap<>();
         for (Map.Entry<Identifier, Found> e : winners.entrySet()) {
             found.putIfAbsent(e.getKey(), Optional.of(e.getValue()));
@@ -127,15 +140,15 @@ public final class PrResources {
     }
 
     /**
-     * Every copy of every logical resource below {@code optifine/<dir>} and {@code mcpatcher/<dir>}:
-     * one entry per pack that provides it, highest priority pack first, then by path. This is
-     * highest-priority-pack-first loading order, where a lower pack's file still applies wherever the
-     * higher pack's file of the same name does not.
+     * Every copy of every logical resource below {@code optifine/<dir>}, {@code citresewn/<dir>}
+     * and {@code mcpatcher/<dir>}: one entry per pack that provides it, highest priority pack
+     * first, then by path. This is highest-priority-pack-first loading order, where a lower pack's
+     * file still applies wherever the higher pack's file of the same name does not.
      */
     public List<Entry> listAll(String dir, String suffix) {
         String sub = stripSlash(dir.isEmpty() || dir.endsWith("/") ? dir : dir + "/");
         List<Entry> entries = new ArrayList<>();
-        for (String root : new String[] {PrPaths.OPTIFINE, PrPaths.MCPATCHER}) {
+        for (String root : new String[] {PrPaths.OPTIFINE, PrPaths.CITRESEWN, PrPaths.MCPATCHER}) {
             manager.listResourceStacks(root + sub, loc -> loc.getPath().endsWith(suffix)).forEach((loc, stack) -> {
                 Identifier logical = PrPaths.logical(loc);
                 for (Resource r : stack) {
@@ -164,6 +177,20 @@ public final class PrResources {
         return readProperties(entry.location(), entry.resource());
     }
 
+    /** Configured {@code suffix.emissive} from {@code emissive.properties}, or {@code null} when absent or blank. */
+    public String emissiveSuffix() {
+        for (Identifier loc : EMISSIVE_PROPERTIES) {
+            Optional<String> found = properties(loc)
+                    .map(p -> p.get("suffix.emissive"))
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty());
+            if (found.isPresent()) {
+                return found.get();
+            }
+        }
+        return null;
+    }
+
     /** The decoded image at {@code location}, cached. */
     public Optional<PrImage> image(Identifier location) {
         Identifier logical = PrPaths.logical(location);
@@ -190,8 +217,8 @@ public final class PrResources {
 
     /**
      * Text of a properties file: UTF-8 when the bytes are valid UTF-8 (every ASCII file is),
-     * otherwise ISO-8859-1, the encoding {@code Properties.load(InputStream)} and OptiFine assume.
-     * Read as ISO-8859-1, a name written in UTF-8 would never match what the game displays.
+     * otherwise ISO-8859-1, the fallback encoding assumed by {@code Properties.load(InputStream)}.
+     * Read strictly as ISO-8859-1, a custom item name written in UTF-8 would never match what the game displays.
      */
     public static String decode(byte[] bytes) {
         try {

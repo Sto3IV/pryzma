@@ -53,12 +53,7 @@ public final class PrEntityTextures {
     // ------------------------------------------------------------------ loading
 
     public static Data prepare(PrResources res) {
-        String suffix = res.properties(Identifier.withDefaultNamespace(PrPaths.OPTIFINE + "emissive.properties"))
-                .map(p -> p.get("suffix.emissive"))
-                .map(String::trim)
-                .filter(s -> !s.isEmpty())
-                .orElse(null);
-        return new Data(PrRandomTextures.load(res), suffix, res.manager());
+        return new Data(PrRandomTextures.load(res), res.emissiveSuffix(), res.manager());
     }
 
     public static void apply(Data prepared) {

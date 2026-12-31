@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.google.gson.JsonParser;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 import net.minecraft.client.color.item.Dye;
@@ -25,6 +26,7 @@ import net.minecraft.client.renderer.item.properties.select.TrimMaterialProperty
 import net.minecraft.client.resources.model.ResolvedModel;
 import net.minecraft.client.resources.model.UnbakedModel;
 import net.minecraft.client.resources.model.cuboid.CuboidModel;
+import net.minecraft.client.resources.model.cuboid.ItemTransform;
 import net.minecraft.client.resources.model.cuboid.ItemTransforms;
 import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.client.resources.model.sprite.TextureSlots;
@@ -163,5 +165,68 @@ class PrCitBakerTest {
                 net.pryzma.core.res.PrProperties.parse(id("optifine/cit/heal.properties"), "items=potion\ntexture=heal\n"),
                 w -> {});
         assertEquals(potionTints, PrCitModels.resolveTints(potionRule, Map.of(id("potion"), clientPotion)));
+    }
+
+    @Test
+    void injectsTextureOverridesIntoTemplateModelsAndResolvesHandheldTransforms() {
+        // 1. Claymore pattern: parent builtin/generated with custom display transforms and NO textures in JSON
+        ItemTransform greatswordHand = new ItemTransform(
+                new Vector3f(0, -90, 55), new Vector3f(0, 5.5f, 1), new Vector3f(1.7f, 1.7f, 0.85f));
+        ItemTransforms greatswordTransforms = new ItemTransforms(
+                ItemTransform.NO_TRANSFORM, greatswordHand,
+                ItemTransform.NO_TRANSFORM, ItemTransform.NO_TRANSFORM,
+                ItemTransform.NO_TRANSFORM, ItemTransform.NO_TRANSFORM,
+                ItemTransform.NO_TRANSFORM, ItemTransform.NO_TRANSFORM,
+                ItemTransform.NO_TRANSFORM, com.google.common.collect.ImmutableMap.of());
+        ResolvedModel builtinGenerated = new StubResolvedModel(
+                id("builtin/generated"),
+                new CuboidModel(null, null, null, null, TextureSlots.Data.EMPTY, null),
+                null);
+        ResolvedModel claymoreTemplate = new StubResolvedModel(
+                id("optifine/cit/item/claymore"),
+                new CuboidModel(null, UnbakedModel.GuiLight.FRONT, null, greatswordTransforms, TextureSlots.Data.EMPTY, id("builtin/generated")),
+                builtinGenerated);
+
+        Identifier claymoreSprite = id("optifine/cit/item/diamond_sword/claymore");
+        ResolvedModel overridden = PrCitBaker.applyTextureOverrides(
+                id("cit_model/0"),
+                id("optifine/cit/item/claymore"),
+                claymoreTemplate,
+                Map.of("layer0", claymoreSprite));
+
+        TextureSlots resolvedSlots = overridden.getTopTextureSlots();
+        assertEquals(new Material(claymoreSprite), resolvedSlots.getMaterial("layer0"));
+        assertEquals(new Material(claymoreSprite), resolvedSlots.getMaterial("particle"),
+                "builtin/generated template without particle must alias particle to #layer0");
+        assertEquals(greatswordHand, overridden.getTopTransforms().thirdPersonRightHand());
+
+        // 2. Pure 2D CIT sword transform source resolution: diamond_sword -> item/diamond_sword (carrying item/handheld transforms)
+        ItemTransform handheldRight = new ItemTransform(
+                new Vector3f(0, -90, 55), new Vector3f(0, 4.0f, 0.5f), new Vector3f(0.85f, 0.85f, 0.85f));
+        ItemTransforms handheldTransforms = new ItemTransforms(
+                ItemTransform.NO_TRANSFORM, handheldRight,
+                ItemTransform.NO_TRANSFORM, ItemTransform.NO_TRANSFORM,
+                ItemTransform.NO_TRANSFORM, ItemTransform.NO_TRANSFORM,
+                ItemTransform.NO_TRANSFORM, ItemTransform.NO_TRANSFORM,
+                ItemTransform.NO_TRANSFORM, com.google.common.collect.ImmutableMap.of());
+        ResolvedModel itemHandheld = new StubResolvedModel(
+                id("item/handheld"),
+                new CuboidModel(null, UnbakedModel.GuiLight.FRONT, null, handheldTransforms, TextureSlots.Data.EMPTY, id("item/generated")),
+                null);
+        ResolvedModel diamondSwordModel = new StubResolvedModel(
+                id("item/diamond_sword"),
+                new CuboidModel(null, null, null, null, TextureSlots.Data.EMPTY, id("item/handheld")),
+                itemHandheld);
+        ClientItem diamondSwordClient = new ClientItem(
+                new CuboidItemModelWrapper.Unbaked(id("item/diamond_sword"), Optional.empty(), List.of()),
+                ClientItem.Properties.DEFAULT);
+        Map<Identifier, ResolvedModel> pool = Map.of(
+                id("item/handheld"), itemHandheld,
+                id("item/diamond_sword"), diamondSwordModel);
+
+        Identifier sourceId = PrCitBaker.resolveTransformSourceId(
+                id("diamond_sword"), Map.of(id("diamond_sword"), diamondSwordClient), pool);
+        assertEquals(id("item/diamond_sword"), sourceId);
+        assertEquals(handheldRight, pool.get(sourceId).getTopTransforms().thirdPersonRightHand());
     }
 }
