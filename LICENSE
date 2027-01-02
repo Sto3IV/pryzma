@@ -24,15 +24,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-The MIT License above applies to all original Pryzma components, including:
-- Multi-draw regional chunk meshing & zero-stall memory compaction (VboRegion, PrRenderRegionManager)
-- Real-time lock-free dynamic lights engine (PrDynamicLights)
+The MIT License above only applies to the parts we made ourselves. It does not apply to
+anything listed in sections 2, 3, or 5. The parts we made include:
 - Biome-lattice Gaussian memoization and rain cache (PrBiomeLattice, PrBiomeCache)
 - Section-occlusion entity culling (PrEntityCulling)
 - Decorator LOD distance truncation (PrDetailClassifier)
-- Custom lighting, colormaps & zero-allocation GUI Lightmap isolation (PryzmaLightmap, PrGuiLightmap)
-- Connected Textures (CTM), Custom Item Textures (CIT), Custom Entity Models (CEM)
-- Multi-layer rotatable celestial dome and skybox rendering (PrSkyRenderer)
+- GUI Lightmap isolation (PrGuiLightmap)
 - Hardware F3 debug overlay GPU RenderCache, zoom engine, and clean menu ergonomics
 
 ================================================================================
@@ -40,10 +37,13 @@ The MIT License above applies to all original Pryzma components, including:
 ================================================================================
 
 The shaderpack compilation and GLSL rendering engine located under Java
-packages `net.pryzma.shader.*` is licensed under the GNU Lesser General Public
+packages `net.pryzma.shader.*` is a port of Iris (https://github.com/IrisShaders/Iris).
+It is licensed under the GNU Lesser General Public
 License version 3.0 (LGPL-3.0) as published by the Free Software Foundation.
 
 Portions Copyright (c) 2020-2024 Iris Contributors.
+GlShader, ProgramCreator, and ShaderType are based on code from Sodium by JellySquid,
+licensed under LGPL-3.0.
 Modifications, NeoForge integration, decoupled rendering pipelines, and
 optimizations Copyright (c) 2026 Sto3IV & Ranni.
 
@@ -64,6 +64,13 @@ Pryzma bundles the following third-party components under their respective licen
   Bundled unmodified as a nested Jar-in-Jar dependency under `META-INF/jarjar/`.
   Licensed under the GNU Affero General Public License version 3.0 (AGPL-3.0).
   Copyright (c) douira and contributors.
+  Software that uses it must also be licensed under AGPL-3.0, unless douira has given
+  separate permission. No separate permission is listed in this repository.
+
+- antlr4-runtime (org.antlr):
+  Bundled unmodified as a nested Jar-in-Jar dependency under `META-INF/jarjar/`.
+  Licensed under the BSD 3-Clause License.
+  Copyright (c) 2012-2022 The ANTLR Project. All rights reserved.
 
 - jcpp (org.anarres):
   Bundled unmodified as a nested Jar-in-Jar dependency under `META-INF/jarjar/`.
@@ -74,12 +81,23 @@ Pryzma bundles the following third-party components under their respective licen
   Licensed under the Apache License, Version 2.0.
   Copyright (c) 2012 Odysseus Software GmbH.
 
+- LWJGL (`net.pryzma.shader.gl.GLDebug`):
+  Modified from LWJGL's GLDebug, by way of Iris.
+  Licensed under the BSD 3-Clause License (https://www.lwjgl.org/license).
+  Copyright (c) 2012-present Lightweight Java Game Library. All rights reserved.
+
+- Entity Model Features (`assets/pryzma/cem/parts.txt`):
+  The entity model part table was generated from Entity Model Features 3.3.6.
+  Licensed under LGPL-3.0.
+  https://github.com/Traben-0/Entity_Model_Features
+
 ================================================================================
 4. VOLUNTARY SPONSORSHIPS & DONATIONS
 ================================================================================
 
-Pryzma is 100% free, offline, and telemetry-free software. There are no paywalls,
-locked features, or commercial restrictions.
+Pryzma is 100% free and telemetry-free software. There are no paywalls, locked
+features, or commercial restrictions. It connects to OptiFine's servers to download
+player capes.
 
 Voluntary sponsorships and donations directed to the project maintainers
 (Sto3IV & Ranni) are gratefully accepted. All financial contributions are purely
@@ -92,25 +110,28 @@ Sponsorship channels:
 - Ko-fi: https://ko-fi.com/sto3iv
 
 ================================================================================
-5. STATUTORY INTEROPERABILITY & CLEANROOM SPECIFICATION NOTICE
+5. THE PARTS THAT ARE NOT OURS
 ================================================================================
 
-Pryzma is an independent compatibility engine designed to restore visual resource pack
-and shaderpack functionality in modern Minecraft runtimes.
+These parts belong to other people who did not license them to us, so we cannot
+license them to you. The MIT License in section 1 does not cover any of this.
 
-All format parsers, runtime adapters, and specification handlers for legacy resource pack
-features (including `.properties` files, CTM tile connection rules, CIT item matchers,
-and CEM skeletal models historically popularized by OptiFine and MCPatcher) are independent
-cleanroom implementations developed solely for technical interoperability. Pryzma contains
-no proprietary source code or binaries from OptiFine or MCPatcher.
+- OptiFine by sp614x (https://optifine.net):
+  STOLEN. OptiFine is All Rights Reserved, and we do not have permission to use it.
+  What we took:
+  - All 1,658 default connected texture images, and their .properties files
+  - The FXAA shaders
+  - Over 16,000 translation strings
+  - The flattening_ids.txt block ID table
+  - The code for connected textures, custom items, entity models, natural textures,
+    mipmaps, and dynamic lights, which we decompiled and then reworded
 
-Interoperability and technical adaptation are established and protected under:
-- United States Copyright Act (17 U.S.C. § 107 - Fair Use for Interoperability;
-  Sega Enterprises Ltd. v. Accolade, Inc., 977 F.2d 1510; Sony Computer Entertainment,
-  Inc. v. Connectix Corp., 203 F.3d 596; Google LLC v. Oracle America, Inc., 141 S. Ct. 1162);
-- European Union Directive 2009/24/EC, Article 6 (Decompilation & Interoperability);
-- Civil Code of the Russian Federation, Part IV, Article 1280 (Right of Legitimate
-  Users to Decompile and Adapt Software for Technical Interoperability).
+- Vectra by Shinyflvres (https://www.curseforge.com/projects/1791250):
+  COPIED WITHOUT CREDIT. Vectra is All Rights Reserved, and we have not shown any
+  permission to use it.
+  What we took:
+  - All of Farlands (`net.pryzma.farlands`), which is Vectra with the names changed.
+    This includes the code, the shaders, and the water texture
 
 Pryzma is not affiliated with, sponsored by, or endorsed by Mojang Studios,
 Microsoft Corporation, or predecessor closed-source modification authors.
@@ -121,9 +142,10 @@ All trademarks are used exclusively in a nominative capacity to declare format c
 6. TRADEMARKS, BRANDING & PLATFORM DISTRIBUTION RESTRICTIONS
 ================================================================================
 
-The name "Pryzma", the Pryzma logo, graphical assets, documentation, and the
-compiled binary release packages (`.jar` distributions) are the intellectual
-property and protected trademarks/brand assets of Sto3IV & Ranni.
+The name "Pryzma", the Pryzma logo, and the documentation are the intellectual
+property and protected trademarks/brand assets of Sto3IV & Ranni. The compiled
+release packages (`.jar` distributions) also contain everything listed in sections 2,
+3, and 5, which is not ours.
 
 While the underlying source code of original components is licensed under MIT
 and the shader subsystem under LGPL-3.0, neither license grants any rights or
@@ -134,6 +156,9 @@ permissions to:
    written consent from the authors.
 2. Use the name "Pryzma", logos, or confusingly similar branding for any
    unauthorized third-party distribution, mirror, or repackaged fork.
+
+These restrictions do not apply to the LGPL-3.0 and AGPL-3.0 parts of Pryzma. Those
+licenses let anyone redistribute them, and do not allow extra restrictions to be added.
 
 Pryzma binaries are officially provided exclusively via GitHub Releases
 (https://github.com/Sto3IV/Pryzma/releases) and CurseForge
