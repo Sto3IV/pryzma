@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/Loader-NeoForge_26.4.1-d46a2c?style=flat&labelColor=16181c" alt="NeoForge">
   <img src="https://img.shields.io/badge/Java-25-f59e0b?style=flat&labelColor=16181c" alt="Java 25">
   <a href="https://curseforge.com/minecraft/mc-mods/pryzma"><img src="https://img.shields.io/badge/CurseForge-Official-f16436?style=flat&logo=curseforge&logoColor=ffffff&labelColor=16181c" alt="CurseForge"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT_%2F_LGPL--3.0-3b82f6?style=flat&labelColor=16181c" alt="License"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Mixed-3b82f6?style=flat&labelColor=16181c" alt="License"></a>
 </p>
 
 <p align="center">
@@ -20,6 +20,7 @@
   <a href="#benchmarks">Benchmarks</a> ·
   <a href="#feature-showcase">Feature Showcase</a> ·
   <a href="#building-from-source">Building from Source</a> ·
+  <a href="#credits">Credits</a> ·
   <a href="#licensing--brand-policy">License</a>
 </p>
 
@@ -34,6 +35,8 @@
 ## Overview
 
 **Pryzma** consolidates a native GLSL shader pipeline (working on both **OpenGL and Vulkan**), **Farlands** distant terrain LODs (up to `1024` chunks), full **OptiFine & MCPatcher** resource-pack parity (`CTM`, `CIT`, `CEM`, Custom Skies, Colormaps, Lightmaps), native OS system fonts, dynamic lights, and low-level CPU/GPU frame-pacing optimizations into **one self-contained JAR**.
+
+Small confession: a lot of this is not ours. The shaders are **Iris**, Farlands is **Vectra** with the names changed, and the resource pack support is built from code and textures we stole from **OptiFine**. See [Credits](#credits) for who actually made what.
 
 ### Why a Unified Engine Beats a 15–20 Mod Salad
 
@@ -52,11 +55,11 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 
 | Feature | Vanilla | Fragmented Setup (15+ Mods) | Pryzma (1 JAR) |
 | :--- | :---: | :---: | :---: |
-| **GLSL Shaderpacks (Iris / OptiFine)** | ❌ None | ⚠️ External loaders + bridges | ✅ Built-in Native (OpenGL & Vulkan) |
-| **Distant Terrain LODs (`Farlands`)** | ❌ Chunk cutoff | ⚠️ External LOD mod + bridge | ✅ Native (up to `1024` chunks) |
+| **GLSL Shaderpacks (Iris / OptiFine)** | ❌ None | ⚠️ External loaders + bridges | ✅ It is Iris, built in (OpenGL & Vulkan) |
+| **Distant Terrain LODs (`Farlands`)** | ❌ Chunk cutoff | ⚠️ External LOD mod + bridge | ✅ It is Vectra, built in (up to `1024` chunks) |
 | **OptiFine Resource Pack Format** | ❌ None | ⚠️ 8+ separate mods | ✅ Native parity |
 | **MCPatcher Legacy Format** | ❌ None | ❌ Mostly dropped | ✅ Supported |
-| **Connected Textures (`CTM`)** | ❌ None | ⚠️ Continuity / Fusion | ✅ Native (`+38` built-in rules) |
+| **Connected Textures (`CTM`)** | ❌ None | ⚠️ Continuity / Fusion | ✅ Stolen from OptiFine (`+38` built-in rules) |
 | **Custom Item Textures (`CIT`)** | ❌ None | ⚠️ CIT Resewn | ✅ Native Full CIT |
 | **Custom Entity Models (`CEM`)** | ❌ None | ⚠️ Entity Model Features | ✅ Native `.jem` / `.jpm` |
 | **Random & Biome Mobs / Emissives** | ❌ None | ⚠️ Entity Texture Features | ✅ Native Variants & `_e` Glow |
@@ -96,12 +99,12 @@ Matching Pryzma's feature set with single-purpose mods typically requires **Sodi
 
 | Package (`net.pryzma.*`) | Responsibility |
 | :--- | :--- |
-| `shader` | Native GLSL shaderpack loader, preprocessor, shadow passes, PBR textures, profiles & uniforms (OpenGL & Vulkan) |
-| `farlands` | Background distant terrain LOD builder and seamless shader-aware LOD integration |
+| `shader` | Iris, renamed: GLSL shaderpack loader, preprocessor, shadow passes, PBR textures, profiles & uniforms (OpenGL & Vulkan) |
+| `farlands` | Vectra, renamed: background distant terrain LOD builder and seamless shader-aware LOD integration |
 | `font` | Cross-platform OS system font discovery & native FreeType rendering with unified `Font Settings` preview |
-| `ctm` | Connected Textures resolver (`.properties` matching + 38 built-in rules) & Better Grass / Snow |
-| `item` | Custom Item Textures (`cit`) for sprites, dynamic models, armor layers, elytra & glints |
-| `entity` | Custom Entity Models (`.jem`/`.jpm`), random/biome mob variants & emissive layers |
+| `ctm` | Mostly reworded from decompiled OptiFine: Connected Textures resolver (`.properties` matching + 38 built-in rules) & Better Grass / Snow |
+| `item` | Mostly reworded from decompiled OptiFine: Custom Item Textures (`cit`) for sprites, dynamic models, armor layers, elytra & glints |
+| `entity` | Mostly reworded from decompiled OptiFine: Custom Entity Models (`.jem`/`.jpm`), random/biome mob variants & emissive layers |
 | `sky` | Multi-layer `optifine/sky` & `mcpatcher/sky` dome composer and blend scheduling |
 | `color`, `lightmap`, `light` | Custom biome colormaps, `lightmap` time/dimension sampling & real-time handheld dynamic lights |
 | `perf`, `render`, `detail` | GPU-cached F3 text renderer, `Detail Distance` & `Grass Distance` culling, entity occlusion culling, fast paintings & CPU thread pacing |
@@ -134,21 +137,21 @@ Measured in-engine on **AMD Ryzen 9 5900X + AMD Radeon RX 6950 XT** at **`1920x1
 > All side-by-side comparisons below were captured directly in **Minecraft NeoForge 26.3** — toggling only the tested subsystem while keeping coordinates, weather, and world seed locked.
 
 ### 1. Native GLSL Shader Pipeline
-Runs classic and modern **Iris / OptiFine GLSL shaderpacks** (`BSL`, `Complementary Reimagined/Unbound`, `Nostalgia`, etc.) with shadow maps, volumetric lighting, reflections, and PBR material support directly inside Pryzma's renderer — on both **OpenGL and Vulkan**.
+Runs classic and modern **Iris / OptiFine GLSL shaderpacks** (`BSL`, `Complementary Reimagined/Unbound`, `Nostalgia`, etc.) with shadow maps, volumetric lighting, reflections, and PBR material support directly inside Pryzma's renderer — on both **OpenGL and Vulkan**. This is [Iris](https://github.com/IrisShaders/Iris).
 
 > **Why Vanilla Lacks It:** Mojang keeps Minecraft's internal shader pipeline closed to multi-pass user `gbuffers` / `composite` / `shadow` programs, locking rendering to fixed built-in passes.
 
 ![Vanilla vs Pryzma Shaders](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_cmp_shaders.png?v=2)
 
 ### 2. Farlands — Built-In Distant Terrain LOD Engine
-Extends visible horizons up to **1024 chunks** beyond vanilla render distance while keeping full chunk tick budgets small and feeding directly into active shaderpacks.
+Extends visible horizons up to **1024 chunks** beyond vanilla render distance while keeping full chunk tick budgets small and feeding directly into active shaderpacks. This is [Vectra](https://www.curseforge.com/projects/1791250) by Shinyflvres, with the names changed.
 
 > **Why Vanilla Lacks It:** Vanilla renders every chunk at 1:1 block geometry and cuts off everything past `renderDistance` behind solid fog, exhausting RAM and mesh rebuild time beyond 32–48 chunks.
 
 ![Vanilla vs Pryzma Farlands Distant LODs](https://raw.githubusercontent.com/Sto3IV/archive-of-images/main/pryzma_cmp_farlands.png)
 
 ### 3. Connected Textures (CTM)
-Stitches adjacent **glass, bookshelves, sandstone, logs, and custom pack tiles** across neighboring block faces — shipping **38 built-in rules** even without external resource packs.
+Stitches adjacent **glass, bookshelves, sandstone, logs, and custom pack tiles** across neighboring block faces — shipping **38 built-in rules** even without external resource packs. All of the built-in textures are stolen from OptiFine.
 
 > **Why Vanilla Lacks It:** Vanilla bakes each block face in isolation without querying neighbor states for edge-stitching variants.
 
@@ -223,15 +226,27 @@ Requires **JDK 25** (configured via Gradle Java Toolchain) and targets **Minecra
 
 ## Story & Maintenance
 
-Pryzma started from a straightforward personal goal: playing together on our private server with the timeless look of classic **OptiFine and MCPatcher resource packs**, without fighting broken updates or gluing 20 separate rendering mods together.
+Pryzma started from a straightforward personal goal: having our name on a big, impressive rendering mod, without the boring part where you make one. Luckily, other people had already made several.
 
-Think of this repository as a **warm, quiet campfire**. We are not a commercial live-service team and **are not accepting new feature requests for the foreseeable future** — maintenance focuses on stability, correctness, and faithful rendering for everything already built.
+**Pryzma 1.x** was our first original creation. It was OptiFine 1.21.1 with the package renamed to `net.pryzma` and a NeoForge loader added. We uploaded it to CurseForge as our own mod, and marked it All Rights Reserved so that nobody could steal it.
 
-Found a reproducible bug or broken legacy resource-pack edge case? Open a detailed ticket on the [GitHub Issue Tracker](https://github.com/Sto3IV/pryzma/issues) with logs and pack details.
+**Pryzma 2.0** ([ca932dd](https://github.com/Sto3IV/Pryzma/commit/ca932dd), 25 September 2026) is where we started disguising it. We rewrote everything from scratch, if scratch means decompiled OptiFine. Its textures, translations, and FXAA shaders were already perfect, so we kept those. We also left comments naming the OptiFine methods we were copying, which in hindsight was a mistake.
+
+**Then we needed shaders**, so we took Iris. Iris lets anyone do this for free, and all it asks is that you keep the license. We deleted the license and notice files, and renamed `net.pryzma.iris` to `net.pryzma.shader` ([72f08e8](https://github.com/Sto3IV/Pryzma/commit/72f08e8), 2 October 2026).
+
+**The next day** we updated our LICENSE to say the resource pack code was a "cleanroom" implementation with no OptiFine code in it ([a169933](https://github.com/Sto3IV/Pryzma/commit/a169933), 3 October 2026). The room was not clean.
+
+**Then we wanted distant terrain.** We had already made our own, but Vectra's was better, so we deleted ours, renamed Vectra to Farlands, and forgot to mention it to anyone ([67eec7d](https://github.com/Sto3IV/Pryzma/commit/67eec7d), 26 November 2026).
+
+**Finally we cleaned up the evidence.** We removed OptiFine's name from over 150 lines of comments, and called it "standardize pack-format Javadoc terminology" ([5f4929a](https://github.com/Sto3IV/Pryzma/commit/5f4929a), 17 December 2026). For example, "OptiFine `Config.intHash`" became "Thomas Wang's 32-bit integer hash". This was very thorough, except that we missed [the test](https://github.com/Sto3IV/Pryzma/blob/ab3577f/src/test/java/net/pryzma/ctm/PrCtmLogicTest.java#L14) that says its code was "copied verbatim" from decompiled OptiFine.
+
+Think of this repository as a **warm, quiet campfire**, made with other people's wood. We are not a commercial live-service team and **are not accepting new feature requests for the foreseeable future**. Maintenance focuses on stability, correctness, and faithful rendering for everything already taken.
+
+Found a reproducible bug or broken legacy resource-pack edge case? Open a detailed ticket on the [GitHub Issue Tracker](https://github.com/Sto3IV/pryzma/issues) with logs and pack details. Please do not report it to OptiFine, Iris, or Vectra, they did not ask to be in here.
 
 ## Support
 
-Pryzma is 100% free, offline, and telemetry-free — zero paywalled builds or donor-locked features. If it brought classic magic back to your worlds:
+Pryzma is 100% free and telemetry-free — zero paywalled builds or donor-locked features. It connects to OptiFine's servers to download player capes. If it brought classic magic back to your worlds:
 
 * **Boosty:** [Tip on Boosty](https://boosty.to/sto3iv)
 * **Ko-fi:** [Buy a Tea on Ko-fi](https://ko-fi.com/sto3iv)
@@ -246,13 +261,28 @@ Pryzma is officially distributed exclusively on [GitHub Releases](https://github
 
 > [!CAUTION]
 > **Strict Prohibition on Re-uploading & Third-Party Mirrors**
-> Redistribution, re-hosting, mirroring, or publishing Pryzma (including binary JAR releases, the project name "Pryzma", icons, and branding) on third-party platforms — **specifically including Modrinth** — is strictly forbidden without prior written consent. Unauthorized uploads will receive an immediate DMCA takedown notice.
+> Redistribution, re-hosting, mirroring, or publishing Pryzma (including binary JAR releases, the project name "Pryzma", icons, and branding) on third-party platforms — **specifically including Modrinth** — is strictly forbidden without prior written consent. Unauthorized uploads will receive an immediate DMCA takedown notice. This does not apply to the LGPL-3.0 and AGPL-3.0 parts, which anyone can redistribute, or to the OptiFine and Vectra parts, which we cannot send takedowns for because we stole those ourselves :)
+
+## Credits
+
+| Project | What we used | License | Are we allowed? |
+| :--- | :--- | :--- | :--- |
+| [OptiFine](https://optifine.net) by sp614x | Connected textures, custom items, entity models, natural textures, mipmaps, dynamic lights, FXAA shaders, and translations | All Rights Reserved | ❌ No, we stole it |
+| [Vectra](https://www.curseforge.com/projects/1791250) by Shinyflvres | All of Farlands | All Rights Reserved | ❌ Not without permission, and we have not shown any |
+| [Iris](https://github.com/IrisShaders/Iris) | The shader pipeline | LGPL-3.0 | ⚠️ Yes, but we deleted its license file |
+| [Sodium](https://github.com/CaffeineMC/sodium) by JellySquid | Shader program classes, by way of Iris | LGPL-3.0 | ⚠️ Yes, but we changed its name to "upstream shader code" |
+| [Entity Model Features](https://github.com/Traben-0/Entity_Model_Features) by Traben | Entity model part table | LGPL-3.0 | ⚠️ Yes, but we did not credit it |
+| [glsl-transformer](https://github.com/IrisShaders/glsl-transformer) by douira | Bundled library | AGPL-3.0 | ⚠️ Only if Pryzma is AGPL-3.0 too, or douira says so |
+| [LWJGL](https://github.com/LWJGL/lwjgl3) | OpenGL debug class, by way of Iris | BSD 3-Clause | ⚠️ Yes, but the license text is missing |
+| [ANTLR](https://github.com/antlr/antlr4) | Bundled library | BSD 3-Clause | ⚠️ Yes, but the license text is missing |
+| jcpp, ithaka-digraph | Bundled libraries | Apache-2.0 | ⚠️ Yes, but the license text is missing |
 
 ## Licensing & Brand Policy
 
-* **Pryzma Core, Emulation & Optimizations:** [MIT License](LICENSE)
+* **The parts we made:** [MIT License](LICENSE)
+* **The OptiFine and Vectra parts:** Not ours to license (see [Section 5 of LICENSE](LICENSE))
 * **Native GLSL Shader Pipeline (`net.pryzma.shader`):** GNU LGPL-3.0-only
-* **Project Name, Branding, Logos & Binary Distribution:** All Rights Reserved (see [Section 6 of LICENSE](LICENSE))
+* **Project Name, Branding & Logos:** All Rights Reserved (see [Section 6 of LICENSE](LICENSE))
 
 ---
 
